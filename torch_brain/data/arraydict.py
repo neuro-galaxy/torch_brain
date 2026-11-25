@@ -11,6 +11,7 @@ from .typing import ArrayLike
 from .utils import (
     DeferredH5Dataset,
     _check_hdf5_object,
+    _is_readonly,
     _size_repr,
     _validate_select_by_mask_input,
 )
@@ -472,8 +473,9 @@ class LazyArrayDict(ArrayDict):
         _check_hdf5_object(attrs, ArrayDict.__name__)
 
         obj = cls.__new__(cls)
+        readonly = _is_readonly(file)
         for key in file.keys():
-            obj.__dict__[key] = DeferredH5Dataset(file, key)
+            obj.__dict__[key] = DeferredH5Dataset(file, key, readonly)
 
         obj._unicode_keys = attrs["_unicode_keys"].astype(str).tolist()
         obj._lazy_ops = {}
