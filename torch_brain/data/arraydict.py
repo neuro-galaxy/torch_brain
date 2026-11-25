@@ -472,7 +472,6 @@ class LazyArrayDict(ArrayDict):
         _check_hdf5_object(attrs, ArrayDict.__name__)
 
         obj = cls.__new__(cls)
-        # file.keys() only lists names; datasets are opened on first read
         for key in file.keys():
             obj.__dict__[key] = DeferredH5Dataset(file, key)
 
