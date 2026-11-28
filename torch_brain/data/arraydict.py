@@ -9,7 +9,7 @@ import pandas as pd
 
 from .typing import ArrayLike
 from .utils import (
-    DeferredH5Dataset,
+    H5DatasetProxy,
     _check_hdf5_object,
     _is_readonly,
     _size_repr,
@@ -318,7 +318,7 @@ class ArrayDict:
         result = cls.__new__(cls)
         memo[id(self)] = result
         for k, v in self.__dict__.items():
-            if isinstance(v, DeferredH5Dataset):
+            if isinstance(v, H5DatasetProxy):
                 # h5py.File objects cannot be deepcopied
                 result.__dict__[k] = v
             else:
@@ -378,7 +378,7 @@ class LazyArrayDict(ArrayDict):
         if not name.startswith("_") and name in self.__dict__:
             out = self.__dict__[name]
 
-            if isinstance(out, DeferredH5Dataset):
+            if isinstance(out, H5DatasetProxy):
                 if not out.valid:
                     raise ValueError(f"Cannot load {name} as the dataset is closed.")
 
@@ -426,7 +426,7 @@ class LazyArrayDict(ArrayDict):
         for key, value in self.__dict__.items():
             if key.startswith("_"):
                 out.__dict__[key] = copy.deepcopy(value)
-            elif isinstance(value, DeferredH5Dataset):
+            elif isinstance(value, H5DatasetProxy):
                 # mask will be applied lazily on attribute access via _lazy_ops
                 out.__dict__[key] = value
             elif isinstance(value, np.ndarray):
@@ -434,7 +434,7 @@ class LazyArrayDict(ArrayDict):
             else:
                 raise RuntimeError(  # pragma: no cover
                     "Unknown state! Object has a non-private attribute that is neither "
-                    "a np.ndarray, nor a DeferredH5Dataset"
+                    "a np.ndarray, nor a H5DatasetProxy"
                 )
 
         # combine mask with any pre-existing lazy mask
@@ -475,7 +475,7 @@ class LazyArrayDict(ArrayDict):
         obj = cls.__new__(cls)
         readonly = _is_readonly(file)
         for key in file.keys():
-            obj.__dict__[key] = DeferredH5Dataset(file, key, readonly)
+            obj.__dict__[key] = H5DatasetProxy(file, key, readonly)
 
         obj._unicode_keys = attrs["_unicode_keys"].astype(str).tolist()
         obj._lazy_ops = {}

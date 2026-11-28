@@ -8,7 +8,7 @@ import pandas as pd
 import pytest
 
 from torch_brain.data import Interval, LazyRegularTimeSeries, RegularTimeSeries
-from torch_brain.data.utils import DeferredH5Dataset
+from torch_brain.data.utils import H5DatasetProxy
 
 
 @contextmanager
@@ -221,17 +221,17 @@ def test_lazy_regular_timeseries(test_filepath):
 
         # make sure that nothing is loaded yet
         assert all(
-            isinstance(data.__dict__[key], DeferredH5Dataset) for key in data.keys()
+            isinstance(data.__dict__[key], H5DatasetProxy) for key in data.keys()
         )
 
         # make sure that the attribute is loaded
         assert isinstance(data.gamma, np.ndarray)
         # make sure that the attribute is loaded correctly
         np.testing.assert_allclose(data.gamma, gamma)
-        # make sure that the loaded attribute replaced the DeferredH5Dataset reference
+        # make sure that the loaded attribute replaced the H5DatasetProxy reference
         assert isinstance(data.__dict__["gamma"], np.ndarray)
         assert all(
-            isinstance(data.__dict__[key], DeferredH5Dataset)
+            isinstance(data.__dict__[key], H5DatasetProxy)
             for key in data.keys()
             if key != "gamma"
         )
@@ -253,7 +253,7 @@ def test_lazy_regular_timeseries(test_filepath):
         np.testing.assert_allclose(data.gamma, gamma[250:750])
 
         assert all(
-            isinstance(data.__dict__[key], DeferredH5Dataset)
+            isinstance(data.__dict__[key], H5DatasetProxy)
             for key in data.keys()
             if key != "gamma"
         )

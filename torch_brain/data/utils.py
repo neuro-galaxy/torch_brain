@@ -10,9 +10,9 @@ def _is_readonly(group: h5py.Group) -> bool:
     return group.file.mode == "r"
 
 
-class DeferredH5Dataset:
-    r"""A reference to a dataset in an HDF5 group. The dataset is only opened when
-    it is first accessed, which avoids opening every dataset when lazy loading an
+class H5DatasetProxy:
+    r"""A proxy for a dataset in an HDF5 group. The dataset is only opened when it
+    is first accessed, which avoids opening every dataset when lazy loading an
     object from an HDF5 file. Supports indexing, ``shape``, ``dtype`` and ``len()``.
 
     Args:
@@ -68,17 +68,17 @@ class DeferredH5Dataset:
 
     def __repr__(self) -> str:
         if not self.valid:
-            return f'<DeferredH5Dataset "{self._name}" (file closed)>'
+            return f'<H5DatasetProxy "{self._name}" (file closed)>'
         if self._dataset is None:
-            return f'<DeferredH5Dataset "{self._name}" (not opened)>'
-        return f"<DeferredH5Dataset of {self._dataset!r}>"
+            return f'<H5DatasetProxy "{self._name}" (not opened)>'
+        return f"<H5DatasetProxy of {self._dataset!r}>"
 
 
 def _size_repr(key: Any, value: Any, indent: int = 0, first_dim: int = None) -> str:
     pad = " " * indent
     if isinstance(value, np.ndarray):
         out = f": array, shape={value.shape}, dtype={value.dtype}"
-    elif isinstance(value, DeferredH5Dataset):
+    elif isinstance(value, H5DatasetProxy):
         shape = value.shape
         if first_dim is not None:
             if first_dim > shape[0]:

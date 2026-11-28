@@ -7,7 +7,7 @@ import pandas as pd
 import pytest
 
 from torch_brain.data import ArrayDict, LazyArrayDict
-from torch_brain.data.utils import DeferredH5Dataset
+from torch_brain.data.utils import H5DatasetProxy
 
 
 @pytest.fixture
@@ -101,7 +101,7 @@ def test_lazy_array_dict(test_filepath):
 
         # make sure that nothing is loaded yet
         assert all(
-            isinstance(data.__dict__[key], DeferredH5Dataset) for key in data.keys()
+            isinstance(data.__dict__[key], H5DatasetProxy) for key in data.keys()
         )
 
         # try loading one attribute
@@ -112,10 +112,10 @@ def test_lazy_array_dict(test_filepath):
         np.testing.assert_array_equal(
             unit_id, np.array(["unit01", "unit02", "unit03", "unit04"])
         )
-        # make sure that the loaded attribute replaced the DeferredH5Dataset reference
+        # make sure that the loaded attribute replaced the H5DatasetProxy reference
         assert isinstance(data.__dict__["unit_id"], np.ndarray)
         assert all(
-            isinstance(data.__dict__[key], DeferredH5Dataset)
+            isinstance(data.__dict__[key], H5DatasetProxy)
             for key in data.keys()
             if key != "unit_id"
         )
@@ -142,7 +142,7 @@ def test_lazy_array_dict(test_filepath):
         # make sure only brain_region was loaded
         assert isinstance(data.__dict__["brain_region"], np.ndarray)
         assert all(
-            isinstance(data.__dict__[key], DeferredH5Dataset)
+            isinstance(data.__dict__[key], H5DatasetProxy)
             for key in data.keys()
             if key != "brain_region"
         )
@@ -165,7 +165,7 @@ def test_lazy_array_dict(test_filepath):
 
         assert len(data2) == 1
         # make sure that the attribute was never accessed, is still not accessed
-        assert isinstance(data2.__dict__["waveform_mean"], DeferredH5Dataset)
+        assert isinstance(data2.__dict__["waveform_mean"], H5DatasetProxy)
 
         # check if the mask was applied twice correctly!
         np.testing.assert_allclose(data2.waveform_mean, np.zeros((1, 48)))

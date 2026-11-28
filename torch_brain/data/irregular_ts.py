@@ -11,7 +11,7 @@ from .arraydict import ArrayDict
 from .interval import Interval
 from .typing import ArrayLike
 from .utils import (
-    DeferredH5Dataset,
+    H5DatasetProxy,
     _check_hdf5_object,
     _is_readonly,
     _validate_select_by_mask_input,
@@ -500,7 +500,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
             # slicing or masking.
             out = self.__dict__[name]
 
-            if isinstance(out, DeferredH5Dataset):
+            if isinstance(out, H5DatasetProxy):
                 if not out.valid:
                     raise ValueError(f"Cannot load {name} as the dataset is closed.")
 
@@ -570,7 +570,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
         for key, value in self.__dict__.items():
             if key.startswith("_"):
                 out.__dict__[key] = copy.deepcopy(value)
-            elif isinstance(value, DeferredH5Dataset):
+            elif isinstance(value, H5DatasetProxy):
                 # mask will be applied lazily on attribute access via _lazy_ops
                 out.__dict__[key] = value
             elif isinstance(value, np.ndarray):
@@ -578,7 +578,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
             else:
                 raise RuntimeError(  # pragma: no cover
                     "Unknown state! Object has a non-private attribute that is neither "
-                    "a np.ndarray, nor a DeferredH5Dataset"
+                    "a np.ndarray, nor a H5DatasetProxy"
                 )
 
         # combine mask with any pre-existing lazy mask
@@ -636,7 +636,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
             out._domain._shift(start)
 
         check_all_loaded = False
-        if isinstance(self.__dict__["timestamps"], DeferredH5Dataset):
+        if isinstance(self.__dict__["timestamps"], H5DatasetProxy):
             # lazy loading, we will only resolve timestamps if an attribute is accessed
             assert "slice" not in self._lazy_ops, "slice already exists"
             if "unresolved_slice" not in self._lazy_ops:
@@ -718,7 +718,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
         for key in self.keys():
             if key != "timestamps":
                 value = self.__dict__[key]
-                if isinstance(value, DeferredH5Dataset):
+                if isinstance(value, H5DatasetProxy):
                     out.__dict__[key] = value
                 else:
                     if idx_l is None:
@@ -767,7 +767,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
             elif key == "timestamp_indices_1s":
                 obj.__dict__["_timestamp_indices_1s"] = file[key][:]
             else:
-                obj.__dict__[key] = DeferredH5Dataset(file, key, readonly)
+                obj.__dict__[key] = H5DatasetProxy(file, key, readonly)
             if key in missing_keys:
                 missing_keys.remove(key)
 
