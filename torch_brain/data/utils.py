@@ -7,7 +7,7 @@ import numpy as np
 
 def _is_readonly(group: h5py.Group) -> bool:
     r"""Returns ``True`` if the HDF5 file containing ``group`` is opened read-only."""
-    return h5py.h5i.get_file_id(group.id).get_intent() == h5py.h5f.ACC_RDONLY
+    return group.file.mode == "r"
 
 
 class DeferredH5Dataset:
