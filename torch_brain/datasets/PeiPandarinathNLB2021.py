@@ -9,7 +9,7 @@ from .mixins import SpikingDatasetMixin
 
 class PeiPandarinathNLB2021(SpikingDatasetMixin, Dataset):
     """
-    Curated spiking neural activity datasets from the Neural Latents Benchmark
+    Small, curated spiking neural activity dataset from the Neural Latents Benchmark
     2021 (NLB'21).
 
     .. admonition:: Preprocessing
@@ -20,6 +20,30 @@ class PeiPandarinathNLB2021(SpikingDatasetMixin, Dataset):
 
             brainsets prepare pei_pandarinath_nlb_2021
 
+    **Tasks:** Delayed Reaching
+
+    **Brain Regions:** M1, PMd
+
+    **Dataset Statistics**
+
+    - **Subjects:** 1
+    - **Total Sessions:** 1, stored as 2 recordings (train and test trials)
+    - **Total Units:** 142 (107 shared across both recordings)
+    - **Events:** ~0.2M spikes, ~0.3M behavioral timestamps (behavior is in the
+      train recording only)
+
+    **References**
+
+    Churchland M. M., Cunningham J. P., Kaufman M. T., Ryu S. I. & Shenoy, K. V.
+    *Cortical preparatory activity: Representation of movement or first cog in a dynamical machine?*
+    `Neuron <https://doi.org/10.1016/j.neuron.2010.09.015>`_.
+    Dataset: `Dandiset 000140 <https://doi.org/10.48324/dandi.000140/0.220113.0408>`_.
+
+    Args:
+        root: Root directory for the dataset. Defaults to ``processed_dir`` from brainsets config.
+        recording_ids: List of recording IDs to load.
+        transform: Data transformation to apply.
+        dirname: Subdirectory for the dataset. Defaults to "pei_pandarinath_nlb_2021".                
     """
 
     def __init__(

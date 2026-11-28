@@ -30,7 +30,7 @@ class PerichMillerPopulation2018(SpikingDatasetMixin, Dataset):
     - **Subjects:** 4
     - **Total Sessions:** 111 (84 Center-Out, 27 Random Target)
     - **Total Units:** 10,410
-    - **Events:** ~11.1M spikes, ~15.5M behavioral timestamps
+    - **Events:** ~111.4M spikes, ~15.5M behavioral timestamps
 
     **References**
 
