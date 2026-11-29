@@ -52,7 +52,7 @@ class LazyOps:
         if self.unresolved_slice is not None:
             return None
         if self.mask is not None:
-            return int(self.mask.sum())
+            return int(np.count_nonzero(self.mask))
         if self.hi_idx is not None:
             return self.hi_idx - self.lo_idx
         return None
