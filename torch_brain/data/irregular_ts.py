@@ -469,7 +469,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
         if len(self.keys()) == 0:
             return None
         else:
-            # if a slice is waiting to be resolved, we need to resolve it now to get the
+            # if slice is waiting to be resolved, we need to resolve it now to get the
             # first dimension
             if self._lazy_ops.unresolved_slice is not None:
                 return self.timestamps.shape[0]
