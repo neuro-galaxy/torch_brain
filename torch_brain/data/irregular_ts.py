@@ -601,7 +601,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
             out._domain._shift(start)
 
         shift = start if reset_origin else 0.0
-        resolved = False
+        check_all_loaded = False
         if isinstance(self.__dict__["timestamps"], h5py.Dataset):
             # lazy loading, we will only resolve timestamps if an attribute is accessed
             out._lazy_ops = self._lazy_ops.slice_time(start, end, shift)
@@ -628,7 +628,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
                     if idx_l is None:
                         # a loaded array needs slicing, so resolve the slice now
                         out._resolve_unresolved_slice()
-                        resolved = True
+                        check_all_loaded = True
                         idx_l, idx_r = out._lazy_ops.lo_idx, out._lazy_ops.hi_idx
                         # loaded arrays in self are already masked
                         if self._lazy_ops.mask is not None:
@@ -639,7 +639,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
                     if reset_origin and key in self._timekeys:
                         out.__dict__[key] = out.__dict__[key] - start
 
-        if resolved:
+        if check_all_loaded:
             out.timestamps  # noqa: B018  # TO DO: eventually change to an all_loaded check
 
         return out
