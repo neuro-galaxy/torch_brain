@@ -504,7 +504,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
 
                 # find the indices covered by an unresolved slice
                 if self._lazy_ops.unresolved_slice is not None:
-                    self._resolve_slice()
+                    self._resolve_unresolved_slice()
 
                 out = self._lazy_ops.apply(out, is_timekey=name in self._timekeys)
 
@@ -565,7 +565,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
         out._sorted = True if self._sorted is True else None
         return out
 
-    def _resolve_slice(self):
+    def _resolve_unresolved_slice(self):
         r"""Turn ``unresolved_slice`` into indices, and load ``timestamps``."""
         start, end = self._lazy_ops.unresolved_slice
         t0 = self._timestamp_indices_1s_t0
@@ -611,8 +611,8 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
             assert self.is_sorted(), "Time series is not sorted, cannot slice."
 
             timestamps = self.timestamps
-            idx_l = np.searchsorted(timestamps, start)
-            idx_r = np.searchsorted(timestamps, end)
+            idx_l = int(np.searchsorted(timestamps, start))
+            idx_r = int(np.searchsorted(timestamps, end))
 
             out.__dict__["timestamps"] = timestamps[idx_l:idx_r] - shift
             out._lazy_ops = self._lazy_ops.slice_index(idx_l, idx_r, shift)
@@ -625,7 +625,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
                 else:
                     if idx_l is None:
                         # a loaded array needs slicing, so resolve the slice now
-                        out._resolve_slice()
+                        out._resolve_unresolved_slice()
                         resolved = True
                         idx_l, idx_r = out._lazy_ops.lo_idx, out._lazy_ops.hi_idx
                         # loaded arrays in self are already masked
