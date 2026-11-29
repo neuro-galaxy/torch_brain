@@ -12,9 +12,9 @@ class LazyOps:
 
     Data is always read as ``ds[lo_idx:hi_idx][mask]``, and ``shift`` is subtracted
     from time keys. All indices and masks are along the first dimension, which every
-    attribute shares. ``time_window`` is a time slice whose ``lo_idx:hi_idx`` is not
-    known yet. It must be turned into indices with :meth:`resolve` before reading,
-    masking or slicing by index.
+    attribute shares. ``unresolved_slice`` is a time slice whose ``lo_idx:hi_idx`` is
+    not known yet. It must be turned into indices with :meth:`resolve` before
+    reading, masking or slicing by index.
 
     Instances are immutable, so a parent and its slices can share them safely.
     Every method returns a new :obj:`LazyOps`.
@@ -32,14 +32,14 @@ class LazyOps:
     shift: float = 0.0
     """Offset subtracted from time keys."""
 
-    time_window: tuple[float, float] | None = None
+    unresolved_slice: tuple[float, float] | None = None
     """Pending ``(start, end)`` slice in file time, not yet resolved to indices."""
 
     def apply(
         self, ds: h5py.Dataset | np.ndarray, is_timekey: bool = False
     ) -> np.ndarray:
         r"""Read the selected part of ``ds``."""
-        assert self.time_window is None
+        assert self.unresolved_slice is None
         out = ds[self.lo_idx : self.hi_idx]
         if self.mask is not None:
             out = out[self.mask]
@@ -49,7 +49,7 @@ class LazyOps:
 
     def maybe_first_dim(self) -> int | None:
         r"""Size of the first dimension after selection, or ``None`` if unknown."""
-        if self.time_window is not None:
+        if self.unresolved_slice is not None:
             return None
         if self.mask is not None:
             return int(self.mask.sum())
@@ -59,7 +59,7 @@ class LazyOps:
 
     def select_by_mask(self, mask: np.ndarray) -> LazyOps:
         r"""Apply a boolean mask on top of the current selection."""
-        assert self.time_window is None
+        assert self.unresolved_slice is None
         if self.mask is None:
             return replace(self, mask=mask.copy())
         new_mask = self.mask.copy()
@@ -68,7 +68,7 @@ class LazyOps:
 
     def slice_index(self, lo_idx: int, hi_idx: int, shift: float = 0.0) -> LazyOps:
         r"""Slice the current selection (i.e. after masking) by index."""
-        assert self.time_window is None
+        assert self.unresolved_slice is None
         mask = self.mask
         if mask is not None:
             # map lo_idx:hi_idx back to indices into ds[self.lo_idx:self.hi_idx]
@@ -88,14 +88,16 @@ class LazyOps:
         ``shift``)."""
         assert self.hi_idx is None
         start, end = start + self.shift, end + self.shift
-        if self.time_window is not None:
-            start = max(start, self.time_window[0])
-            end = min(end, self.time_window[1])
-        return replace(self, time_window=(start, end), shift=self.shift + shift)
+        if self.unresolved_slice is not None:
+            start = max(start, self.unresolved_slice[0])
+            end = min(end, self.unresolved_slice[1])
+        return replace(self, unresolved_slice=(start, end), shift=self.shift + shift)
 
     def resolve(self, lo_idx: int, hi_idx: int) -> LazyOps:
-        r"""Replace ``time_window`` with the indices ``lo_idx:hi_idx`` of ``ds`` that
-        it covers."""
+        r"""Replace ``unresolved_slice`` with the indices ``lo_idx:hi_idx`` of ``ds``
+        that it covers."""
         hi_idx = max(lo_idx, hi_idx)
         mask = None if self.mask is None else self.mask[lo_idx:hi_idx]
-        return replace(self, lo_idx=lo_idx, hi_idx=hi_idx, mask=mask, time_window=None)
+        return replace(
+            self, lo_idx=lo_idx, hi_idx=hi_idx, mask=mask, unresolved_slice=None
+        )
