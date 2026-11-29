@@ -469,9 +469,9 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
         if len(self.keys()) == 0:
             return None
         else:
-            # if a time window is waiting to be resolved, we need to resolve it now to
-            # get the first dimension
-            if self._lazy_ops.time_window is not None:
+            # if a slice is waiting to be resolved, we need to resolve it now to get the
+            # first dimension
+            if self._lazy_ops.unresolved_slice is not None:
                 return self.timestamps.shape[0]
 
             # if slicing already took place, than some attribute would have already
@@ -502,9 +502,9 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
             if not out.id.valid:
                 raise ValueError(f"Cannot load {name} as the dataset is closed.")
 
-            # find the indices covered by a pending time window
-            if self._lazy_ops.time_window is not None:
-                self._resolve_time_window()
+            # find the indices covered by an unresolved slice
+            if self._lazy_ops.unresolved_slice is not None:
+                self._resolve_slice()
 
             out = self._lazy_ops.apply(out, is_timekey=name in self._timekeys)
 
@@ -564,9 +564,9 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
         out._sorted = True if self._sorted is True else None
         return out
 
-    def _resolve_time_window(self):
-        r"""Turn the pending ``time_window`` into indices, and load ``timestamps``."""
-        start, end = self._lazy_ops.time_window
+    def _resolve_slice(self):
+        r"""Turn ``unresolved_slice`` into indices, and load ``timestamps``."""
+        start, end = self._lazy_ops.unresolved_slice
         t0 = self._timestamp_indices_1s_t0
         last = len(self._timestamp_indices_1s) - 1
 
@@ -623,8 +623,8 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
                     out.__dict__[key] = value
                 else:
                     if idx_l is None:
-                        # a loaded array needs slicing, so resolve the window now
-                        out._resolve_time_window()
+                        # a loaded array needs slicing, so resolve the slice now
+                        out._resolve_slice()
                         resolved = True
                         idx_l, idx_r = out._lazy_ops.lo_idx, out._lazy_ops.hi_idx
                         # loaded arrays in self are already masked
