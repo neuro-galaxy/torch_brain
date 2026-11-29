@@ -490,44 +490,45 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
             return self.__dict__[self.keys()[0]].shape[0]
 
     def __getattribute__(self, name):
-        if name.startswith("_") or name not in self.__dict__:
-            return super().__getattribute__(name)
+        # intercept attribute calls
+        # O(1) equivalent of `name in self.keys()`
+        if not name.startswith("_") and name in self.__dict__:
+            # out could either be a numpy array or a reference to a h5py dataset
+            # if is not loaded, now is the time to load it and apply any outstanding
+            # slicing or masking.
+            out = self.__dict__[name]
 
-        # out could either be a numpy array or a reference to a h5py dataset
-        # if is not loaded, now is the time to load it and apply any outstanding
-        # slicing or masking.
-        out = self.__dict__[name]
+            if isinstance(out, h5py.Dataset):
+                if not out.id.valid:
+                    raise ValueError(f"Cannot load {name} as the dataset is closed.")
 
-        if isinstance(out, h5py.Dataset):
-            if not out.id.valid:
-                raise ValueError(f"Cannot load {name} as the dataset is closed.")
+                # find the indices covered by an unresolved slice
+                if self._lazy_ops.unresolved_slice is not None:
+                    self._resolve_slice()
 
-            # find the indices covered by an unresolved slice
-            if self._lazy_ops.unresolved_slice is not None:
-                self._resolve_slice()
+                out = self._lazy_ops.apply(out, is_timekey=name in self._timekeys)
 
-            out = self._lazy_ops.apply(out, is_timekey=name in self._timekeys)
+                if name in self._unicode_keys:
+                    # convert back to unicode
+                    out = out.astype("U")
 
-            if name in self._unicode_keys:
-                # convert back to unicode
-                out = out.astype("U")
+                # store it in memory now that it is loaded
+                self.__dict__[name] = out
 
-            # store it in memory now that it is loaded
-            self.__dict__[name] = out
+            # if all attributes are loaded, we can remove the lazy flag
+            all_loaded = all(
+                isinstance(self.__dict__[key], np.ndarray) for key in self.keys()
+            )
+            if all_loaded:
+                # simply change classes
+                self.__class__ = IrregularTimeSeries
+                # delete unnecessary attributes
+                del self._lazy_ops, self._unicode_keys
+                if hasattr(self, "_timestamp_indices_1s"):
+                    del self._timestamp_indices_1s, self._timestamp_indices_1s_t0
 
-        # if all attributes are loaded, we can remove the lazy flag
-        all_loaded = all(
-            isinstance(self.__dict__[key], np.ndarray) for key in self.keys()
-        )
-        if all_loaded:
-            # simply change classes
-            self.__class__ = IrregularTimeSeries
-            # delete unnecessary attributes
-            del self._lazy_ops, self._unicode_keys
-            self.__dict__.pop("_timestamp_indices_1s", None)
-            self.__dict__.pop("_timestamp_indices_1s_t0", None)
-
-        return out
+            return out
+        return super().__getattribute__(name)
 
     def select_by_mask(self, mask: ArrayLike):
         r"""Index all arrays with a boolean mask and return a copy.
