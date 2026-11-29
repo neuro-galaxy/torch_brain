@@ -584,7 +584,9 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
         idx_dr = np.searchsorted(timestamps, end)
         timestamps = timestamps[idx_dl:idx_dr]
 
-        self._lazy_ops = self._lazy_ops.resolve(idx_l + idx_dl, idx_l + idx_dr)
+        self._lazy_ops = self._lazy_ops.resolve_unresolved_slice(
+            idx_l + idx_dl, idx_l + idx_dr
+        )
         if self._lazy_ops.mask is not None:
             timestamps = timestamps[self._lazy_ops.mask]
         self.__dict__["timestamps"] = timestamps - self._lazy_ops.shift

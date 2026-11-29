@@ -13,8 +13,8 @@ class LazyOps:
     Data is always read as ``ds[lo_idx:hi_idx][mask]``, and ``shift`` is subtracted
     from time keys. All indices and masks are along the first dimension, which every
     attribute shares. ``unresolved_slice`` is a time slice whose ``lo_idx:hi_idx`` is
-    not known yet. It must be turned into indices with :meth:`resolve` before
-    reading, masking or slicing by index.
+    not known yet. It must be turned into indices with
+    :meth:`resolve_unresolved_slice` before reading, masking or slicing by index.
 
     Instances are immutable, so a parent and its slices can share them safely.
     Every method returns a new :obj:`LazyOps`.
@@ -93,7 +93,7 @@ class LazyOps:
             end = min(end, self.unresolved_slice[1])
         return replace(self, unresolved_slice=(start, end), shift=self.shift + shift)
 
-    def resolve(self, lo_idx: int, hi_idx: int) -> LazyOps:
+    def resolve_unresolved_slice(self, lo_idx: int, hi_idx: int) -> LazyOps:
         r"""Replace ``unresolved_slice`` with the indices ``lo_idx:hi_idx`` of ``ds``
         that it covers."""
         hi_idx = max(lo_idx, hi_idx)
