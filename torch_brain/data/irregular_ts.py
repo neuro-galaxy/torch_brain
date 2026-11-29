@@ -625,7 +625,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
                 if isinstance(value, h5py.Dataset):
                     out.__dict__[key] = value
                 else:
-                    if idx_l is None:  # means we slice is unresolved.
+                    if idx_l is None:  # means the slice is unresolved.
                         # a loaded array needs slicing, so resolve the slice now
                         out._resolve_unresolved_slice()
                         check_all_loaded = True
