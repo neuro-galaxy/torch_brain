@@ -332,7 +332,7 @@ def test_lazy_irregular_timeseries(test_filepath):
         np.testing.assert_array_equal(data.timestamps, np.array([0.1, 0.2, 0.4, 0.6]))
         assert len(data) == 4
 
-        np.testing.assert_array_equal(data._lazy_ops["mask"], mask)
+        np.testing.assert_array_equal(data._lazy_ops.mask, mask)
 
         # load another attribute
         values = data.values
