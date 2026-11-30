@@ -589,7 +589,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
         )
         if self._lazy_ops.mask is not None:
             timestamps = timestamps[self._lazy_ops.mask]
-        self.__dict__["timestamps"] = timestamps - self._lazy_ops.shift
+        self.__dict__["timestamps"] = timestamps - self._lazy_ops.time_shift
 
     def slice(self, start: float, end: float, reset_origin: bool = True):
         out = self.__class__.__new__(self.__class__)
@@ -604,7 +604,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
         check_all_loaded = False
         if isinstance(self.__dict__["timestamps"], h5py.Dataset):
             # lazy loading, we will only resolve timestamps if an attribute is accessed
-            out._lazy_ops = self._lazy_ops.slice_time(start, end, shift)
+            out._lazy_ops = self._lazy_ops.narrow_time(start, end, shift)
             out.__dict__["timestamps"] = self.__dict__["timestamps"]
             out._timestamp_indices_1s = self._timestamp_indices_1s
             out._timestamp_indices_1s_t0 = self._timestamp_indices_1s_t0
@@ -617,7 +617,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
             idx_r = int(np.searchsorted(timestamps, end))
 
             out.__dict__["timestamps"] = timestamps[idx_l:idx_r] - shift
-            out._lazy_ops = self._lazy_ops.slice_index(idx_l, idx_r, shift)
+            out._lazy_ops = self._lazy_ops.narrow_index(idx_l, idx_r, shift)
 
         for key in self.keys():
             if key != "timestamps":
