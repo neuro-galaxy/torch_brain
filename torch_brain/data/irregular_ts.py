@@ -567,7 +567,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
         return out
 
     def _resolve_unresolved_slice(self):
-        r"""Turn ``unresolved_slice`` into indices, and load ``timestamps``."""
+        """Turn ``unresolved_slice`` into indices, and load ``timestamps``."""
         if not isinstance(self._lazy_ops, _UnresolvedLazyOps):
             return
 
