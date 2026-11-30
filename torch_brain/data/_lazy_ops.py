@@ -10,11 +10,12 @@ import numpy as np
 class LazyOps:
     r"""Index selection and time shift that are pending on an HDF5-backed object.
 
-    Data is always read as ``ds[lo_idx:hi_idx][mask]``, and ``shift`` is subtracted
-    from time keys. All indices and masks are along the first dimension, which every
-    attribute shares. ``unresolved_slice`` is a time slice whose ``lo_idx:hi_idx`` is
-    not known yet. It must be turned into indices with
-    :meth:`resolve_unresolved_slice` before reading, masking or slicing by index.
+    Data is always read as ``ds[lo_idx:hi_idx][mask]``, and ``time_shift`` is
+    subtracted from time keys. We call the rows of ``ds`` this reads the *selection*.
+    All indices and masks are along the first dimension, which every attribute
+    shares. ``unresolved_slice`` is a time slice whose ``lo_idx:hi_idx`` is not known
+    yet. It must be turned into indices with :meth:`resolve_unresolved_slice` before
+    reading, masking or narrowing by index.
 
     Instances are immutable, so a parent and its slices can share them safely.
     Every method returns a new :obj:`LazyOps`.
@@ -27,9 +28,10 @@ class LazyOps:
     """End index (exclusive) to read, or ``None`` to read to the end."""
 
     mask: np.ndarray | None = None
-    """Boolean mask over ``lo_idx:hi_idx``, applied after slicing."""
+    """Boolean mask over ``lo_idx:hi_idx``, applied after slicing. While
+    ``unresolved_slice`` is pending, it covers all of ``ds``."""
 
-    shift: float = 0.0
+    time_shift: float = 0.0
     """Offset subtracted from time keys."""
 
     unresolved_slice: tuple[float, float] | None = None
@@ -43,8 +45,8 @@ class LazyOps:
         out = ds[self.lo_idx : self.hi_idx]
         if self.mask is not None:
             out = out[self.mask]
-        if is_timekey and self.shift:
-            out = out - self.shift
+        if is_timekey and self.time_shift:
+            out = out - self.time_shift
         return out
 
     def maybe_first_dim(self) -> int | None:
@@ -66,32 +68,45 @@ class LazyOps:
         new_mask[new_mask] = mask
         return replace(self, mask=new_mask)
 
-    def slice_index(self, lo_idx: int, hi_idx: int, shift: float = 0.0) -> LazyOps:
-        r"""Slice the current selection (i.e. after masking) by index."""
+    def narrow_index(
+        self, relative_lo_idx: int, relative_hi_idx: int, shift: float = 0.0
+    ) -> LazyOps:
+        r"""Narrow the selection to ``relative_lo_idx:relative_hi_idx``.
+
+        Indices are relative to the selection, i.e. they count only the rows that
+        ``mask`` keeps. Both ``lo_idx:hi_idx`` and ``mask`` are narrowed to match, e.g.
+        with ``lo_idx=0`` and ``mask=[T, F, T, T]``, ``1:3`` becomes ``lo_idx=2``,
+        ``hi_idx=4``, ``mask=[T, T]``. ``shift`` is added to ``time_shift``.
+        """
         assert self.unresolved_slice is None
+        lo, hi = relative_lo_idx, relative_hi_idx
         mask = self.mask
         if mask is not None:
-            # map lo_idx:hi_idx back to indices into ds[self.lo_idx:self.hi_idx]
+            # map lo:hi back to indices into ds[self.lo_idx:self.hi_idx]
             kept = np.flatnonzero(mask)
             kept = np.append(kept, kept[-1] + 1 if kept.size else 0)
-            lo_idx, hi_idx = kept[lo_idx], kept[hi_idx]
-            mask = mask[lo_idx:hi_idx]
+            lo, hi = int(kept[lo]), int(kept[hi])
+            mask = mask[lo:hi]
         return LazyOps(
-            lo_idx=self.lo_idx + lo_idx,
-            hi_idx=self.lo_idx + hi_idx,
+            lo_idx=self.lo_idx + lo,
+            hi_idx=self.lo_idx + hi,
             mask=mask,
-            shift=self.shift + shift,
+            time_shift=self.time_shift + shift,
         )
 
-    def slice_time(self, start: float, end: float, shift: float = 0.0) -> LazyOps:
-        r"""Queue a time slice, with ``start`` and ``end`` in current time (i.e. after
-        ``shift``)."""
+    def narrow_time(self, start: float, end: float, shift: float = 0.0) -> LazyOps:
+        r"""Narrow the selection to times ``start:end``, given in current time (i.e.
+        after ``time_shift``). Stays pending as ``unresolved_slice``."""
         assert self.hi_idx is None
-        start, end = start + self.shift, end + self.shift
+        start, end = start + self.time_shift, end + self.time_shift
         if self.unresolved_slice is not None:
             start = max(start, self.unresolved_slice[0])
             end = min(end, self.unresolved_slice[1])
-        return replace(self, unresolved_slice=(start, end), shift=self.shift + shift)
+        return replace(
+            self,
+            unresolved_slice=(start, end),
+            time_shift=self.time_shift + shift,
+        )
 
     def resolve_unresolved_slice(self, lo_idx: int, hi_idx: int) -> LazyOps:
         r"""Replace ``unresolved_slice`` with the indices ``lo_idx:hi_idx`` of ``ds``
