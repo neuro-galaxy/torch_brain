@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import copy
 import logging
-from typing import TYPE_CHECKING, Literal
+from typing import Literal
 
 import h5py
 import numpy as np
@@ -503,8 +503,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
                     raise ValueError(f"Cannot load {name} as the dataset is closed.")
 
                 self._resolve_unresolved_slice()
-                if TYPE_CHECKING:
-                    assert isinstance(self._lazy_ops, LazyOps)
+                assert isinstance(self._lazy_ops, LazyOps)
 
                 out = self._lazy_ops.apply(out, is_timekey=name in self._timekeys)
 
@@ -630,10 +629,9 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
                     if idx_l is None:  # means the slice is unresolved.
                         # a loaded array needs slicing, so resolve the slice now
                         out._resolve_unresolved_slice()
-                        if TYPE_CHECKING:
-                            assert isinstance(out._lazy_ops, LazyOps)
+                        assert isinstance(out._lazy_ops, LazyOps)
                         check_all_loaded = True
-                        idx_l, idx_r = out._lazy_ops.indices
+                        idx_l, idx_r = out._lazy_ops.start_end_idx
                         # loaded arrays in self are already masked
                         if self._lazy_ops.mask is not None:
                             idx_l = np.count_nonzero(self._lazy_ops.mask[:idx_l])

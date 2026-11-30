@@ -10,12 +10,14 @@ import numpy as np
 class LazyOps:
     """
     Attributes:
-        indices: A tuple of (low, high) selection indices.
-            High index is non-inclusive.
-            ``None`` if selection indices have not yet been resolved.
+        start_end_idx: A tuple of the (start_idx, end_idx) selection indices.
+            ``None`` if selection indices have not been narrowed yet.
+        mask: Boolean mask over ``lo_idx:hi_idx``, applied after slicing. While
+            unresolved, it covers all of ``ds`` instead.
+        time_shift: Time offset subtracted from time keys.
     """
 
-    indices: tuple[int, int] | None = None
+    start_end_idx: tuple[int, int] | None = None
     mask: np.ndarray | None = None
     time_shift: float = 0.0
 
@@ -24,8 +26,8 @@ class LazyOps:
         if self.mask is not None:
             return int(np.count_nonzero(self.mask))
 
-        if self.indices is not None:
-            return self.indices[1] - self.indices[0]
+        if self.start_end_idx is not None:
+            return self.start_end_idx[1] - self.start_end_idx[0]
 
         return None
 
@@ -37,30 +39,11 @@ class LazyOps:
         new_mask[new_mask] = mask
         return replace(self, mask=new_mask)
 
-    def narrow_time(
-        self, start: float, end: float, shift: float = 0.0
-    ) -> UnresolvedLazyOps:
-        r"""Narrow the selection to times ``start:end``, given in current time (i.e.
-        after ``time_shift``). Stays pending as ``unresolved_slice``."""
-        if self.indices is not None:
-            raise RuntimeError(
-                "``LazyOps.narrow_time`` should not have been called if "
-                "start/end indices have already been resolved. "
-                "Should only use ``narrow_index`` or ``narrow_mask`` "
-                "to narrow the selection of ``LazyOps``."
-            )
-
-        return UnresolvedLazyOps(
-            start=start + self.time_shift,
-            end=end + self.time_shift,
-            mask=self.mask,
-            time_shift=self.time_shift + shift,
-        )
-
     def narrow_index(
         self, rel_lo_idx: int, rel_hi_idx: int, shift: float = 0.0
     ) -> LazyOps:
-        r"""Narrow the selection to ``rel_lo_idx:rel_hi_idx``.
+        r"""TODO(vinam): Update this docstring
+        Narrow the selection to ``rel_lo_idx:rel_hi_idx``.
 
         Indices are relative to the selection, i.e. they count only the rows that
         ``mask`` keeps. Both ``lo_idx:hi_idx`` and ``mask`` are narrowed to match, e.g.
@@ -74,17 +57,37 @@ class LazyOps:
             # map lo:hi back to indices into ds[self.lo_idx:self.hi_idx]
             kept = np.flatnonzero(mask)
             kept = np.append(kept, kept[-1] + 1 if kept.size else 0)
-            lo, hi = int(kept[lo]), int(kept[lo])
+            lo, hi = int(kept[lo]), int(kept[hi])
             mask = mask[lo:hi]
 
-        if self.indices is None:
+        if self.start_end_idx is None:
             new_indices = (lo, hi)
         else:
-            new_indices = (self.indices[0] + lo, self.indices[0] + hi)
+            new_indices = (self.start_end_idx[0] + lo, self.start_end_idx[0] + hi)
 
         return LazyOps(
-            indices=new_indices,
+            start_end_idx=new_indices,
             mask=mask,
+            time_shift=self.time_shift + shift,
+        )
+
+    def narrow_time(
+        self, start: float, end: float, shift: float = 0.0
+    ) -> UnresolvedLazyOps:
+        r"""Narrow the selection to times ``start:end``, given in current time (i.e.
+        after ``time_shift``). Stays pending as ``unresolved_slice``."""
+        if self.start_end_idx is not None:
+            raise RuntimeError(
+                "``LazyOps.narrow_time`` should not have been called if "
+                "start/end indices have already been narrowed. "
+                "In this situation only ``narrow_index`` or ``narrow_mask`` "
+                "for further narrowing of the selection."
+            )
+
+        return UnresolvedLazyOps(
+            start=start + self.time_shift,
+            end=end + self.time_shift,
+            mask=self.mask,
             time_shift=self.time_shift + shift,
         )
 
@@ -94,13 +97,14 @@ class LazyOps:
         r"""Read the selected part of ``ds``. Apply time shift if ``is_timekey``"""
         out = ds
 
-        if self.indices is not None:
-            out = out[self.indices[0] : self.indices[1]]
+        if self.start_end_idx is not None:
+            out = out[self.start_end_idx[0] : self.start_end_idx[1]]
 
         if self.mask is not None:
             out = out[self.mask]
 
         if isinstance(out, h5py.Dataset):
+            # Indices and mask were both None. So, load the whole array.
             out = out[:]
 
         if is_timekey and self.time_shift:
@@ -118,7 +122,7 @@ class UnresolvedLazyOps:
     def resolve(self, lo_idx: int, hi_idx: int) -> LazyOps:
         hi_idx = max(lo_idx, hi_idx)
         return LazyOps(
-            indices=(lo_idx, hi_idx),
+            start_end_idx=(lo_idx, hi_idx),
             mask=None if self.mask is None else self.mask[lo_idx:hi_idx],
             time_shift=self.time_shift,
         )
