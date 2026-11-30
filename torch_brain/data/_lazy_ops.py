@@ -96,10 +96,10 @@ class _LazyOps:
             :meth:`narrow_index` to further narrow them.
         """
         if self.start_end_idx is not None:
-            raise RuntimeError(
-                "``LazyOps.narrow_time`` should not have been called if "
+            raise RuntimeError(  # pragma: no cover
+                "``_LazyOps.narrow_time`` should not have been called if "
                 "start/end indices have already been narrowed. "
-                "In this situation only ``narrow_index`` or ``narrow_mask`` "
+                "In this situation, use only ``narrow_index`` or ``narrow_mask`` "
                 "for further narrowing of the selection."
             )
 
