@@ -55,10 +55,12 @@ class _LazyOps:
         after this method, it will look like
         ``ds[start_idx:end_idx][mask][rel_start_idx:rel_end_idx]``.
         In other words, indices are relative to the current selection, i.e. they count
-        only the rows that previous index slice and ``mask`` keeps.
+        only the rows that the previous index slice and ``mask`` keep.
+        ``shift`` is added to ``time_shift``.
 
-        This is to be used when timestamps that have been masked already are
-        further sliced.
+        This is to be used when the time key used for slicing (e.g. ``timestamps``, or
+        ``start``/``end`` for intervals) is already loaded, so the indices of the slice
+        can be found directly.
         """
         lo, hi = rel_start_idx, rel_end_idx
 
@@ -87,7 +89,7 @@ class _LazyOps:
     ) -> _UnresolvedLazyOps:
         r"""Narrow the selection via a time-slice.
 
-        Note::
+        .. note::
 
             This is only possible to do if indices have not previously been narrowed
             via :meth:`narrow_index`. If indices have been narrowed, you should use
