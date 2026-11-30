@@ -466,6 +466,29 @@ def test_lazy_interval_select_by_mask_preserves_private_attrs(test_filepath):
         assert result.timekeys() == ["start", "end", "go_cue_time"]
 
 
+def test_lazy_interval_select_by_mask_after_unresolved_slice(test_filepath):
+    # With only start/end, `len()` inside `select_by_mask` resolves the pending
+    # slice and loads every attribute, which turns the object into an `Interval`.
+    data = Interval(
+        start=np.arange(10, dtype=np.float64),
+        end=np.arange(10, dtype=np.float64) + 0.5,
+    )
+    expected = data.slice(2.5, 7.5)
+    mask = np.arange(len(expected)) % 2 == 0
+    expected = expected.select_by_mask(mask)
+
+    with h5py.File(test_filepath, "w") as f:
+        data.to_hdf5(f)
+
+    with h5py.File(test_filepath, "r") as f:
+        lazy = LazyInterval.from_hdf5(f).slice(2.5, 7.5)
+        result = lazy.select_by_mask(mask)
+
+        assert type(result) is Interval
+        np.testing.assert_allclose(result.start, expected.start)
+        np.testing.assert_allclose(result.end, expected.end)
+
+
 def test_interval_select_by_interval():
     data = Interval(
         start=np.array([0.0, 1, 2]),

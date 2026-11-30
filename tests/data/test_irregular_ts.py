@@ -491,6 +491,31 @@ def test_lazy_irregular_select_by_mask_preserves_private_attrs(test_filepath):
         np.testing.assert_array_equal(result.domain.end, data.domain.end)
 
 
+def test_lazy_irregular_select_by_mask_after_unresolved_slice(test_filepath):
+    # With only timestamps, `len()` inside `select_by_mask` resolves the pending
+    # slice and loads every attribute, which turns the object into an
+    # `IrregularTimeSeries`.
+    data = IrregularTimeSeries(
+        timestamps=np.arange(10, dtype=np.float64),
+        domain="auto",
+    )
+    expected = data.slice(2.5, 7.5)
+    mask = np.arange(len(expected)) % 2 == 0
+    expected = expected.select_by_mask(mask)
+
+    with h5py.File(test_filepath, "w") as f:
+        data.to_hdf5(f)
+
+    with h5py.File(test_filepath, "r") as f:
+        lazy = LazyIrregularTimeSeries.from_hdf5(f).slice(2.5, 7.5)
+        result = lazy.select_by_mask(mask)
+
+        assert type(result) is IrregularTimeSeries
+        np.testing.assert_allclose(result.timestamps, expected.timestamps)
+        np.testing.assert_allclose(result.domain.start, expected.domain.start)
+        np.testing.assert_allclose(result.domain.end, expected.domain.end)
+
+
 def test_irregular_set_domain():
     data = IrregularTimeSeries(
         unit_index=np.array([0, 0, 1, 0, 1, 2]),

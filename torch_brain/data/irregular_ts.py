@@ -542,6 +542,10 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
         """
         mask = np.asarray(mask)
         _validate_select_by_mask_input(mask, len(self))
+        if not isinstance(self, LazyIrregularTimeSeries):
+            # During the len(self) call, self got turned into a non-lazy IrregularTimeSeries.
+            # So just use its select_by_mask.
+            return self.select_by_mask(mask)
         assert isinstance(self._lazy_ops, _LazyOps)
         # ^ If it was UnresolvedLazyOps, then len(self) would have resolved it.
 
