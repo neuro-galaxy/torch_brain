@@ -47,17 +47,17 @@ class _LazyOps:
         return replace(self, mask=new_mask)
 
     def narrow_index(
-        self, rel_lo_idx: int, rel_hi_idx: int, shift: float = 0.0
+        self, rel_start_idx: int, rel_end_idx: int, shift: float = 0.0
     ) -> _LazyOps:
         r"""TODO(vinam): Update this docstring
         Narrow the selection to ``rel_lo_idx:rel_hi_idx``.
 
-        Indices are relative to the selection, i.e. they count only the rows that
+        Indices are relative to the current selection, i.e. they count only the rows that
         ``mask`` keeps. Both ``lo_idx:hi_idx`` and ``mask`` are narrowed to match, e.g.
         with ``lo_idx=0`` and ``mask=[T, F, T, T]``, ``1:3`` becomes ``lo_idx=2``,
         ``hi_idx=4``, ``mask=[T, T]``. ``shift`` is added to ``time_shift``.
         """
-        lo, hi = rel_lo_idx, rel_hi_idx
+        lo, hi = rel_start_idx, rel_end_idx
 
         mask = self.mask
         if mask is not None:
@@ -81,7 +81,9 @@ class _LazyOps:
     def narrow_time(
         self, start: float, end: float, shift: float = 0.0
     ) -> _UnresolvedLazyOps:
-        r"""Narrow the selection to times ``start:end``, given in current time (i.e.
+        r"""TODO(vinam): fix docstring
+
+        Narrow the selection to times ``start:end``, given in current time (i.e.
         after ``time_shift``). Stays pending as ``unresolved_slice``."""
         if self.start_end_idx is not None:
             raise RuntimeError(
@@ -121,15 +123,23 @@ class _LazyOps:
 
 @dataclass(frozen=True)
 class _UnresolvedLazyOps:
-    r"""Helper for tracking unresolved time-slicing pending on a lazy object.
+    r"""Helper for tracking a time slice when start/end indices are not known yet.
 
-    This class is kept immutable so that parent and its slices can share them safely.
+    Finding the indices of a time slice requires loading timestamps, which is
+    deferred until an attribute is accessed. Until then, the slice is kept as
+    ``start`` and ``end`` times.
+    Shrinking the slice further is possible (``narrow_time``), but masking (``narrow_mask``)
+    or slicing by index (``narrow_index``) is not possible in this state.
+    Once indices are found, :meth:`resolve` turns it into a :obj:`_LazyOps`.
+
+    This class is kept immutable so that a parent and its slices can share it safely.
 
     Attributes:
-        start: Start time of the unresolved slice (in absolute file time)
-        end: End time of the unresolved slice (in absolute file time)
-        mask: Boolean mask over ``start_idx:end_idx```, applied after slicing. While
-            unresolved, it covers all of ``ds`` instead.
+        start: Start time of the pending slice, in file time (i.e. before
+            ``time_shift``).
+        end: End time of the pending slice, in file time.
+        mask: Boolean mask over all of ``ds`` (from masking before the slice), or
+            ``None``. :meth:`resolve` cuts it down to the resolved indices.
         time_shift: Time offset to be subtracted from time keys.
     """
 
@@ -138,17 +148,20 @@ class _UnresolvedLazyOps:
     mask: np.ndarray | None = None
     time_shift: float = 0.0
 
-    def resolve(self, lo_idx: int, hi_idx: int) -> _LazyOps:
-        hi_idx = max(lo_idx, hi_idx)
+    def resolve(self, start_idx: int, end_idx: int) -> _LazyOps:
+        r"""Convert to a :obj:`_LazyOps`, given the start/end indices."""
+
+        end_idx = max(start_idx, end_idx)
         return _LazyOps(
-            start_end_idx=(lo_idx, hi_idx),
-            mask=None if self.mask is None else self.mask[lo_idx:hi_idx],
+            start_end_idx=(start_idx, end_idx),
+            mask=None if self.mask is None else self.mask[start_idx:end_idx],
             time_shift=self.time_shift,
         )
 
     def narrow_time(
         self, start: float, end: float, shift: float = 0.0
     ) -> _UnresolvedLazyOps:
+        """Shrink the slice to ``start:end`` relative to ``self.time_shift``."""
         return replace(
             self,
             start=max(start + self.time_shift, self.start),
