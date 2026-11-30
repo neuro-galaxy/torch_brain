@@ -49,13 +49,16 @@ class _LazyOps:
     def narrow_index(
         self, rel_start_idx: int, rel_end_idx: int, shift: float = 0.0
     ) -> _LazyOps:
-        r"""TODO(vinam): Update this docstring
-        Narrow the selection to ``rel_lo_idx:rel_hi_idx``.
+        """Narrow the current selection to ``rel_start_idx:rel_end_idx``.
 
-        Indices are relative to the current selection, i.e. they count only the rows that
-        ``mask`` keeps. Both ``lo_idx:hi_idx`` and ``mask`` are narrowed to match, e.g.
-        with ``lo_idx=0`` and ``mask=[T, F, T, T]``, ``1:3`` becomes ``lo_idx=2``,
-        ``hi_idx=4``, ``mask=[T, T]``. ``shift`` is added to ``time_shift``.
+        If before this method, the selection looked like ``ds[start_idx:end_idx][mask]``,
+        after this method, it will look like
+        ``ds[start_idx:end_idx][mask][rel_start_idx:rel_end_idx]``.
+        In other words, indices are relative to the current selection, i.e. they count
+        only the rows that previous index slice and ``mask`` keeps.
+
+        This is to be used when timestamps that have been masked already are
+        further sliced.
         """
         lo, hi = rel_start_idx, rel_end_idx
 
@@ -70,7 +73,8 @@ class _LazyOps:
         if self.start_end_idx is None:
             new_indices = (lo, hi)
         else:
-            new_indices = (self.start_end_idx[0] + lo, self.start_end_idx[0] + hi)
+            prev_start_idx = self.start_end_idx[0]
+            new_indices = (prev_start_idx + lo, prev_start_idx + hi)
 
         return _LazyOps(
             start_end_idx=new_indices,
@@ -81,10 +85,14 @@ class _LazyOps:
     def narrow_time(
         self, start: float, end: float, shift: float = 0.0
     ) -> _UnresolvedLazyOps:
-        r"""TODO(vinam): fix docstring
+        r"""Narrow the selection via a time-slice.
 
-        Narrow the selection to times ``start:end``, given in current time (i.e.
-        after ``time_shift``). Stays pending as ``unresolved_slice``."""
+        Note::
+
+            This is only possible to do if indices have not previously been narrowed
+            via :meth:`narrow_index`. If indices have been narrowed, you should use
+            :meth:`narrow_index` to further narrow them.
+        """
         if self.start_end_idx is not None:
             raise RuntimeError(
                 "``LazyOps.narrow_time`` should not have been called if "
