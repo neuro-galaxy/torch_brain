@@ -1082,6 +1082,8 @@ class LazyInterval(Interval):
             out.__dict__["start"] = start_arr[idx_l:idx_r] - shift
             out.__dict__["end"] = end_arr[idx_l:idx_r] - shift
             out._lazy_ops = lazy_ops.narrow_index(int(idx_l), int(idx_r), shift)
+            check_all_loaded = True
+            # ^ Since we loaded start/end, that could have changed self to a non-lazy Interval.
 
         for key in self.keys():
             if key not in ("start", "end"):
