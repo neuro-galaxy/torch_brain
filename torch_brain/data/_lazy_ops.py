@@ -146,13 +146,6 @@ class _UnresolvedLazyOps:
             time_shift=self.time_shift,
         )
 
-    def narrow_mask(self, mask: np.ndarray) -> _UnresolvedLazyOps:
-        if self.mask is None:
-            return replace(self, mask=mask.copy())
-        new_mask = self.mask.copy()
-        new_mask[new_mask] = mask
-        return replace(self, mask=new_mask)
-
     def narrow_time(
         self, start: float, end: float, shift: float = 0.0
     ) -> _UnresolvedLazyOps:
