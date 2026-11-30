@@ -219,7 +219,7 @@ def test_lazy_interval(test_filepath):
         assert len(data) == 3
         np.testing.assert_array_equal(data.start, np.array([2, 5, 7]))
 
-        np.testing.assert_array_equal(data._lazy_ops["mask"], mask)
+        np.testing.assert_array_equal(data._lazy_ops.mask, mask)
 
         # load another attribute
         go_cue_time = data.go_cue_time
