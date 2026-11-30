@@ -8,7 +8,7 @@ import h5py
 import numpy as np
 import pandas as pd
 
-from ._lazy_ops import LazyOps, UnresolvedLazyOps
+from ._lazy_ops import _LazyOps, _UnresolvedLazyOps
 from .arraydict import ArrayDict
 from .interval import Interval
 from .typing import ArrayLike
@@ -457,7 +457,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
         array as well as apply any outstanding masks.
     """
 
-    _lazy_ops: LazyOps | UnresolvedLazyOps
+    _lazy_ops: _LazyOps | _UnresolvedLazyOps
     _unicode_keys: list[str]
 
     def __init__(self, **kwargs):
@@ -469,7 +469,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
         if len(self.keys()) == 0:
             return None
         else:
-            if isinstance(self._lazy_ops, UnresolvedLazyOps):
+            if isinstance(self._lazy_ops, _UnresolvedLazyOps):
                 # A slice is waiting to be resolved. We need to resolve it now
                 # to get the first dimension.
                 return self.timestamps.shape[0]
@@ -503,7 +503,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
                     raise ValueError(f"Cannot load {name} as the dataset is closed.")
 
                 self._resolve_unresolved_slice()
-                assert isinstance(self._lazy_ops, LazyOps)
+                assert isinstance(self._lazy_ops, _LazyOps)
 
                 out = self._lazy_ops.apply(out, is_timekey=name in self._timekeys)
 
@@ -566,7 +566,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
 
     def _resolve_unresolved_slice(self):
         r"""Turn ``unresolved_slice`` into indices, and load ``timestamps``."""
-        if not isinstance(self._lazy_ops, UnresolvedLazyOps):
+        if not isinstance(self._lazy_ops, _UnresolvedLazyOps):
             return
 
         start, end = self._lazy_ops.start, self._lazy_ops.end
@@ -611,7 +611,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
             idx_l = idx_r = None
         else:
             assert self.is_sorted(), "Time series is not sorted, cannot slice."
-            assert isinstance(self._lazy_ops, LazyOps)
+            assert isinstance(self._lazy_ops, _LazyOps)
 
             timestamps = self.timestamps
             idx_l = int(np.searchsorted(timestamps, start))
@@ -629,7 +629,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
                     if idx_l is None:  # means the slice is unresolved.
                         # a loaded array needs slicing, so resolve the slice now
                         out._resolve_unresolved_slice()
-                        assert isinstance(out._lazy_ops, LazyOps)
+                        assert isinstance(out._lazy_ops, _LazyOps)
                         check_all_loaded = True
                         idx_l, idx_r = out._lazy_ops.start_end_idx
                         # loaded arrays in self are already masked
@@ -693,6 +693,6 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
         obj._unicode_keys = attrs["_unicode_keys"].astype(str).tolist()
         obj._timekeys = attrs["timekeys"].astype(str).tolist()
         obj._sorted = True
-        obj._lazy_ops = LazyOps()
+        obj._lazy_ops = _LazyOps()
 
         return obj

@@ -7,14 +7,21 @@ import numpy as np
 
 
 @dataclass(frozen=True)
-class LazyOps:
-    """
+class _LazyOps:
+    r"""Helper for tracking index selection operations pending on a lazy object.
+
+    An "index selection" is defined as ``ds[start_idx:end_idx][mask]``.
+    Thus, three things need to be tracked: the start/end indices and a mask.
+    Additionally, a ``time_shift`` is also tracked to shift time keys properly.
+
+    This class is kept immutable so that parent and its slices can share them safely.
+
     Attributes:
         start_end_idx: A tuple of the (start_idx, end_idx) selection indices.
             ``None`` if selection indices have not been narrowed yet.
-        mask: Boolean mask over ``lo_idx:hi_idx``, applied after slicing. While
+        mask: Boolean mask over ``start_idx:end_idx```, applied after slicing. While
             unresolved, it covers all of ``ds`` instead.
-        time_shift: Time offset subtracted from time keys.
+        time_shift: Time offset to be subtracted from time keys.
     """
 
     start_end_idx: tuple[int, int] | None = None
@@ -31,8 +38,8 @@ class LazyOps:
 
         return None
 
-    def narrow_mask(self, mask: np.ndarray) -> LazyOps:
-        r"""Apply a boolean mask on top of the current selection."""
+    def narrow_mask(self, mask: np.ndarray) -> _LazyOps:
+        """Apply a boolean mask on top of the current selection."""
         if self.mask is None:
             return replace(self, mask=mask.copy())
         new_mask = self.mask.copy()
@@ -41,7 +48,7 @@ class LazyOps:
 
     def narrow_index(
         self, rel_lo_idx: int, rel_hi_idx: int, shift: float = 0.0
-    ) -> LazyOps:
+    ) -> _LazyOps:
         r"""TODO(vinam): Update this docstring
         Narrow the selection to ``rel_lo_idx:rel_hi_idx``.
 
@@ -65,7 +72,7 @@ class LazyOps:
         else:
             new_indices = (self.start_end_idx[0] + lo, self.start_end_idx[0] + hi)
 
-        return LazyOps(
+        return _LazyOps(
             start_end_idx=new_indices,
             mask=mask,
             time_shift=self.time_shift + shift,
@@ -73,7 +80,7 @@ class LazyOps:
 
     def narrow_time(
         self, start: float, end: float, shift: float = 0.0
-    ) -> UnresolvedLazyOps:
+    ) -> _UnresolvedLazyOps:
         r"""Narrow the selection to times ``start:end``, given in current time (i.e.
         after ``time_shift``). Stays pending as ``unresolved_slice``."""
         if self.start_end_idx is not None:
@@ -84,7 +91,7 @@ class LazyOps:
                 "for further narrowing of the selection."
             )
 
-        return UnresolvedLazyOps(
+        return _UnresolvedLazyOps(
             start=start + self.time_shift,
             end=end + self.time_shift,
             mask=self.mask,
@@ -113,21 +120,33 @@ class LazyOps:
 
 
 @dataclass(frozen=True)
-class UnresolvedLazyOps:
+class _UnresolvedLazyOps:
+    r"""Helper for tracking unresolved time-slicing pending on a lazy object.
+
+    This class is kept immutable so that parent and its slices can share them safely.
+
+    Attributes:
+        start: Start time of the unresolved slice (in absolute file time)
+        end: End time of the unresolved slice (in absolute file time)
+        mask: Boolean mask over ``start_idx:end_idx```, applied after slicing. While
+            unresolved, it covers all of ``ds`` instead.
+        time_shift: Time offset to be subtracted from time keys.
+    """
+
     start: float
     end: float
     mask: np.ndarray | None = None
     time_shift: float = 0.0
 
-    def resolve(self, lo_idx: int, hi_idx: int) -> LazyOps:
+    def resolve(self, lo_idx: int, hi_idx: int) -> _LazyOps:
         hi_idx = max(lo_idx, hi_idx)
-        return LazyOps(
+        return _LazyOps(
             start_end_idx=(lo_idx, hi_idx),
             mask=None if self.mask is None else self.mask[lo_idx:hi_idx],
             time_shift=self.time_shift,
         )
 
-    def narrow_mask(self, mask: np.ndarray) -> UnresolvedLazyOps:
+    def narrow_mask(self, mask: np.ndarray) -> _UnresolvedLazyOps:
         if self.mask is None:
             return replace(self, mask=mask.copy())
         new_mask = self.mask.copy()
@@ -136,7 +155,7 @@ class UnresolvedLazyOps:
 
     def narrow_time(
         self, start: float, end: float, shift: float = 0.0
-    ) -> UnresolvedLazyOps:
+    ) -> _UnresolvedLazyOps:
         return replace(
             self,
             start=max(start + self.time_shift, self.start),
@@ -211,7 +230,7 @@ class OldLazyOps:
             return self.hi_idx - self.lo_idx
         return None
 
-    def select_by_mask(self, mask: np.ndarray) -> LazyOps:
+    def select_by_mask(self, mask: np.ndarray) -> _LazyOps:
         r"""Apply a boolean mask on top of the current selection."""
         assert self.unresolved_slice is None
         if self.mask is None:
@@ -222,7 +241,7 @@ class OldLazyOps:
 
     def narrow_index(
         self, relative_lo_idx: int, relative_hi_idx: int, shift: float = 0.0
-    ) -> LazyOps:
+    ) -> _LazyOps:
         r"""Narrow the selection to ``relative_lo_idx:relative_hi_idx``.
 
         Indices are relative to the selection, i.e. they count only the rows that
@@ -239,14 +258,14 @@ class OldLazyOps:
             kept = np.append(kept, kept[-1] + 1 if kept.size else 0)
             lo, hi = int(kept[lo]), int(kept[hi])
             mask = mask[lo:hi]
-        return LazyOps(
+        return _LazyOps(
             lo_idx=self.lo_idx + lo,
             hi_idx=self.lo_idx + hi,
             mask=mask,
             time_shift=self.time_shift + shift,
         )
 
-    def narrow_time(self, start: float, end: float, shift: float = 0.0) -> LazyOps:
+    def narrow_time(self, start: float, end: float, shift: float = 0.0) -> _LazyOps:
         r"""Narrow the selection to times ``start:end``, given in current time (i.e.
         after ``time_shift``). Stays pending as ``unresolved_slice``."""
         assert self.hi_idx is None
@@ -260,7 +279,7 @@ class OldLazyOps:
             time_shift=self.time_shift + shift,
         )
 
-    def resolve_unresolved_slice(self, lo_idx: int, hi_idx: int) -> LazyOps:
+    def resolve_unresolved_slice(self, lo_idx: int, hi_idx: int) -> _LazyOps:
         r"""Replace ``unresolved_slice`` with the indices ``lo_idx:hi_idx`` of ``ds``
         that it covers."""
         hi_idx = max(lo_idx, hi_idx)
