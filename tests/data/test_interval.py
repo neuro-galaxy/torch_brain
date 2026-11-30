@@ -341,12 +341,14 @@ class TestLazyIntervalLoadMaskSliceChain:
     Steps:
 
     - ``"mask"``: drop every third interval.
-    - ``"slice"``: slice to ``WINDOW``.
+    - ``"slice"``: slice to the next window in ``WINDOWS``.
     - ``"slice_empty"``: slice to a window with no intervals.
     - ``"load_<key>"``: load ``<key>`` of the lazy object only.
     """
 
-    WINDOW = (4.5, 15.5)
+    # In file time. Each window trims both sides of the previous one, so every
+    # "slice" step narrows the selection.
+    WINDOWS = [(4.5, 15.5), (6.5, 13.5), (8.5, 11.5)]
     EMPTY_WINDOW = (100.5, 110.5)
 
     def _check_chain(self, test_filepath, steps, reset_origin):
@@ -361,14 +363,19 @@ class TestLazyIntervalLoadMaskSliceChain:
 
         with h5py.File(test_filepath, "r") as f:
             lazy = LazyInterval.from_hdf5(f)
+            windows = iter(self.WINDOWS)
+            origin = 0.0  # file time of the current origin
             for step in steps:
                 if step == "mask":
                     mask = np.arange(len(data)) % 3 != 1
                     data, lazy = data.select_by_mask(mask), lazy.select_by_mask(mask)
                 elif step in ("slice", "slice_empty"):
-                    window = self.WINDOW if step == "slice" else self.EMPTY_WINDOW
-                    data = data.slice(*window, reset_origin=reset_origin)
-                    lazy = lazy.slice(*window, reset_origin=reset_origin)
+                    start, end = next(windows) if step == "slice" else self.EMPTY_WINDOW
+                    start, end = start - origin, end - origin  # to current time
+                    data = data.slice(start, end, reset_origin=reset_origin)
+                    lazy = lazy.slice(start, end, reset_origin=reset_origin)
+                    if reset_origin:
+                        origin += start
                 else:
                     getattr(lazy, step.removeprefix("load_"))
 
