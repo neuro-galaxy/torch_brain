@@ -8,34 +8,47 @@ import numpy as np
 
 @dataclass(frozen=True)
 class LazyOps:
-    r"""Index selection and time shift that are pending on an HDF5-backed object.
+    r"""Track index selection, mask, and time shift that are pending on a lazy object.
 
-    Data is always read as ``ds[lo_idx:hi_idx][mask]``, and ``time_shift`` is
-    subtracted from time keys. We call the rows of ``ds`` this reads the *selection*.
-    All indices and masks are along the first dimension, which every attribute
-    shares. ``unresolved_slice`` is a time slice whose ``lo_idx:hi_idx`` is not known
-    yet. It must be turned into indices with :meth:`resolve_unresolved_slice` before
-    reading, masking or narrowing by index.
+    Slicing can be in two states: unresolved or resolved.
 
-    Instances are immutable, so a parent and its slices can share them safely.
-    Every method returns a new :obj:`LazyOps`.
+    When a slice is unresolved:
+
+    - ``unresolved_slice`` holds the pending ``(start, end)`` time slice.
+    - ``lo_idx:hi_idx`` is not known yet (it stays at its default ``0:None``).
+    - There could be a ``mask`` (from an earlier ``select_by_mask``), which covers all
+      of ``ds``.
+    - It must be turned into indices with :meth:`resolve_unresolved_slice` before
+      reading, masking or narrowing by index.
+
+    Once a slice is resolved:
+
+    - ``lo_idx`` and ``hi_idx`` are known. Before the first slice, ``hi_idx`` is
+      ``None``, i.e. read to the end.
+    - ``lo_idx``, ``hi_idx`` and ``mask`` together define the *selection*, which is
+      read as ``ds[lo_idx:hi_idx][mask]``.
+    - ``time_shift`` is subtracted from time keys.
+    - The slice can never become unresolved again.
+
+    Instances are immutable, so a parent and its slices can share them safely. All
+    methods return a new :obj:`LazyOps`.
+
+    Attributes:
+        lo_idx: Start index of the selection (inclusive).
+        hi_idx: End index of the selection (exclusive), or ``None`` to read to the
+            end.
+        mask: Boolean mask over ``lo_idx:hi_idx``, applied after slicing. While
+            unresolved, it covers all of ``ds`` instead.
+        time_shift: Time offset subtracted from time keys.
+        unresolved_slice: ``(start, end)`` in file time while unresolved, ``None``
+            once resolved.
     """
 
     lo_idx: int = 0
-    """Start index (inclusive) to read."""
-
     hi_idx: int | None = None
-    """End index (exclusive) to read, or ``None`` to read to the end."""
-
     mask: np.ndarray | None = None
-    """Boolean mask over ``lo_idx:hi_idx``, applied after slicing. While
-    ``unresolved_slice`` is pending, it covers all of ``ds``."""
-
     time_shift: float = 0.0
-    """Offset subtracted from time keys."""
-
     unresolved_slice: tuple[float, float] | None = None
-    """Pending ``(start, end)`` slice in file time, not yet resolved to indices."""
 
     def apply(
         self, ds: h5py.Dataset | np.ndarray, is_timekey: bool = False
