@@ -346,12 +346,12 @@ class TestLazyIntervalLoadMaskSliceChain:
     - ``"load_<key>"``: load ``<key>`` of the lazy object only.
     """
 
-    # In file time. Each window trims both sides of the previous one, so every
-    # "slice" step narrows the selection.
     WINDOWS = [(4.5, 15.5), (6.5, 13.5), (8.5, 11.5)]
+    # ^ Test will iterate over these windows when slices are chained
     EMPTY_WINDOW = (100.5, 110.5)
 
     def _check_chain(self, test_filepath, steps, reset_origin):
+        """Run an operation chain and compare eager-vs-lazy results."""
         data = Interval(
             start=np.arange(20, dtype=np.float64) - 0.3,
             end=np.arange(20, dtype=np.float64) + 0.3,
