@@ -346,9 +346,6 @@ class TestLazyIntervalLoadMaskSliceChain:
     - ``"load_<key>"``: load ``<key>`` of the lazy object only.
     """
 
-    # Edges are at integers +-0.3 and windows at x.5, so a slice bound never lands
-    # exactly on an edge, even after reset_origin shifts. A bound exactly on an edge
-    # can flip in or out of the slice due to float rounding.
     WINDOW = (4.5, 15.5)
     EMPTY_WINDOW = (100.5, 110.5)
 
@@ -399,6 +396,7 @@ class TestLazyIntervalLoadMaskSliceChain:
         [
             ["load_start", "slice"],
             ["load_end", "slice"],
+            ["load_values", "slice"],
             ["mask", "load_start", "slice"],
             ["mask", "load_end", "slice"],
             ["mask", "load_values", "slice"],
@@ -410,7 +408,8 @@ class TestLazyIntervalLoadMaskSliceChain:
         self._check_chain(test_filepath, steps, reset_origin)
 
     def test_slice_loads_last_attribute(self, test_filepath, reset_origin):
-        # slicing loads `end`, which turns the object into an `Interval` mid-slice
+        # Test a potentially tricky case:
+        # slicing loads `end`, which can turn the object into an `Interval` mid-slice
         steps = ["load_values", "load_unit_index", "load_start", "slice"]
         self._check_chain(test_filepath, steps, reset_origin)
 
