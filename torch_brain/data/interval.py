@@ -934,7 +934,7 @@ class LazyInterval(Interval):
             return first_dim
 
         # otherwise nothing was loaded, return the first dim of the h5py dataset
-        return self.__dict__[self.keys()[0]].shape[0]
+        return self.__dict__["start"].shape[0]
 
     def __getattribute__(self, name):
         # intercept attribute calls
@@ -1007,6 +1007,7 @@ class LazyInterval(Interval):
         return out
 
     def _resolve_unresolved_slice(self):
+        """Turn ``unresolved_slice`` into indices, and load ``start`` and ``end``."""
         if not isinstance(self._lazy_ops, _UnresolvedLazyOps):
             return
 
@@ -1052,16 +1053,23 @@ class LazyInterval(Interval):
         check_all_loaded = False
         start_loaded = not isinstance(self.__dict__["start"], h5py.Dataset)
         end_loaded = not isinstance(self.__dict__["end"], h5py.Dataset)
-        if not (start_loaded and end_loaded):
-            # Will result in an unresolved slice
+        if not (start_loaded or end_loaded):
+            # This will result in an unresolved slice.
             out._lazy_ops = self._lazy_ops.narrow_time(start, end, shift)
             out.__dict__["start"] = self.__dict__["start"]
             out.__dict__["end"] = self.__dict__["end"]
             idx_l = idx_r = None
         else:
+            lazy_ops = self._lazy_ops
+            assert isinstance(lazy_ops, _LazyOps)
+
+            # Only one of start/end is loaded, so load both otherwise they will go out of sync
+            self.start, self.end  # noqa: B018
+            # ^ This can turn self into an (non-Lazy) Interval, which does not have _lazy_ops
+            # So, we use the `lazy_ops` cached above
+
             if not self.is_sorted():
                 self.sort()
-            assert isinstance(self._lazy_ops, _LazyOps)
 
             start_arr, end_arr = self.__dict__["start"], self.__dict__["end"]
             idx_l = np.searchsorted(end_arr, start, side="right")
@@ -1069,7 +1077,7 @@ class LazyInterval(Interval):
 
             out.__dict__["start"] = start_arr[idx_l:idx_r] - shift
             out.__dict__["end"] = end_arr[idx_l:idx_r] - shift
-            out._lazy_ops = self._lazy_ops.narrow_index(int(idx_l), int(idx_r), shift)
+            out._lazy_ops = lazy_ops.narrow_index(int(idx_l), int(idx_r), shift)
 
         for key in self.keys():
             if key not in ("start", "end"):
