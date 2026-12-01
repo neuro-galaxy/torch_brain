@@ -157,7 +157,7 @@ class POYO(nn.Module):
         self.readout = nn.Linear(dim, dim_out)
 
         self.dim = dim
-        # TODO: remove when fully deprecating `tokenize` method
+        # TODO(v0.3): remove when fully deprecating `tokenize` method
         self._tokenize_fn: POYOInputFn | None = None
 
     def forward(
