@@ -301,7 +301,7 @@ class POYO(nn.Module):
             session_vocab=dict(self.session_emb.vocab),
         )
 
-    # TODO: remove when fully deprecating `tokenize` method
+    # TODO(v0.3): remove when fully deprecating `tokenize` method
     def tokenize(self, data: Data) -> dict:
         r"""Converts a :class:`~torch_brain.data.Data` sample into POYO inputs.
 
