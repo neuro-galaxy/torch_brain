@@ -1,10 +1,11 @@
 """torch_brain.data benchmarks.
 
-Data.slice() on realistic lazy/in-memory recordings, IrregularTimeSeries /
-RegularTimeSeries / Interval inner-loop slicing, Interval set operations,
-ArrayDict access, and lazy attribute access for every Lazy* class (swept over
-the number of attributes), all at production-typical sizes. The fixtures
-that build the synthetic recordings live here alongside the benchmarks.
+Dataset samples (what a DataLoader worker does for each sample) on realistic
+recordings, Data.slice() on realistic lazy/in-memory recordings,
+IrregularTimeSeries / RegularTimeSeries / Interval inner-loop slicing, Interval
+set operations, ArrayDict access, and lazy attribute access for every Lazy*
+class, all at production-typical sizes. The fixtures that build the synthetic
+recordings live here alongside the benchmarks.
 
 The sys.path shim that resolves ``torch_brain`` lives in benchmark.py and runs
 before this module is imported, so the imports below pick up the code under
@@ -13,6 +14,7 @@ test (see TORCH_BRAIN_SOURCE).
 
 from __future__ import annotations
 
+import itertools
 import os
 import tempfile
 
@@ -211,6 +213,102 @@ def bench_data_from_hdf5_lazy():
         os.unlink(path)
 
 
+def _build_ibl_like_data():
+    """Build a recording shaped like the IBL Brain-Wide Map ones: a long spike
+    train from a few hundred units, a wide table of per-unit metadata, and the
+    metadata Data children."""
+    rng = np.random.RandomState(42)
+    duration = 1_000.0
+    n_units = 200
+    n_spikes = 4_000_000  # ~4k spikes/s, as in the IBL recordings
+
+    spikes = IrregularTimeSeries(
+        timestamps=np.sort(rng.uniform(0.0, duration, n_spikes)),
+        unit_index=rng.randint(0, n_units, n_spikes),
+        domain=Interval(0.0, duration),
+    )
+    units = ArrayDict(
+        id=np.array([f"unit_{i}" for i in range(n_units)]),
+        acronym=rng.choice(["CA1", "VISp", "MOs", "LP", "PO"], n_units),
+        **{f"metric_{i}": rng.standard_normal(n_units) for i in range(37)},
+    )
+
+    return Data(
+        spikes=spikes,
+        units=units,
+        brainset=Data(id="ibl_like", origin_version="0.0.1", source="synthetic"),
+        subject=Data(id="sub_01", species="mouse"),
+        session=Data(id="sess_01", recording_date="2026-01-01"),
+        device=Data(id="probe_00", recording_tech="Neuropixels"),
+        domain=Interval(0.0, duration),
+    )
+
+
+def _read_realistic_sample(sample):
+    # what a spike/behaviour model reads from a sample
+    return sample.spikes.timestamps, sample.spikes.unit_index, sample.pose.r_wrist
+
+
+def _read_ibl_like_sample(sample):
+    # what a POYO-style model reads from a sample
+    return sample.spikes.timestamps, sample.spikes.unit_index, sample.units.id
+
+
+def _random_windows(domain, n, length=1.0, seed=0):
+    """Start times of ``n`` windows of ``length`` seconds inside ``domain``."""
+    rng = np.random.RandomState(seed)
+    room = domain.end - domain.start - length
+    idx = rng.choice(len(room), n, p=room / room.sum())
+    return domain.start[idx] + rng.uniform(0.0, 1.0, n) * room[idx]
+
+
+def _dataset_sample_bench(name, build, read, keep_files_open, number):
+    mode = "files open" if keep_files_open else "files reopened"
+    label = f"Dataset sample ({name}, {mode})"
+
+    def fn():
+        # imported here so a commit without it only fails this benchmark
+        from torch_brain.datasets import Dataset, DatasetIndex
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            data = build()
+            data.save(os.path.join(tmpdir, "rec.h5"))
+            starts = _random_windows(data.domain, 64)
+            del data
+
+            ds = Dataset(tmpdir, keep_files_open=keep_files_open, transform=read)
+            indices = itertools.cycle(
+                [DatasetIndex("rec", float(s), float(s) + 1.0) for s in starts]
+            )
+
+            def go():
+                return ds[next(indices)]
+
+            return bench(label, go, number=number)
+
+    fn.__name__ = f"bench_dataset_sample_{name.replace('-', '_')}_" + (
+        "files_open" if keep_files_open else "files_reopened"
+    )
+    fn.__doc__ = (
+        f"{label}: Dataset.__getitem__ with keep_files_open={keep_files_open}, "
+        "a random 1s window, reading 3 of the recording's arrays."
+    )
+    return fn
+
+
+# (name, fixture, reads, keep_files_open, calls per batch): reopening the file
+# makes a sample ~10x slower, so those batches make fewer calls
+DATASET_SAMPLE_BENCHMARKS = [
+    _dataset_sample_bench(*case)
+    for case in [
+        ("realistic", _build_realistic_data, _read_realistic_sample, True, 50),
+        ("realistic", _build_realistic_data, _read_realistic_sample, False, 10),
+        ("ibl-like", _build_ibl_like_data, _read_ibl_like_sample, True, 100),
+        ("ibl-like", _build_ibl_like_data, _read_ibl_like_sample, False, 25),
+    ]
+]
+
+
 def bench_data_slice_inmemory():
     """Data.slice() on an in-memory realistic recording."""
     data = _build_realistic_data()
@@ -324,7 +422,8 @@ def bench_arraydict_keys():
 
 _LAZY_N_ROWS = 1_000
 _LAZY_DURATION = 100.0
-_LAZY_KS = (10, 50, 100)
+# one wide object per class: the Dataset sample benchmarks cover realistic sizes
+_LAZY_KS = (100,)
 
 
 def _extra_attrs(n_attrs, rng):
@@ -468,6 +567,7 @@ DATA_SLICE_MANY_TS_BENCHMARKS = [_data_slice_many_ts_bench(n) for n in (10, 50)]
 
 
 BENCHMARKS = [
+    *DATASET_SAMPLE_BENCHMARKS,
     bench_data_from_hdf5_lazy,
     bench_data_slice_lazy,
     bench_data_slice_inmemory,
