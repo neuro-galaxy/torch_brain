@@ -489,7 +489,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
                 return first_dim
 
             # otherwise nothing was loaded, return the first dim of the h5py dataset
-            return self.__dict__[self.keys()[0]].shape[0]
+            return self.__dict__["timestamps"].shape[0]
 
     def __getattribute__(self, name):
         # intercept attribute calls
