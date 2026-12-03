@@ -472,6 +472,8 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
             if isinstance(self._lazy_ops, _UnresolvedLazyOps):
                 # A slice is waiting to be resolved. We need to resolve it now
                 # to get the first dimension.
+                # Easiest way to do so is to just load `self.timestamps`,
+                # which would handle slice resolution in `__getattribute__`.
                 return self.timestamps.shape[0]
 
             # If some attributes have been loaded, then lazy ops have been
