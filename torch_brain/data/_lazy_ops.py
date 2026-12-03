@@ -42,6 +42,12 @@ class _LazyOps:
         """Apply a boolean mask on top of the current selection."""
         if self.mask is None:
             return replace(self, mask=mask.copy())
+
+        # If we already had a mask, the new mask is to be applied _on top_
+        # of the previous one (i.e. new selection should be ds[mask_prev][mask]).
+        # We achieve this by updating the True-locations of previous mask with
+        # the new mask, which has the same effect (more efficient than keeping
+        # around multiple masks that are to be applied in succession).
         new_mask = self.mask.copy()
         new_mask[new_mask] = mask
         return replace(self, mask=new_mask)
