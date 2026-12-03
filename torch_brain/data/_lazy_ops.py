@@ -34,7 +34,8 @@ class _LazyOps:
             return int(np.count_nonzero(self.mask))
 
         if self.start_end_idx is not None:
-            return self.start_end_idx[1] - self.start_end_idx[0]
+            start_idx, end_idx = self.start_end_idx
+            return end_idx - start_idx
 
         return None
 
