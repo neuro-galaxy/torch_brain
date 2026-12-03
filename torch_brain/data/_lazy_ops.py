@@ -124,7 +124,8 @@ class _LazyOps:
         out = ds
 
         if self.start_end_idx is not None:
-            out = out[self.start_end_idx[0] : self.start_end_idx[1]]
+            start_idx, end_idx = self.start_end_idx
+            out = out[start_idx:end_idx]
 
         if self.mask is not None:
             out = out[self.mask]
