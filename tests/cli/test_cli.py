@@ -2,6 +2,7 @@
 
 import importlib
 import json
+import sys
 from importlib.metadata import PackagePath
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
@@ -583,3 +584,28 @@ class TestPrepareCommand:
 
             assert "--unknown" in command[-2]
             assert "option" in command[-1]
+
+    def test_active_env_uses_current_interpreter(self, mock_config):
+        """Without `uv run`, the runner must use this interpreter, not the `python`
+        that happens to be first on PATH."""
+        runner = CliRunner()
+
+        with (
+            patch(
+                "torch_brain.pipeline._cli.cli_prepare.load_config",
+                return_value=mock_config,
+            ),
+            patch(
+                "torch_brain.pipeline._cli.cli_prepare.subprocess.run"
+            ) as mock_subprocess,
+        ):
+            mock_subprocess.return_value = MagicMock(returncode=0)
+            result = runner.invoke(
+                cli, ["prepare", "pei_pandarinath_nlb_2021", "--use-active-env"]
+            )
+            assert result.exit_code == 0, f"CLI failed with: {result.output}"
+
+            mock_subprocess.assert_called_once()
+            command = mock_subprocess.call_args[0][0]
+
+            assert command[0] == sys.executable
