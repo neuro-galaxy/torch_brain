@@ -168,8 +168,6 @@ class _UnresolvedLazyOps:
 
     def resolve(self, start_idx: int, end_idx: int) -> _LazyOps:
         r"""Convert to a :obj:`_LazyOps`, given the start/end indices."""
-
-        end_idx = max(start_idx, end_idx)
         return _LazyOps(
             start_end_idx=(start_idx, end_idx),
             mask=None if self.mask is None else self.mask[start_idx:end_idx],
