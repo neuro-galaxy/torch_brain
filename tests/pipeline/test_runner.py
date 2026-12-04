@@ -1,18 +1,23 @@
-"""Black-box tests for ``torch_brain.pipeline.runner``.
+"""Black-box tests for running a pipeline with ``brainsets prepare``.
 
-Each test runs the real runner in a subprocess on a toy pipeline, and only checks
-the exit code, the files written and a few output substrings.
+Each test runs the real ``brainsets`` CLI in a subprocess on a toy pipeline, in the
+active environment and with ``HOME`` set to a tmp dir. It only checks the exit
+code, the files written and a few output substrings.
 """
 
 import json
+import os
+import signal
 import subprocess
-import sys
+import sysconfig
 from dataclasses import dataclass
 from pathlib import Path
 
 import pytest
+import yaml
 
-TOY_PIPELINE = Path(__file__).parent / "toy_pipeline" / "pipeline.py"
+BRAINSETS = Path(sysconfig.get_path("scripts")) / "brainsets"
+TOY_PIPELINE_DIR = Path(__file__).parent / "toy_pipeline"
 TIMEOUT = 120  # the runner's failure mode is to hang
 
 
@@ -36,25 +41,41 @@ class RunResult:
         return (self.processed_dir / "pipeline_logs" / f"{id}.{stream}").read_text()
 
 
-def run_runner(tmp_dir, *args):
-    proc = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "torch_brain.pipeline.runner",
-            str(TOY_PIPELINE),
-            f"--raw-dir={tmp_dir / 'raw'}",
-            f"--processed-dir={tmp_dir / 'processed'}",
-            *args,
-        ],
-        capture_output=True,
+def run_prepare(tmp_dir, *args, dir_flags=True):
+    home = tmp_dir / "home"
+    home.mkdir(exist_ok=True)
+    env = {**os.environ, "HOME": str(home)}
+    env.pop("XDG_CONFIG_HOME", None)  # else the CLI's state dir ignores HOME
+
+    dirs = [f"--raw-dir={tmp_dir / 'raw'}", f"--processed-dir={tmp_dir / 'processed'}"]
+    command = [
+        BRAINSETS,
+        "prepare",
+        TOY_PIPELINE_DIR,
+        "--local",
+        "--use-active-env",
+        *(dirs if dir_flags else []),
+        *args,
+    ]
+    # New session, so that on timeout we can kill the runner (a grandchild) too
+    with subprocess.Popen(
+        command,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
         text=True,
-        timeout=TIMEOUT,
-    )
+        env=env,
+        start_new_session=True,
+    ) as proc:
+        try:
+            stdout, stderr = proc.communicate(timeout=TIMEOUT)
+        except subprocess.TimeoutExpired:
+            os.killpg(proc.pid, signal.SIGKILL)
+            raise
+
     return RunResult(
         returncode=proc.returncode,
-        stdout=proc.stdout,
-        stderr=proc.stderr,
+        stdout=stdout,
+        stderr=stderr,
         raw_dir=tmp_dir / "raw" / "toy",
         processed_dir=tmp_dir / "processed" / "toy",
     )
@@ -62,7 +83,7 @@ def run_runner(tmp_dir, *args):
 
 @pytest.fixture
 def run(tmp_path):
-    return lambda *args: run_runner(tmp_path, *args)
+    return lambda *args: run_prepare(tmp_path, *args)
 
 
 def test_list(run):
@@ -107,9 +128,21 @@ def test_unknown_pipeline_arg(run):
     assert r.events("manifest") == []
 
 
+def test_dirs_from_config(tmp_path):
+    config = {
+        "raw_dir": str(tmp_path / "raw"),
+        "processed_dir": str(tmp_path / "processed"),
+    }
+    (tmp_path / "home").mkdir()
+    (tmp_path / "home" / ".brainsets.yaml").write_text(yaml.safe_dump(config))
+    r = run_prepare(tmp_path, "-s", "item1", dir_flags=False)
+    assert r.returncode == 0
+    assert r.processed() == ["item1"]
+
+
 @pytest.fixture(scope="module")
 def parallel_run_with_failure(tmp_path_factory):
-    return run_runner(tmp_path_factory.mktemp("runner"), "-c", "2", "--fail", "item1")
+    return run_prepare(tmp_path_factory.mktemp("prepare"), "-c", "2", "--fail", "item1")
 
 
 @pytest.mark.ray
@@ -144,6 +177,6 @@ def test_parallel_processes(parallel_run_with_failure):
 
 @pytest.mark.ray
 def test_parallel_success(tmp_path):
-    r = run_runner(tmp_path, "-c", "2")
+    r = run_prepare(tmp_path, "-c", "2")
     assert r.returncode == 0
     assert r.processed() == ["item0", "item1", "item2"]
