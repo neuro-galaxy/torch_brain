@@ -516,6 +516,31 @@ def test_lazy_irregular_select_by_mask_after_unresolved_slice(test_filepath):
         np.testing.assert_allclose(result.domain.end, expected.domain.end)
 
 
+def test_lazy_irregular_timeseries_disjoint_double_slice(test_filepath):
+    # Two lazy slices that don't overlap leave a window with start > end.
+    # If there are timestamps between end and start, resolved indices would
+    # have end_idx < start_idx, which should become an empty selection.
+    data = IrregularTimeSeries(
+        timestamps=np.array([1.0, 5.2, 5.5, 5.8, 9.0]),
+        values=np.arange(5),
+        unit_index=np.arange(5) % 3,
+        domain=Interval(0.0, 10.0),
+    )
+    with h5py.File(test_filepath, "w") as f:
+        data.to_hdf5(f)
+
+    with h5py.File(test_filepath, "r") as f:
+        lazy = LazyIrregularTimeSeries.from_hdf5(f)
+        lazy = lazy.slice(5.6, 10.0, reset_origin=False)
+        lazy = lazy.slice(0.0, 5.4, reset_origin=False)
+
+        assert len(lazy) == 0
+        start_idx, end_idx = lazy._lazy_ops.start_end_idx
+        assert start_idx == end_idx
+        assert lazy.values.shape == (0,)
+        assert lazy.unit_index.shape == (0,)
+
+
 def test_irregular_set_domain():
     data = IrregularTimeSeries(
         unit_index=np.array([0, 0, 1, 0, 1, 2]),
