@@ -19,7 +19,8 @@ TIMEOUT = 120  # the runner's failure mode is to hang
 @dataclass
 class RunResult:
     returncode: int
-    output: str
+    stdout: str
+    stderr: str
     raw_dir: Path
     processed_dir: Path
 
@@ -52,7 +53,8 @@ def run_runner(tmp_dir, *args):
     )
     return RunResult(
         returncode=proc.returncode,
-        output=proc.stdout + proc.stderr,
+        stdout=proc.stdout,
+        stderr=proc.stderr,
         raw_dir=tmp_dir / "raw" / "toy",
         processed_dir=tmp_dir / "processed" / "toy",
     )
@@ -66,7 +68,7 @@ def run(tmp_path):
 def test_list(run):
     r = run("--list")
     assert r.returncode == 0
-    assert "item2" in r.output
+    assert "item2" in r.stdout
     assert r.events("download") == []
     assert not r.processed_dir.exists()
 
@@ -75,7 +77,7 @@ def test_single(run):
     r = run("-s", "item1")
     assert r.returncode == 0
     assert r.processed() == ["item1"]
-    assert "hello from item1" in r.output
+    assert "hello from item1" in r.stdout
     assert not (r.processed_dir / "pipeline_logs").exists()
 
 
@@ -88,7 +90,7 @@ def test_single_unknown_id(run):
 def test_single_failure(run):
     r = run("-s", "item1", "--fail", "item1")
     assert r.returncode != 0
-    assert "RuntimeError: boom item1" in r.output
+    assert "RuntimeError: boom item1" in r.stderr
 
 
 def test_single_download_only(run):
@@ -127,7 +129,8 @@ def test_parallel_logs(parallel_run_with_failure):
     r = parallel_run_with_failure
     for id in ["item0", "item1", "item2"]:
         assert f"hello from {id}" in r.log(id, "out")
-        assert f"hello from {id}" not in r.output
+        assert f"hello from {id}" not in r.stdout
+        assert f"hello from {id}" not in r.stderr
 
 
 @pytest.mark.ray
