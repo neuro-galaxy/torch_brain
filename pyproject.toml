@@ -75,6 +75,12 @@ include = ["torch_brain*"]
 [project.scripts]
 brainsets = "torch_brain.pipeline._cli:cli"
 
+[tool.pytest.ini_options]
+markers = ["ray: starts a local Ray cluster (slow)"]
+
+[tool.coverage.run]
+patch = ["subprocess"]
+
 [tool.ruff]
 target-version = "py310"
 extend-exclude = ["*.ipynb"]
