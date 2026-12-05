@@ -7,6 +7,7 @@ import h5py
 import numpy as np
 import pandas as pd
 
+from ._lazy_ops import _LazyOps, _UnresolvedLazyOps
 from .arraydict import ArrayDict
 from .typing import ArrayLike
 from .utils import _check_hdf5_object, _validate_select_by_mask_input
@@ -906,7 +907,7 @@ class LazyInterval(Interval):
         array as well as apply any outstanding masks.
     """
 
-    _lazy_ops: dict
+    _lazy_ops: _LazyOps | _UnresolvedLazyOps
     _unicode_keys: list[str]
 
     def __init__(self, **kwargs):
@@ -915,13 +916,27 @@ class LazyInterval(Interval):
         )
 
     def _maybe_first_dim(self):
-        if "unresolved_slice" in self._lazy_ops:
+        if isinstance(self._lazy_ops, _UnresolvedLazyOps):
+            # A slice is waiting to be resolved. We need to resolve it now
+            # to get the first dimension.
+            # Easiest way to do so is to just load `self.start`,
+            # which would handle slice resolution in `__getattribute__`.
             return self.start.shape[0]
-        elif "mask" in self._lazy_ops:
-            return self._lazy_ops["mask"].sum()
-        elif isinstance(self.__dict__["start"], np.ndarray):
-            return self.start.shape[0]
-        return super()._maybe_first_dim()
+
+        # If some attributes have been loaded, then lazy ops have been
+        # resolved. Shape of any loaded numpy array should work.
+        for key in self.keys():
+            value = self.__dict__[key]
+            if isinstance(value, np.ndarray):
+                return value.shape[0]
+
+        # No array was loaded, check if the lazy ops already know the length
+        first_dim = self._lazy_ops.maybe_first_dim()
+        if first_dim is not None:
+            return first_dim
+
+        # otherwise nothing was loaded, return the first dim of the h5py dataset
+        return self.__dict__["start"].shape[0]
 
     def __getattribute__(self, name):
         # intercept attribute calls
@@ -932,18 +947,11 @@ class LazyInterval(Interval):
             if isinstance(out, h5py.Dataset):
                 if not out.id.valid:
                     raise ValueError(f"Cannot load {name} as the dataset is closed.")
-                # convert into numpy array
-                if "unresolved_slice" in self._lazy_ops:
-                    self._resolve_start_end_after_slice()
-                if "slice" in self._lazy_ops:
-                    idx_l, idx_r, start, origin_translation = self._lazy_ops["slice"]
-                    out = out[idx_l:idx_r]
-                    if name in self._timekeys:
-                        out = out - origin_translation
-                if "mask" in self._lazy_ops:
-                    out = out[self._lazy_ops["mask"]]
-                if len(self._lazy_ops) == 0:
-                    out = out[:]
+
+                self._resolve_unresolved_slice()
+                assert isinstance(self._lazy_ops, _LazyOps)
+
+                out = self._lazy_ops.apply(out, is_timekey=name in self._timekeys)
 
                 if name in self._unicode_keys:
                     # convert back to unicode
@@ -977,6 +985,16 @@ class LazyInterval(Interval):
         mask = np.asarray(mask)
         _validate_select_by_mask_input(mask, len(self))
 
+        # During the len(self) call above, self could turn into a
+        # non-lazy Interval. This needs special handling.
+        if not isinstance(self, LazyInterval):
+            # We are now non-lazy, so just use the `select_by_mask` of Interval.
+            return self.select_by_mask(mask)
+
+        assert isinstance(self._lazy_ops, _LazyOps)
+        # ^ If _lazy_ops was a _UnresolvedLazyOps at the beginning,
+        # then len(self) above call would have resolved it and converted to _LazyOps.
+
         out = self.__class__.__new__(self.__class__)
         for key, value in self.__dict__.items():
             if key.startswith("_"):
@@ -992,19 +1010,18 @@ class LazyInterval(Interval):
                     "a np.ndarray, nor an h5py.Dataset"
                 )
 
-        # combine mask with any pre-existing lazy mask
-        if "mask" not in out._lazy_ops:
-            out._lazy_ops["mask"] = mask.copy()
-        else:
-            out._lazy_ops["mask"] = out._lazy_ops["mask"].copy()
-            out._lazy_ops["mask"][out._lazy_ops["mask"]] = mask
+        out._lazy_ops = self._lazy_ops.narrow_mask(mask)
 
         # Masking an un-sorted array can make it sorted
         out._sorted = True if self._sorted is True else None
         return out
 
-    def _resolve_start_end_after_slice(self):
-        start, end, origin_translation = self._lazy_ops["unresolved_slice"]
+    def _resolve_unresolved_slice(self):
+        """Turn ``unresolved_slice`` into indices, and load ``start`` and ``end``."""
+        if not isinstance(self._lazy_ops, _UnresolvedLazyOps):
+            return
+
+        start, end = self._lazy_ops.start, self._lazy_ops.end
 
         # todo confirm sorted
         # assert self.is_sorted()
@@ -1016,13 +1033,12 @@ class LazyInterval(Interval):
 
         # anything that will end after the start of the slicing window
         idx_r = np.searchsorted(start_vec, end)
+        # Protect against start time > end time
+        idx_r = max(idx_r, idx_l)
 
-        del self._lazy_ops["unresolved_slice"]
-        self._lazy_ops["slice"] = (idx_l, idx_r, start, origin_translation)
-        self.__dict__["start"] = (
-            self.__dict__["start"][idx_l:idx_r] - origin_translation
-        )
-        self.__dict__["end"] = self.__dict__["end"][idx_l:idx_r] - origin_translation
+        self._lazy_ops = self._lazy_ops.resolve(int(idx_l), int(idx_r))
+        self.__dict__["start"] = self._lazy_ops.apply(start_vec, is_timekey=True)
+        self.__dict__["end"] = self._lazy_ops.apply(end_vec, is_timekey=True)
 
     def slice(self, start: float, end: float, reset_origin: bool = True):
         r"""Returns a new :obj:`Interval` object that contains intervals overlapping
@@ -1043,70 +1059,63 @@ class LazyInterval(Interval):
         """
         out = self.__class__.__new__(self.__class__)
         out._unicode_keys = self._unicode_keys
-        out._lazy_ops = {}
         out._timekeys = self._timekeys
 
-        if isinstance(self.__dict__["start"], h5py.Dataset):
-            assert "slice" not in self._lazy_ops, "slice already exists"
-            origin_translation = start if reset_origin else 0.0
-            if "unresolved_slice" not in self._lazy_ops:
-                out._lazy_ops["unresolved_slice"] = (start, end, origin_translation)
-            else:
-                curr_start, curr_end, curr_origin_translation = self._lazy_ops[
-                    "unresolved_slice"
-                ]
-                out._lazy_ops["unresolved_slice"] = (
-                    max(start + curr_origin_translation, curr_start),
-                    min(end + curr_origin_translation, curr_end),
-                    curr_origin_translation + origin_translation,
-                )
-
+        shift = start if reset_origin else 0.0
+        check_all_loaded = False
+        start_loaded = not isinstance(self.__dict__["start"], h5py.Dataset)
+        end_loaded = not isinstance(self.__dict__["end"], h5py.Dataset)
+        if not (start_loaded or end_loaded):
+            # This will result in an unresolved slice.
+            out._lazy_ops = self._lazy_ops.narrow_time(start, end, shift)
+            out.__dict__["start"] = self.__dict__["start"]
+            out.__dict__["end"] = self.__dict__["end"]
             idx_l = idx_r = None
-            # out.__dict__["start"] = self.__dict__["start"]
-            # out.__dict__["end"] = self.__dict__["end"]
-
         else:
+            lazy_ops = self._lazy_ops
+            assert isinstance(lazy_ops, _LazyOps)
+
+            # Only one of start/end is loaded, so load both otherwise they will go out of sync
+            self.start, self.end  # noqa: B018
+            # ^ This can turn self into an (non-Lazy) Interval, which does not have _lazy_ops
+            # So, we use the `lazy_ops` cached above
+
             if not self.is_sorted():
                 self.sort()
 
-            # anything that starts before the end of the slicing window
-            idx_l = np.searchsorted(self.end, start, side="right")
+            start_arr, end_arr = self.__dict__["start"], self.__dict__["end"]
+            idx_l = np.searchsorted(end_arr, start, side="right")
+            idx_r = np.searchsorted(start_arr, end)
 
-            # anything that will end after the start of the slicing window
-            idx_r = np.searchsorted(self.start, end)
-
-            origin_translation = start if reset_origin else 0.0
-            if "slice" not in self._lazy_ops:
-                out._lazy_ops["slice"] = (idx_l, idx_r, start, origin_translation)
-            else:
-                out._lazy_ops["slice"] = (
-                    self._lazy_ops["slice"][0] + idx_l,
-                    self._lazy_ops["slice"][0] + idx_r,
-                    start,
-                    self._lazy_ops["slice"][3] + origin_translation,
-                )
+            out.__dict__["start"] = start_arr[idx_l:idx_r] - shift
+            out.__dict__["end"] = end_arr[idx_l:idx_r] - shift
+            out._lazy_ops = lazy_ops.narrow_index(int(idx_l), int(idx_r), shift)
+            check_all_loaded = True
+            # ^ Since we loaded start/end, that could have changed self to a non-lazy Interval.
 
         for key in self.keys():
-            value = self.__dict__[key]
-            if isinstance(value, h5py.Dataset):
-                out.__dict__[key] = value
-            else:
-                if idx_l is None:
-                    raise NotImplementedError(
-                        f"An attribute ({key}) was accessed, but timestamps failed "
-                        "to load. This is an edge case that was not handled."
-                    )
-                out.__dict__[key] = value[idx_l:idx_r].copy()
-                if reset_origin and key in self._timekeys:
-                    out.__dict__[key] = out.__dict__[key] - start
+            if key not in ("start", "end"):
+                value = self.__dict__[key]
+                if isinstance(value, h5py.Dataset):
+                    out.__dict__[key] = value
+                else:
+                    if idx_l is None:
+                        out._resolve_unresolved_slice()
+                        assert isinstance(out._lazy_ops, _LazyOps)
+                        check_all_loaded = True
+                        idx_l, idx_r = out._lazy_ops.start_end_idx
+                        # loaded arrays in self are already masked
+                        if self._lazy_ops.mask is not None:
+                            idx_l = np.count_nonzero(self._lazy_ops.mask[:idx_l])
+                            idx_r = np.count_nonzero(self._lazy_ops.mask[:idx_r])
 
-        if "mask" in self._lazy_ops:
-            if idx_l is None:
-                raise NotImplementedError(
-                    "A mask was somehow created without accessing any attribute in the "
-                    "data. This has not been taken into account."
-                )
-            out._lazy_ops["mask"] = self._lazy_ops["mask"][idx_l:idx_r]
+                    out.__dict__[key] = value[idx_l:idx_r].copy()
+                    if reset_origin and key in self._timekeys:
+                        out.__dict__[key] = out.__dict__[key] - start
+
+        if check_all_loaded:
+            out.start  # noqa: B018  # TO DO: eventually change to an all_loaded check
+
         return out
 
     def to_hdf5(self, file):
@@ -1148,6 +1157,6 @@ class LazyInterval(Interval):
         obj._unicode_keys = attrs["_unicode_keys"].astype(str).tolist()
         obj._timekeys = attrs["timekeys"].astype(str).tolist()
         obj._sorted = True
-        obj._lazy_ops = {}
+        obj._lazy_ops = _LazyOps()
 
         return obj
