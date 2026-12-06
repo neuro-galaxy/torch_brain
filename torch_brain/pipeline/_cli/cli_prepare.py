@@ -162,7 +162,8 @@ def prepare(
         click.echo(f"Inline metadata: {inline_md}")
 
     # Construct command to run pipeline through runner
-    runner_args = [
+    command = [
+        "python",
         "-m",
         "torch_brain.pipeline.runner",
         str(pipeline_filepath),
@@ -174,7 +175,6 @@ def prepare(
         *([f"--single={single}"] if single is not None else []),
         *ctx.args,  # extra arguments
     ]
-    command = [sys.executable, *runner_args]
 
     if use_active_env:
         click.echo(
@@ -236,8 +236,7 @@ def prepare(
         if verbose:
             uv_prefix_command.append("--verbose")
 
-        # Bare `python`, so that it resolves inside the environment uv builds
-        command = [*uv_prefix_command, "python", *runner_args]
+        command = uv_prefix_command + command
         click.echo(f"Building temporary virtual environment for {pipeline_filepath}")
 
     if verbose:
