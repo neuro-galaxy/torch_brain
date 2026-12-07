@@ -20,7 +20,7 @@ class PeiPandarinathNLB2021(SpikingDatasetMixin, Dataset):
 
             brainsets prepare pei_pandarinath_nlb_2021
 
-    **Tasks:** Delayed Reaching
+    **Tasks:** Center-Out Reaching
 
     **Brain Regions:** M1, PMd
 
@@ -28,8 +28,9 @@ class PeiPandarinathNLB2021(SpikingDatasetMixin, Dataset):
 
     - **Subjects:** 1
     - **Total Sessions:** 1, stored as 2 recordings (train and test trials)
-    - **Total Units:** 142 (107 shared across both recordings)
-    - **Events:** ~0.2M spikes, ~0.3M behavioral timestamps (behavior is in the
+    - **Total Units:** 142 (107 in both recordings; 35 held-out units in the 
+      train recording only)
+    - **Events:** ~0.2M spikes, ~0.3M behavioral timestamps (behavior in the
       train recording only)
 
     **References**
