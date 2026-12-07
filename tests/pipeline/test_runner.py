@@ -34,6 +34,9 @@ class RunResult:
         events = [json.loads(p.read_text()) for p in paths]
         return [e for e in events if e["stage"] == stage]
 
+    def downloaded(self):
+        return sorted(p.stem for p in self.raw_dir.glob("*.raw"))
+
     def processed(self):
         return sorted(p.stem for p in self.processed_dir.glob("*.h5"))
 
@@ -42,6 +45,15 @@ class RunResult:
 
 
 def run_prepare(tmp_dir, *args, dir_flags=True):
+    """Run ``brainsets prepare`` on the toy pipeline.
+
+    ``HOME`` is set to ``tmp_dir/home``, so the CLI's config and state files stay
+    in the tmp dir rather than the user's home.
+
+    ``args`` are extra CLI flags. With ``dir_flags=False``, ``--raw-dir`` and
+    ``--processed-dir`` are left out, so the CLI reads them from
+    ``tmp_dir/home/.brainsets.yaml`` instead.
+    """
     home = tmp_dir / "home"
     home.mkdir(exist_ok=True)
     env = {**os.environ, "HOME": str(home)}
@@ -89,14 +101,16 @@ def run(tmp_path):
 def test_list(run):
     r = run("--list")
     assert r.returncode == 0
-    assert "item2" in r.stdout
-    assert r.events("download") == []
+    for id in ["item0", "item1", "item2"]:
+        assert id in r.stdout
+    assert r.downloaded() == []
     assert not r.processed_dir.exists()
 
 
 def test_single(run):
     r = run("-s", "item1")
     assert r.returncode == 0
+    assert r.downloaded() == ["item1"]
     assert r.processed() == ["item1"]
     assert "hello from item1" in r.stdout
     assert not (r.processed_dir / "pipeline_logs").exists()
@@ -105,7 +119,7 @@ def test_single(run):
 def test_single_unknown_id(run):
     r = run("-s", "nope")
     assert r.returncode != 0
-    assert r.events("download") == []
+    assert r.downloaded() == []
 
 
 def test_single_failure(run):
@@ -117,7 +131,7 @@ def test_single_failure(run):
 def test_single_download_only(run):
     r = run("-s", "item1", "--download-only")
     assert r.returncode == 0
-    assert [e["id"] for e in r.events("download")] == ["item1"]
+    assert r.downloaded() == ["item1"]
     assert r.events("process") == []
     assert r.processed() == []
 
