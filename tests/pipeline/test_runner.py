@@ -107,33 +107,31 @@ def test_list(run):
     assert not r.processed_dir.exists()
 
 
-def test_single(run):
-    r = run("-s", "item1")
-    assert r.returncode == 0
-    assert r.downloaded() == ["item1"]
-    assert r.processed() == ["item1"]
-    assert "hello from item1" in r.stdout
-    assert not (r.processed_dir / "pipeline_logs").exists()
+class TestSingle:
+    def test_success(self, run):
+        r = run("-s", "item1")
+        assert r.returncode == 0
+        assert r.downloaded() == ["item1"]
+        assert r.processed() == ["item1"]
+        assert "hello from item1" in r.stdout
+        assert not (r.processed_dir / "pipeline_logs").exists()
 
+    def test_unknown_id(self, run):
+        r = run("-s", "nope")
+        assert r.returncode != 0
+        assert r.downloaded() == []
 
-def test_single_unknown_id(run):
-    r = run("-s", "nope")
-    assert r.returncode != 0
-    assert r.downloaded() == []
+    def test_failure(self, run):
+        r = run("-s", "item1", "--fail", "item1")
+        assert r.returncode != 0
+        assert "RuntimeError: boom item1" in r.stderr
 
-
-def test_single_failure(run):
-    r = run("-s", "item1", "--fail", "item1")
-    assert r.returncode != 0
-    assert "RuntimeError: boom item1" in r.stderr
-
-
-def test_single_download_only(run):
-    r = run("-s", "item1", "--download-only")
-    assert r.returncode == 0
-    assert r.downloaded() == ["item1"]
-    assert r.events("process") == []
-    assert r.processed() == []
+    def test_download_only(self, run):
+        r = run("-s", "item1", "--download-only")
+        assert r.returncode == 0
+        assert r.downloaded() == ["item1"]
+        assert r.events("process") == []
+        assert r.processed() == []
 
 
 def test_unknown_pipeline_arg(run):
