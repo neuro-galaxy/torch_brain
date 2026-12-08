@@ -152,43 +152,36 @@ def test_dirs_from_config(tmp_path):
     assert r.processed() == ["item1"]
 
 
-@pytest.fixture(scope="module")
-def parallel_run_with_failure(tmp_path_factory):
-    return run_prepare(tmp_path_factory.mktemp("prepare"), "-c", "2", "--fail", "item1")
-
-
 @pytest.mark.ray
-def test_parallel_failure_exit_code(parallel_run_with_failure):
-    assert parallel_run_with_failure.returncode == 1
+class TestParallel:
+    @pytest.fixture(scope="class")
+    def run_with_failure(self, tmp_path_factory):
+        tmp_dir = tmp_path_factory.mktemp("prepare")
+        return run_prepare(tmp_dir, "-c", "2", "--fail", "item1")
 
+    def test_failure_exit_code(self, run_with_failure):
+        assert run_with_failure.returncode == 1
 
-@pytest.mark.ray
-def test_parallel_failure_is_isolated(parallel_run_with_failure):
-    r = parallel_run_with_failure
-    assert r.processed() == ["item0", "item2"]
-    assert "RuntimeError: boom item1" in r.log("item1", "err")
+    def test_failure_is_isolated(self, run_with_failure):
+        r = run_with_failure
+        assert r.processed() == ["item0", "item2"]
+        assert "RuntimeError: boom item1" in r.log("item1", "err")
 
+    def test_logs(self, run_with_failure):
+        r = run_with_failure
+        for id in ["item0", "item1", "item2"]:
+            assert f"hello from {id}" in r.log(id, "out")
+            assert f"hello from {id}" not in r.stdout
+            assert f"hello from {id}" not in r.stderr
 
-@pytest.mark.ray
-def test_parallel_logs(parallel_run_with_failure):
-    r = parallel_run_with_failure
-    for id in ["item0", "item1", "item2"]:
-        assert f"hello from {id}" in r.log(id, "out")
-        assert f"hello from {id}" not in r.stdout
-        assert f"hello from {id}" not in r.stderr
+    def test_processes(self, run_with_failure):
+        r = run_with_failure
+        (manifest,) = r.events("manifest")
+        worker_pids = {e["pid"] for e in r.events("process")}
+        assert len(worker_pids) > 1
+        assert manifest["pid"] not in worker_pids
 
-
-@pytest.mark.ray
-def test_parallel_processes(parallel_run_with_failure):
-    r = parallel_run_with_failure
-    (manifest,) = r.events("manifest")
-    worker_pids = {e["pid"] for e in r.events("process")}
-    assert len(worker_pids) > 1
-    assert manifest["pid"] not in worker_pids
-
-
-@pytest.mark.ray
-def test_parallel_success(tmp_path):
-    r = run_prepare(tmp_path, "-c", "2")
-    assert r.returncode == 0
-    assert r.processed() == ["item0", "item1", "item2"]
+    def test_success(self, tmp_path):
+        r = run_prepare(tmp_path, "-c", "2")
+        assert r.returncode == 0
+        assert r.processed() == ["item0", "item1", "item2"]
