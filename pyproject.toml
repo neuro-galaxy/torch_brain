@@ -81,7 +81,7 @@ markers = ["ray: starts a local Ray cluster (slow)"]
 
 [tool.coverage.run]
 # For the brainsets pipeline runner tests, which run the runner in a subprocess.
-# This lets coverage measure the runner process (but not its Ray workers).
+# This lets coverage measure the runner process and its Ray workers.
 patch = ["subprocess"]
 
 [tool.ruff]
