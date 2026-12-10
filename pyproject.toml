@@ -75,10 +75,6 @@ include = ["torch_brain*"]
 [project.scripts]
 brainsets = "torch_brain.pipeline._cli:cli"
 
-[tool.pytest.ini_options]
-# pytest -m "not ray" allows skipping ray tests which can be too slow for fast iteration
-markers = ["ray: starts a local Ray cluster (slow)"]
-
 [tool.coverage.run]
 # For the brainsets pipeline runner tests, which run the runner in a subprocess.
 # This lets coverage measure the runner process and its Ray workers.
