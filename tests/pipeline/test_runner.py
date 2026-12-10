@@ -137,6 +137,7 @@ class TestSingle:
 
 
 def test_unknown_pipeline_arg(run):
+    # Unknown extra args should error-out the pipeline run.
     r = run("--bogus")
     assert r.returncode == 2
     assert r.events("manifest") == []
