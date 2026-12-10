@@ -108,6 +108,8 @@ def test_list(run):
 
 
 class TestSingle:
+    """Runs of a single manifest item with ``-s``/``--single``."""
+
     def test_success(self, run):
         r = run("-s", "item1")
         assert r.returncode == 0
@@ -154,6 +156,8 @@ def test_dirs_from_config(tmp_path):
 
 @pytest.mark.ray
 class TestParallel:
+    """Runs of the whole manifest in parallel on a local Ray cluster."""
+
     @pytest.fixture(scope="class")
     def run_with_failure(self, tmp_path_factory):
         tmp_dir = tmp_path_factory.mktemp("prepare")
