@@ -155,7 +155,6 @@ def test_dirs_from_config(tmp_path):
     assert r.processed() == ["item1"]
 
 
-@pytest.mark.ray
 class TestParallel:
     """Runs of the whole manifest in parallel on a local Ray cluster."""
 
