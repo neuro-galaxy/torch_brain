@@ -1040,18 +1040,18 @@ class LazyInterval(Interval):
         # assert self.is_sorted()
 
         # anything that starts before the end of the slicing window
-        start_vec = self.__dict__["start"][:]
-        end_vec = self.__dict__["end"][:]
-        idx_l = np.searchsorted(end_vec, start, side="right")
+        start_arr = self.__dict__["start"][:]
+        end_arr = self.__dict__["end"][:]
+        idx_l = np.searchsorted(end_arr, start, side="right")
 
         # anything that will end after the start of the slicing window
-        idx_r = np.searchsorted(start_vec, end)
+        idx_r = np.searchsorted(start_arr, end)
         # Protect against start time > end time
         idx_r = max(idx_r, idx_l)
 
         self._lazy_ops = self._lazy_ops.resolve(int(idx_l), int(idx_r))
-        self.__dict__["start"] = self._lazy_ops.apply(start_vec, is_timekey=True)
-        self.__dict__["end"] = self._lazy_ops.apply(end_vec, is_timekey=True)
+        self.__dict__["start"] = self._lazy_ops.apply(start_arr, is_timekey=True)
+        self.__dict__["end"] = self._lazy_ops.apply(end_arr, is_timekey=True)
 
     def slice(self, start: float, end: float, reset_origin: bool = True):
         r"""Returns a new :obj:`Interval` object that contains intervals overlapping
