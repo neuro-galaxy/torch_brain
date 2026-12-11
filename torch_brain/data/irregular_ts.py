@@ -466,6 +466,13 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
         )
 
     def _maybe_first_dim(self):
+        """Return the length of the first dimension.
+
+        .. note::
+            This method *can* de-lazy ``self``. If a slice is waiting to be
+            resolved, ``timestamps`` is loaded through ``self.__getattribute__``,
+            which may convert ``self`` to a non-lazy object.
+        """
         if len(self.keys()) == 0:
             return None
         else:
@@ -577,7 +584,13 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
         return out
 
     def _resolve_unresolved_slice(self):
-        """Turn ``unresolved_slice`` into indices, and load ``timestamps``."""
+        """Turn ``unresolved_slice`` into indices, and load ``timestamps``.
+
+        .. note::
+            This method loads ``timestamps``, but can never de-lazy ``self``.
+            This is because ``timestamps`` are loaded via a ``self.__dict__``
+            lookup and not through ``self.__getattribute__``.
+        """
         if not isinstance(self._lazy_ops, _UnresolvedLazyOps):
             return
 
