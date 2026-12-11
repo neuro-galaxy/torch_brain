@@ -19,7 +19,7 @@ class _LazyOps:
     Attributes:
         start_end_idx: A tuple of the (start_idx, end_idx) selection indices.
             ``None`` if selection indices have not been narrowed yet.
-        mask: Boolean mask over ``start_idx:end_idx```, applied after slicing. While
+        mask: Boolean mask over ``start_idx:end_idx``, applied after slicing. While
             unresolved, it covers all of ``ds`` instead.
         time_shift: Time offset to be subtracted from time keys.
     """
