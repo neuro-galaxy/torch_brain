@@ -3,6 +3,9 @@
 Each test runs the real ``brainsets`` CLI in a subprocess on a toy pipeline, in the
 active environment and with ``HOME`` set to a tmp dir. It only checks the exit
 code, the files written and a few output substrings.
+
+All tests use ``--use-active-env``, so they don't cover running the pipeline in its
+own isolated ``uv`` environment.
 """
 
 import json
@@ -44,15 +47,23 @@ class RunResult:
 
 
 def run_prepare(tmp_dir, *args, dir_flags=True) -> RunResult:
-    """Run ``brainsets prepare`` on the toy pipeline.
+    """Run ``brainsets prepare`` on the toy pipeline with ``args`` CLI arguments.
 
-    ``HOME`` is set to ``tmp_dir/home``, so the CLI's config and state files stay
-    in the tmp dir rather than the user's home.
+    Args:
+        tmp_dir: Directory for the run. ``HOME`` is set to ``tmp_dir/home``,
+            and data goes to ``tmp_dir/raw`` and ``tmp_dir/processed``.
+        *args: Extra CLI arguments, e.g. ``"-s", "item1"``. Arguments the CLI
+            doesn't know (e.g. ``--fail``) are passed on to the toy pipeline.
+        dir_flags: If ``False``, ``--raw-dir`` and ``--processed-dir`` are left
+            out, so the CLI reads them from ``tmp_dir/home/.brainsets.yaml``.
+            Default: ``True``.
 
-    ``args`` are extra CLI flags. With ``dir_flags=False``, ``--raw-dir`` and
-    ``--processed-dir`` are left out, so the CLI reads them from
-    ``tmp_dir/home/.brainsets.yaml`` instead.
+    Returns:
+        The exit code, captured output and data dirs of the run.
     """
+
+    # $HOME is set to tmp_dir/home, so the CLI's config and state files stay
+    # in the tmp dir rather than the user's home.
     home = tmp_dir / "home"
     home.mkdir(exist_ok=True)
     env = {**os.environ, "HOME": str(home)}
