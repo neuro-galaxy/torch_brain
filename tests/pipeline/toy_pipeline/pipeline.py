@@ -1,0 +1,50 @@
+"""Toy pipeline for testing the runner. Needs no network.
+
+Each call to ``get_manifest()``, ``download()`` and ``process()`` is recorded as a
+file under ``<raw_dir>/_events/``, so tests can see what ran in which process.
+"""
+
+import json
+import os
+import time
+from argparse import ArgumentParser
+
+import pandas as pd
+
+from torch_brain.pipeline import BrainsetPipeline
+
+parser = ArgumentParser()
+parser.add_argument("--n", type=int, default=3)
+parser.add_argument("--fail", nargs="*", default=[])  # ids whose process() raises
+
+
+def record(raw_dir, stage, id=None):
+    events_dir = raw_dir / "_events"
+    events_dir.mkdir(parents=True, exist_ok=True)
+    event = {"stage": stage, "id": id, "pid": os.getpid()}
+    (events_dir / f"{time.time_ns()}-{os.getpid()}.json").write_text(json.dumps(event))
+
+
+class Pipeline(BrainsetPipeline):
+    brainset_id = "toy"
+    parser = parser
+
+    @classmethod
+    def get_manifest(cls, raw_dir, args):
+        record(raw_dir, "manifest")
+        ids = [f"item{i}" for i in range(args.n)]
+        return pd.DataFrame({"id": ids}).set_index("id")
+
+    def download(self, item):
+        record(self.raw_dir, "download", item.Index)
+        path = self.raw_dir / f"{item.Index}.raw"
+        path.write_text("raw")
+        return path
+
+    def process(self, path):
+        id = path.stem
+        record(self.raw_dir, "process", id)
+        print(f"hello from {id}")
+        if id in self.args.fail:
+            raise RuntimeError(f"boom {id}")
+        (self.processed_dir / f"{id}.h5").write_text("ok")
