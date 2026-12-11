@@ -44,7 +44,7 @@ class RunResult:
         return (self.processed_dir / "pipeline_logs" / f"{id}.{stream}").read_text()
 
 
-def run_prepare(tmp_dir, *args, dir_flags=True):
+def run_prepare(tmp_dir, *args, dir_flags=True) -> RunResult:
     """Run ``brainsets prepare`` on the toy pipeline.
 
     ``HOME`` is set to ``tmp_dir/home``, so the CLI's config and state files stay
@@ -63,8 +63,8 @@ def run_prepare(tmp_dir, *args, dir_flags=True):
     command = [
         BRAINSETS,
         "prepare",
-        TOY_PIPELINE_DIR,
         "--local",
+        TOY_PIPELINE_DIR,
         "--use-active-env",
         *(dirs if dir_flags else []),
         *args,
@@ -107,6 +107,28 @@ def test_list(run):
     assert not r.processed_dir.exists()
 
 
+def test_unknown_pipeline_arg(run):
+    # Unknown extra args should error-out the pipeline run.
+    r = run("--bogus")
+    assert r.returncode == 2
+    assert r.events("manifest") == []
+
+
+def test_dirs_from_config(tmp_path):
+    # Confirm that braisets picks up raw/processed dirs from config.
+    config = {
+        "raw_dir": str(tmp_path / "raw"),
+        "processed_dir": str(tmp_path / "processed"),
+    }
+    (tmp_path / "home").mkdir()
+    (tmp_path / "home" / ".brainsets.yaml").write_text(yaml.safe_dump(config))
+    r = run_prepare(tmp_path, "-s", "item1", dir_flags=False)
+    assert r.returncode == 0
+    assert str(r.raw_dir) == str(tmp_path / "raw" / "toy")
+    assert str(r.processed_dir) == str(tmp_path / "processed" / "toy")
+    assert r.processed() == ["item1"]
+
+
 class TestSingle:
     """Runs of a single manifest item with ``-s``/``--single``."""
 
@@ -136,56 +158,34 @@ class TestSingle:
         assert r.processed() == []
 
 
-def test_unknown_pipeline_arg(run):
-    # Unknown extra args should error-out the pipeline run.
-    r = run("--bogus")
-    assert r.returncode == 2
-    assert r.events("manifest") == []
-
-
-def test_dirs_from_config(tmp_path):
-    config = {
-        "raw_dir": str(tmp_path / "raw"),
-        "processed_dir": str(tmp_path / "processed"),
-    }
-    (tmp_path / "home").mkdir()
-    (tmp_path / "home" / ".brainsets.yaml").write_text(yaml.safe_dump(config))
-    r = run_prepare(tmp_path, "-s", "item1", dir_flags=False)
-    assert r.returncode == 0
-    assert r.processed() == ["item1"]
-
-
 class TestParallel:
     """Runs of the whole manifest in parallel on a local Ray cluster."""
 
-    @pytest.fixture(scope="class")
-    def run_with_failure(self, tmp_path_factory):
-        tmp_dir = tmp_path_factory.mktemp("prepare")
-        return run_prepare(tmp_dir, "-c", "2", "--fail", "item1")
+    def test_success(self, tmp_path):
+        r = run_prepare(tmp_path, "-c", "2")
 
-    def test_failure_exit_code(self, run_with_failure):
-        assert run_with_failure.returncode == 1
+        # All items are processed
+        assert r.returncode == 0
+        assert r.processed() == ["item0", "item1", "item2"]
 
-    def test_failure_is_isolated(self, run_with_failure):
-        r = run_with_failure
-        assert r.processed() == ["item0", "item2"]
-        assert "RuntimeError: boom item1" in r.log("item1", "err")
+        # The runner prints a summary
+        assert "Summary: 3 DONE" in r.stdout
+        assert "All manifest items processed" in r.stdout
 
-    def test_logs(self, run_with_failure):
-        r = run_with_failure
+        # Each item's prints go to its own log file, not the console
         for id in ["item0", "item1", "item2"]:
             assert f"hello from {id}" in r.log(id, "out")
             assert f"hello from {id}" not in r.stdout
             assert f"hello from {id}" not in r.stderr
 
-    def test_processes(self, run_with_failure):
-        r = run_with_failure
+        # Items run in more than one worker process, none of them the main one
         (manifest,) = r.events("manifest")
         worker_pids = {e["pid"] for e in r.events("process")}
         assert len(worker_pids) > 1
         assert manifest["pid"] not in worker_pids
 
-    def test_success(self, tmp_path):
-        r = run_prepare(tmp_path, "-c", "2")
-        assert r.returncode == 0
-        assert r.processed() == ["item0", "item1", "item2"]
+    def test_failure(self, tmp_path):
+        r = run_prepare(tmp_path, "-c", "2", "--fail", "item1")
+        assert r.returncode == 1
+        assert r.processed() == ["item0", "item2"]
+        assert "RuntimeError: boom item1" in r.log("item1", "err")
