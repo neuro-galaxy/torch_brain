@@ -15,6 +15,7 @@ import subprocess
 import sysconfig
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 import yaml
 
@@ -42,7 +43,7 @@ class RunResult:
     def processed(self):
         return sorted(p.stem for p in self.processed_dir.glob("*.h5"))
 
-    def log(self, id, stream):
+    def log(self, id, stream: Literal["out", "err"]):
         return (self.processed_dir / "pipeline_logs" / f"{id}.{stream}").read_text()
 
 
