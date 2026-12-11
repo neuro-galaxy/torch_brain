@@ -13,7 +13,6 @@ import sysconfig
 from dataclasses import dataclass
 from pathlib import Path
 
-import pytest
 import yaml
 
 BRAINSETS = Path(sysconfig.get_path("scripts")) / "brainsets"
@@ -93,13 +92,8 @@ def run_prepare(tmp_dir, *args, dir_flags=True) -> RunResult:
     )
 
 
-@pytest.fixture
-def run(tmp_path):
-    return lambda *args: run_prepare(tmp_path, *args)
-
-
-def test_list(run):
-    r = run("--list")
+def test_list(tmp_path):
+    r = run_prepare(tmp_path, "--list")
     assert r.returncode == 0
     for id in ["item0", "item1", "item2"]:
         assert id in r.stdout
@@ -107,9 +101,9 @@ def test_list(run):
     assert not r.processed_dir.exists()
 
 
-def test_unknown_pipeline_arg(run):
+def test_unknown_pipeline_arg(tmp_path):
     # Unknown extra args should error-out the pipeline run.
-    r = run("--bogus")
+    r = run_prepare(tmp_path, "--bogus")
     assert r.returncode == 2
     assert r.events("manifest") == []
 
@@ -132,26 +126,26 @@ def test_dirs_from_config(tmp_path):
 class TestSingle:
     """Runs of a single manifest item with ``-s``/``--single``."""
 
-    def test_success(self, run):
-        r = run("-s", "item1")
+    def test_success(self, tmp_path):
+        r = run_prepare(tmp_path, "-s", "item1")
         assert r.returncode == 0
         assert r.downloaded() == ["item1"]
         assert r.processed() == ["item1"]
         assert "hello from item1" in r.stdout
         assert not (r.processed_dir / "pipeline_logs").exists()
 
-    def test_unknown_id(self, run):
-        r = run("-s", "nope")
+    def test_unknown_id(self, tmp_path):
+        r = run_prepare(tmp_path, "-s", "nope")
         assert r.returncode != 0
         assert r.downloaded() == []
 
-    def test_failure(self, run):
-        r = run("-s", "item1", "--fail", "item1")
+    def test_failure(self, tmp_path):
+        r = run_prepare(tmp_path, "-s", "item1", "--fail", "item1")
         assert r.returncode != 0
         assert "RuntimeError: boom item1" in r.stderr
 
-    def test_download_only(self, run):
-        r = run("-s", "item1", "--download-only")
+    def test_download_only(self, tmp_path):
+        r = run_prepare(tmp_path, "-s", "item1", "--download-only")
         assert r.returncode == 0
         assert r.downloaded() == ["item1"]
         assert r.events("process") == []
