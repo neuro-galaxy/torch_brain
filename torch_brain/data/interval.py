@@ -1088,7 +1088,8 @@ class LazyInterval(Interval):
             lazy_ops = self._lazy_ops
             assert isinstance(lazy_ops, _LazyOps)
 
-            # Only one of start/end is loaded, so load both otherwise they will go out of sync
+            # We know at least one of start/end is loaded.
+            # Ensure that both of them loaded, otherwise they will go out of sync.
             self.start, self.end  # noqa: B018
             # ^ This can turn self into an (non-Lazy) Interval, which does not have _lazy_ops
             # So, we use the `lazy_ops` cached above
