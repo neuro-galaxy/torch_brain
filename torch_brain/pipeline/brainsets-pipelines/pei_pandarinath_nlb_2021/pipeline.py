@@ -1,6 +1,6 @@
 # /// brainset-pipeline
 # python-version = "3.11"
-# dependencies = ["dandi==0.82.0"]
+# dependencies = ["dandi>=0.85,<1"]
 # ///
 
 import datetime
