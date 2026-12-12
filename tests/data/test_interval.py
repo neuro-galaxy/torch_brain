@@ -219,7 +219,7 @@ def test_lazy_interval(test_filepath):
         assert len(data) == 3
         np.testing.assert_array_equal(data.start, np.array([2, 5, 7]))
 
-        np.testing.assert_array_equal(data._lazy_ops["mask"], mask)
+        np.testing.assert_array_equal(data._lazy_ops.mask, mask)
 
         # load another attribute
         go_cue_time = data.go_cue_time
@@ -333,6 +333,100 @@ def test_lazy_interval_double_slice(
         np.testing.assert_array_equal(lazy.unit_index, expected.unit_index)
 
 
+@pytest.mark.parametrize("reset_origin", [False, True])
+class TestLazyIntervalLoadMaskSliceChain:
+    r"""A chain of load/mask/slice steps on a :obj:`LazyInterval` must match the same
+    mask/slice steps on an eager :obj:`Interval`.
+
+    Steps:
+
+    - ``"mask"``: drop every third interval.
+    - ``"slice"``: slice to the next window in ``WINDOWS``.
+    - ``"slice_empty"``: slice to a window with no intervals.
+    - ``"load_<key>"``: load ``<key>`` of the lazy object only.
+    """
+
+    # Test will iterate over these windows when slices are chained
+    WINDOWS = [(4.5, 15.5), (6.5, 13.5), (8.5, 11.5)]
+    EMPTY_WINDOW = (100.5, 110.5)
+
+    def _check_chain(self, test_filepath, steps, reset_origin):
+        """Run an operation chain and compare eager-vs-lazy results."""
+        data = Interval(
+            start=np.arange(20, dtype=np.float64) - 0.3,
+            end=np.arange(20, dtype=np.float64) + 0.3,
+            values=np.arange(20),
+            unit_index=np.arange(20) % 3,
+        )
+        with h5py.File(test_filepath, "w") as f:
+            data.to_hdf5(f)
+
+        with h5py.File(test_filepath, "r") as f:
+            lazy = LazyInterval.from_hdf5(f)
+            windows = iter(self.WINDOWS)
+            origin = 0.0  # file time of the current origin
+            for step in steps:
+                if step == "mask":
+                    mask = np.arange(len(data)) % 3 != 1
+                    data, lazy = data.select_by_mask(mask), lazy.select_by_mask(mask)
+                elif step in ("slice", "slice_empty"):
+                    start, end = next(windows) if step == "slice" else self.EMPTY_WINDOW
+                    start, end = start - origin, end - origin  # to current time
+                    data = data.slice(start, end, reset_origin=reset_origin)
+                    lazy = lazy.slice(start, end, reset_origin=reset_origin)
+                    if reset_origin:
+                        origin += start
+                else:
+                    getattr(lazy, step.removeprefix("load_"))
+
+            assert len(lazy) == len(data)
+            np.testing.assert_allclose(lazy.start, data.start)
+            np.testing.assert_allclose(lazy.end, data.end)
+            np.testing.assert_array_equal(lazy.values, data.values)
+            np.testing.assert_array_equal(lazy.unit_index, data.unit_index)
+            assert type(lazy) is Interval
+
+    @pytest.mark.parametrize(
+        "steps",
+        [
+            ["mask", "slice"],
+            ["slice", "mask", "slice"],
+            ["mask", "slice", "mask", "slice"],
+        ],
+        ids="+".join,
+    )
+    def test_mask_and_slice(self, test_filepath, steps, reset_origin):
+        self._check_chain(test_filepath, steps, reset_origin)
+
+    @pytest.mark.parametrize(
+        "steps",
+        [
+            ["load_start", "slice"],
+            ["load_end", "slice"],
+            ["load_values", "slice"],
+            ["mask", "load_start", "slice"],
+            ["mask", "load_end", "slice"],
+            ["mask", "load_values", "slice"],
+            ["slice", "load_values", "mask", "slice"],
+        ],
+        ids="+".join,
+    )
+    def test_load_mask_and_slice(self, test_filepath, steps, reset_origin):
+        self._check_chain(test_filepath, steps, reset_origin)
+
+    def test_slice_loads_last_attribute(self, test_filepath, reset_origin):
+        # Test a potentially tricky case:
+        # slicing loads `end`, which can turn the object into an `Interval` mid-slice
+        steps = ["load_values", "load_unit_index", "load_start", "slice"]
+        self._check_chain(test_filepath, steps, reset_origin)
+
+    @pytest.mark.parametrize(
+        "steps", [["slice_empty"], ["mask", "slice_empty"]], ids="+".join
+    )
+    def test_empty_slice(self, test_filepath, steps, reset_origin):
+        self._check_chain(test_filepath, steps, reset_origin)
+
+
 def test_interval_select_by_mask_preserves_private_attrs():
     data = Interval(
         start=np.array([0.0, 1.0, 2.0]),
@@ -370,6 +464,43 @@ def test_lazy_interval_select_by_mask_preserves_private_attrs(test_filepath):
 
         assert result._sorted is True
         assert result.timekeys() == ["start", "end", "go_cue_time"]
+
+
+def test_lazy_interval_select_by_mask_after_unresolved_slice(test_filepath):
+    # With only start/end, `len()` inside `select_by_mask` resolves the pending
+    # slice and loads every attribute, which turns the object into an `Interval`.
+    data = Interval(
+        start=np.arange(10, dtype=np.float64),
+        end=np.arange(10, dtype=np.float64) + 0.5,
+    )
+    expected = data.slice(2.5, 7.5)
+    mask = np.arange(len(expected)) % 2 == 0
+    expected = expected.select_by_mask(mask)
+
+    with h5py.File(test_filepath, "w") as f:
+        data.to_hdf5(f)
+
+    with h5py.File(test_filepath, "r") as f:
+        lazy = LazyInterval.from_hdf5(f).slice(2.5, 7.5)
+        result = lazy.select_by_mask(mask)
+
+        assert type(result) is Interval
+        np.testing.assert_allclose(result.start, expected.start)
+        np.testing.assert_allclose(result.end, expected.end)
+
+
+def test_lazy_interval_slice_returns_interval_when_fully_loaded(test_filepath):
+    # For an interval with just start/end, if start is read before a lazy slice,
+    # slicing loads `end`, so the result must be an Interval (not LazyInterval).
+    data = Interval(start=np.arange(10.0), end=np.arange(10.0) + 0.5)
+    with h5py.File(test_filepath, "w") as f:
+        data.to_hdf5(f)
+
+    with h5py.File(test_filepath, "r") as f:
+        lazy = LazyInterval.from_hdf5(f)
+        lazy.start  # noqa: B018
+        out = lazy.slice(2.5, 7.5)
+        assert type(out) is Interval
 
 
 def test_interval_select_by_interval():

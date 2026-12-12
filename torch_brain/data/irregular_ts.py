@@ -8,6 +8,7 @@ import h5py
 import numpy as np
 import pandas as pd
 
+from ._lazy_ops import _LazyOps, _UnresolvedLazyOps
 from .arraydict import ArrayDict
 from .interval import Interval
 from .typing import ArrayLike
@@ -456,7 +457,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
         array as well as apply any outstanding masks.
     """
 
-    _lazy_ops: dict
+    _lazy_ops: _LazyOps | _UnresolvedLazyOps
     _unicode_keys: list[str]
 
     def __init__(self, **kwargs):
@@ -465,27 +466,37 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
         )
 
     def _maybe_first_dim(self):
+        """Return the length of the first dimension.
+
+        .. note::
+            This method *can* de-lazy ``self``. If a slice is waiting to be
+            resolved, ``timestamps`` is loaded through ``self.__getattribute__``,
+            which may convert ``self`` to a non-lazy object.
+        """
         if len(self.keys()) == 0:
             return None
         else:
-            # if slice is waiting to be resolved, we need to resolve it now to get the
-            # first dimension
-            if "unresolved_slice" in self._lazy_ops:
+            if isinstance(self._lazy_ops, _UnresolvedLazyOps):
+                # A slice is waiting to be resolved. We need to resolve it now
+                # to get the first dimension.
+                # Easiest way to do so is to just load `self.timestamps`,
+                # which would handle slice resolution in `__getattribute__`.
                 return self.timestamps.shape[0]
 
-            # if slicing already took place, than some attribute would have already
-            # been loaded. look for any numpy array
+            # If some attributes have been loaded, then lazy ops have been
+            # resolved. Shape of any loaded numpy array should work.
             for key in self.keys():
                 value = self.__dict__[key]
                 if isinstance(value, np.ndarray):
                     return value.shape[0]
 
-            # no array was loaded, check if some lazy masking is planned
-            if "mask" in self._lazy_ops:
-                return self._lazy_ops["mask"].sum()
+            # No array was loaded, check if the lazy ops already know the length
+            first_dim = self._lazy_ops.maybe_first_dim()
+            if first_dim is not None:
+                return first_dim
 
             # otherwise nothing was loaded, return the first dim of the h5py dataset
-            return self.__dict__[self.keys()[0]].shape[0]
+            return self.__dict__["timestamps"].shape[0]
 
     def __getattribute__(self, name):
         # intercept attribute calls
@@ -500,31 +511,10 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
                 if not out.id.valid:
                     raise ValueError(f"Cannot load {name} as the dataset is closed.")
 
-                # convert into numpy array
+                self._resolve_unresolved_slice()
+                assert isinstance(self._lazy_ops, _LazyOps)
 
-                # first we check if timestamps was resolved
-                if "unresolved_slice" in self._lazy_ops:
-                    # slice and unresolved_slice cannot both be queued
-                    assert "slice" not in self._lazy_ops
-                    # slicing never happened, and we need to resolve timestamps
-                    # to identify the time points that we need
-                    self._resolve_timestamps_after_slice()
-                    # after this "unresolved_slice" is replaced with "slice"
-
-                # timestamps are resolved and there is a "slice"
-                if "slice" in self._lazy_ops:
-                    idx_l, idx_r, start, origin_translation = self._lazy_ops["slice"]
-                    out = out[idx_l:idx_r]
-                    if name in self._timekeys:
-                        out = out - origin_translation
-
-                # there could have been masking, so apply it
-                if "mask" in self._lazy_ops:
-                    out = out[self._lazy_ops["mask"]]
-
-                # no lazy operations found, just load the entire array
-                if len(self._lazy_ops) == 0:
-                    out = out[:]
+                out = self._lazy_ops.apply(out, is_timekey=name in self._timekeys)
 
                 if name in self._unicode_keys:
                     # convert back to unicode
@@ -543,7 +533,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
                 # delete unnecessary attributes
                 del self._lazy_ops, self._unicode_keys
                 if hasattr(self, "_timestamp_indices_1s"):
-                    del self._timestamp_indices_1s
+                    del self._timestamp_indices_1s, self._timestamp_indices_1s_t0
 
             return out
         return super().__getattribute__(name)
@@ -562,6 +552,16 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
         mask = np.asarray(mask)
         _validate_select_by_mask_input(mask, len(self))
 
+        # During the len(self) call above, self could turn into a
+        # non-lazy IrregularTimeSeries. This needs special handling.
+        if not isinstance(self, LazyIrregularTimeSeries):
+            # We are now non-lazy, so just use the `select_by_mask` of IrregularTimeSeries.
+            return self.select_by_mask(mask)
+
+        # If _lazy_ops was a _UnresolvedLazyOps at the beginning,
+        # then len(self) above call would have resolved it and converted to _LazyOps.
+        assert isinstance(self._lazy_ops, _LazyOps)  # here only for type-narrowing.
+
         out = self.__class__.__new__(self.__class__)
         for key, value in self.__dict__.items():
             if key.startswith("_"):
@@ -577,36 +577,33 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
                     "a np.ndarray, nor an h5py.Dataset"
                 )
 
-        # combine mask with any pre-existing lazy mask
-        if "mask" not in out._lazy_ops:
-            out._lazy_ops["mask"] = mask.copy()
-        else:
-            out._lazy_ops["mask"] = out._lazy_ops["mask"].copy()
-            out._lazy_ops["mask"][out._lazy_ops["mask"]] = mask
+        out._lazy_ops = self._lazy_ops.narrow_mask(mask)
 
         # Masking an un-sorted array can make it sorted
         out._sorted = True if self._sorted is True else None
         return out
 
-    def _resolve_timestamps_after_slice(self):
-        start, end, sequence_start, origin_translation = self._lazy_ops[
-            "unresolved_slice"
+    def _resolve_unresolved_slice(self):
+        """Turn ``unresolved_slice`` into indices, and load ``timestamps``.
+
+        .. note::
+            This method loads ``timestamps``, but can never de-lazy ``self``.
+            This is because ``timestamps`` are loaded via a ``self.__dict__``
+            lookup and not through ``self.__getattribute__``.
+        """
+        if not isinstance(self._lazy_ops, _UnresolvedLazyOps):
+            return
+
+        start, end = self._lazy_ops.start, self._lazy_ops.end
+        t0 = self._timestamp_indices_1s_t0
+        last = len(self._timestamp_indices_1s) - 1
+
+        idx_l = self._timestamp_indices_1s[
+            np.clip(np.floor(start - t0), 0, last).astype(int)
         ]
-        # sequence_start: Time corresponding to _timestamps_indices_1s[0]
-
-        start_closest_sec_idx = np.clip(
-            np.floor(start - sequence_start).astype(int),
-            0,
-            len(self._timestamp_indices_1s) - 1,
-        )
-        end_closest_sec_idx = np.clip(
-            np.ceil(end - sequence_start).astype(int),
-            0,
-            len(self._timestamp_indices_1s) - 1,
-        )
-
-        idx_l = self._timestamp_indices_1s[start_closest_sec_idx]
-        idx_r = self._timestamp_indices_1s[end_closest_sec_idx]
+        idx_r = self._timestamp_indices_1s[
+            np.clip(np.ceil(end - t0), 0, last).astype(int)
+        ]
 
         timestamps = self.__dict__["timestamps"][idx_l:idx_r]
 
@@ -614,102 +611,45 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
         idx_dr = np.searchsorted(timestamps, end)
         timestamps = timestamps[idx_dl:idx_dr]
 
-        idx_r = idx_l + idx_dr
-        idx_l = idx_l + idx_dl
+        resolved_idx_l = idx_l + idx_dl
+        resolved_idx_r = idx_l + idx_dr
+        # Protect against start time > end time
+        resolved_idx_r = max(resolved_idx_r, resolved_idx_l)
+        self._lazy_ops = self._lazy_ops.resolve(resolved_idx_l, resolved_idx_r)
 
-        del self._lazy_ops["unresolved_slice"]
-        self._lazy_ops["slice"] = (idx_l, idx_r, start, origin_translation)
-        self.__dict__["timestamps"] = timestamps - origin_translation
+        # Apply remaining lazy ops to timestamps (mask and time shift).
+        if self._lazy_ops.mask is not None:
+            timestamps = timestamps[self._lazy_ops.mask]
+        self.__dict__["timestamps"] = timestamps - self._lazy_ops.time_shift
 
     def slice(self, start: float, end: float, reset_origin: bool = True):
         out = self.__class__.__new__(self.__class__)
         out._unicode_keys = self._unicode_keys
-        out._lazy_ops = {}
         out._timekeys = self._timekeys
 
         out._domain = self._domain & Interval(start=start, end=end)
         if reset_origin:
             out._domain._shift(start)
 
+        shift = start if reset_origin else 0.0
         check_all_loaded = False
         if isinstance(self.__dict__["timestamps"], h5py.Dataset):
             # lazy loading, we will only resolve timestamps if an attribute is accessed
-            assert "slice" not in self._lazy_ops, "slice already exists"
-            if "unresolved_slice" not in self._lazy_ops:
-                origin_translation = start if reset_origin else 0.0
-                out._lazy_ops["unresolved_slice"] = (
-                    start,
-                    end,
-                    self._domain.start[0],
-                    origin_translation,
-                )
-            else:
-                # not the first blind slice, so we just update the existing unresolved_slice
-                curr_start, curr_end, sequence_start, origin_translation = (
-                    self._lazy_ops["unresolved_slice"]
-                )
-                out._lazy_ops["unresolved_slice"] = (
-                    max(start + origin_translation, curr_start),
-                    min(end + origin_translation, curr_end),
-                    sequence_start,
-                    origin_translation + (start if reset_origin else 0.0),
-                )
-
+            out._lazy_ops = self._lazy_ops.narrow_time(start, end, shift)
             out.__dict__["timestamps"] = self.__dict__["timestamps"]
             out._timestamp_indices_1s = self._timestamp_indices_1s
-
-            # if a mask already exists, resolve and mask timestamps, then update
-            # local idx_l and idx_r to correctly slice loaded (already masked) data below
-            if "mask" in self._lazy_ops:
-                out._resolve_timestamps_after_slice()  # resolve
-                check_all_loaded = True
-
-                idx_l, idx_r, _, origin_translation = out._lazy_ops["slice"]
-                out._lazy_ops["mask"] = self._lazy_ops["mask"][idx_l:idx_r].copy()
-                out.__dict__["timestamps"] = out.__dict__["timestamps"][
-                    out._lazy_ops["mask"]
-                ].copy()
-
-                idx_l = np.count_nonzero(self._lazy_ops["mask"][:idx_l])
-                idx_r = np.count_nonzero(self._lazy_ops["mask"][:idx_r])
-            else:
-                idx_l = idx_r = None
-
+            out._timestamp_indices_1s_t0 = self._timestamp_indices_1s_t0
+            idx_l = idx_r = None
         else:
-            assert "unresolved_slice" not in self._lazy_ops, (
-                "unresolved slice already exists"
-            )
             assert self.is_sorted(), "Time series is not sorted, cannot slice."
+            assert isinstance(self._lazy_ops, _LazyOps)
 
             timestamps = self.timestamps
-            idx_l = np.searchsorted(timestamps, start)
-            idx_r = np.searchsorted(timestamps, end)
+            idx_l = int(np.searchsorted(timestamps, start))
+            idx_r = int(np.searchsorted(timestamps, end))
 
-            timestamps = timestamps[idx_l:idx_r]
-            out.__dict__["timestamps"] = timestamps - (start if reset_origin else 0.0)
-
-            origin_translation = start if reset_origin else 0.0
-
-            # if a mask exists, timestamps were already masked before slicing.
-            # Saved indices must be adjusted to work correctly for slice -> mask
-            h5_adj_l, h5_adj_r = idx_l, idx_r
-            if "mask" in self._lazy_ops:
-                h5_adj_idxs = np.flatnonzero(self._lazy_ops["mask"])
-                sentinel = h5_adj_idxs[-1] + 1 if h5_adj_idxs.size else 0
-                h5_adj_idxs = np.append(h5_adj_idxs, sentinel)
-                h5_adj_l = h5_adj_idxs[idx_l]
-                h5_adj_r = h5_adj_idxs[idx_r]
-                out._lazy_ops["mask"] = self._lazy_ops["mask"][h5_adj_l:h5_adj_r].copy()
-
-            if "slice" not in self._lazy_ops:
-                out._lazy_ops["slice"] = (h5_adj_l, h5_adj_r, start, origin_translation)
-            else:
-                out._lazy_ops["slice"] = (
-                    self._lazy_ops["slice"][0] + h5_adj_l,
-                    self._lazy_ops["slice"][0] + h5_adj_r,
-                    self._lazy_ops["slice"][2] - start,
-                    self._lazy_ops["slice"][3] + origin_translation,
-                )
+            out.__dict__["timestamps"] = timestamps[idx_l:idx_r] - shift
+            out._lazy_ops = self._lazy_ops.narrow_index(idx_l, idx_r, shift)
 
         for key in self.keys():
             if key != "timestamps":
@@ -717,10 +657,16 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
                 if isinstance(value, h5py.Dataset):
                     out.__dict__[key] = value
                 else:
-                    if idx_l is None:
-                        out._resolve_timestamps_after_slice()  # resolve now
+                    if idx_l is None:  # means the slice is unresolved.
+                        # a loaded array needs slicing, so resolve the slice now
+                        out._resolve_unresolved_slice()
+                        assert isinstance(out._lazy_ops, _LazyOps)
                         check_all_loaded = True
-                        idx_l, idx_r, _, _ = out._lazy_ops["slice"]
+                        idx_l, idx_r = out._lazy_ops.start_end_idx
+                        # loaded arrays in self are already masked
+                        if self._lazy_ops.mask is not None:
+                            idx_l = np.count_nonzero(self._lazy_ops.mask[:idx_l])
+                            idx_r = np.count_nonzero(self._lazy_ops.mask[:idx_r])
 
                     out.__dict__[key] = value[idx_l:idx_r].copy()
                     if reset_origin and key in self._timekeys:
@@ -773,9 +719,11 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
                 "be made with care to avoid breaking compatibility with torch_brain."
             )
 
+        # time of timestamp_indices_1s[0]
+        obj._timestamp_indices_1s_t0 = float(obj._domain.start[0])
         obj._unicode_keys = attrs["_unicode_keys"].astype(str).tolist()
         obj._timekeys = attrs["timekeys"].astype(str).tolist()
         obj._sorted = True
-        obj._lazy_ops = {}
+        obj._lazy_ops = _LazyOps()
 
         return obj

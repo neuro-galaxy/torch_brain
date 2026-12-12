@@ -332,7 +332,7 @@ def test_lazy_irregular_timeseries(test_filepath):
         np.testing.assert_array_equal(data.timestamps, np.array([0.1, 0.2, 0.4, 0.6]))
         assert len(data) == 4
 
-        np.testing.assert_array_equal(data._lazy_ops["mask"], mask)
+        np.testing.assert_array_equal(data._lazy_ops.mask, mask)
 
         # load another attribute
         values = data.values
@@ -489,6 +489,56 @@ def test_lazy_irregular_select_by_mask_preserves_private_attrs(test_filepath):
         assert result.timekeys() == ["timestamps", "go_cue_time"]
         np.testing.assert_array_equal(result.domain.start, data.domain.start)
         np.testing.assert_array_equal(result.domain.end, data.domain.end)
+
+
+def test_lazy_irregular_select_by_mask_after_unresolved_slice(test_filepath):
+    # With only timestamps, `len()` inside `select_by_mask` resolves the pending
+    # slice and loads every attribute, which turns the object into an
+    # `IrregularTimeSeries`.
+    data = IrregularTimeSeries(
+        timestamps=np.arange(10, dtype=np.float64),
+        domain="auto",
+    )
+    expected = data.slice(2.5, 7.5)
+    mask = np.arange(len(expected)) % 2 == 0
+    expected = expected.select_by_mask(mask)
+
+    with h5py.File(test_filepath, "w") as f:
+        data.to_hdf5(f)
+
+    with h5py.File(test_filepath, "r") as f:
+        lazy = LazyIrregularTimeSeries.from_hdf5(f).slice(2.5, 7.5)
+        result = lazy.select_by_mask(mask)
+
+        assert type(result) is IrregularTimeSeries
+        np.testing.assert_allclose(result.timestamps, expected.timestamps)
+        np.testing.assert_allclose(result.domain.start, expected.domain.start)
+        np.testing.assert_allclose(result.domain.end, expected.domain.end)
+
+
+def test_lazy_irregular_timeseries_disjoint_double_slice(test_filepath):
+    # Two lazy slices that don't overlap leave a window with start > end.
+    # If there are timestamps between end and start, resolved indices would
+    # have end_idx < start_idx, which should become an empty selection.
+    data = IrregularTimeSeries(
+        timestamps=np.array([1.0, 5.2, 5.5, 5.8, 9.0]),
+        values=np.arange(5),
+        unit_index=np.arange(5) % 3,
+        domain=Interval(0.0, 10.0),
+    )
+    with h5py.File(test_filepath, "w") as f:
+        data.to_hdf5(f)
+
+    with h5py.File(test_filepath, "r") as f:
+        lazy = LazyIrregularTimeSeries.from_hdf5(f)
+        lazy = lazy.slice(5.6, 10.0, reset_origin=False)
+        lazy = lazy.slice(0.0, 5.4, reset_origin=False)
+
+        assert len(lazy) == 0
+        start_idx, end_idx = lazy._lazy_ops.start_end_idx
+        assert start_idx == end_idx
+        assert lazy.values.shape == (0,)
+        assert lazy.unit_index.shape == (0,)
 
 
 def test_irregular_set_domain():
