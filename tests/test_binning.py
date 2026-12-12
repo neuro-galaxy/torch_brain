@@ -7,6 +7,50 @@ from torch_brain.utils.binning import bin_spikes
 
 
 class TestBinSpikes:
+    def test_num_bins_pads_or_truncates(
+        self, disjoint_domain_spikes_data: Data
+    ) -> None:
+        spikes = disjoint_domain_spikes_data.spikes
+        # The middle bin [13, 16) falls in the gap between recordings.
+        counts = [[1, 1], [0, 0], [1, 1]]
+        for num_bins, right, expected in [
+            (None, True, counts),
+            (2, True, counts[-2:]),
+            (2, False, counts[:2]),
+            (4, True, [[0, 0]] + counts),
+            (4, False, counts + [[0, 0]]),
+        ]:
+            binned = bin_spikes(spikes, 2, 3.0, right=right, num_bins=num_bins)
+            np.testing.assert_array_equal(binned, expected)
+
+    def test_num_bins_decimal_edges(self) -> None:
+        spikes = IrregularTimeSeries(
+            timestamps=np.arange(10) / 10, unit_index=[0] * 10, domain=Interval(0, 1)
+        )
+        for right in (True, False):
+            binned = bin_spikes(spikes, 1, 0.1, right=right, num_bins=10)
+            np.testing.assert_array_equal(binned[:, 0], [1] * 10)
+
+    def test_num_bins_nonzero_start(self) -> None:
+        spikes = IrregularTimeSeries(
+            timestamps=[0.3], unit_index=[0], domain=Interval(0.3, 0.4)
+        )
+        np.testing.assert_array_equal(bin_spikes(spikes, 1, 0.1, num_bins=1), [[1]])
+
+    def test_padding_keeps_spikes_in_last_bin(self) -> None:
+        spikes = IrregularTimeSeries(timestamps=[0.9, 1.0], unit_index=[0, 0])
+        # Both spikes fall in the last 100 ms, including the inferred end at 1 s.
+        for n in (1, 20):
+            binned = bin_spikes(spikes, 1, 0.1, num_bins=n)
+            np.testing.assert_array_equal(binned[:, 0], [0] * (n - 1) + [2])
+
+    def test_num_bins_after_slice(self) -> None:
+        spikes = IrregularTimeSeries(
+            timestamps=np.array([0.0, 0.8], dtype=np.float32), unit_index=[0, 0]
+        )
+        binned = bin_spikes(spikes.slice(0.2, 1.0), 1, 1.0, num_bins=1)
+        np.testing.assert_array_equal(binned, [[1]])
+
     def test_bin_data(self):
         spikes = IrregularTimeSeries(
             timestamps=np.array([0, 0, 1, 1, 2, 3, 4, 4.5, 6, 7, 8, 9]),
