@@ -73,7 +73,7 @@ class _LazyOps:
 
         mask = self.mask
         if mask is not None:
-            # map lo:hi back to indices into ds[self.lo_idx:self.hi_idx]
+            # map lo:hi back to indices into ds[start_idx:end_idx]
             kept = np.flatnonzero(mask)
             kept = np.append(kept, kept[-1] + 1 if kept.size else 0)
             lo, hi = int(kept[lo]), int(kept[hi])
