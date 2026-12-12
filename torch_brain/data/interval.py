@@ -998,9 +998,9 @@ class LazyInterval(Interval):
             # We are now non-lazy, so just use the `select_by_mask` of Interval.
             return self.select_by_mask(mask)
 
-        assert isinstance(self._lazy_ops, _LazyOps)
-        # ^ If _lazy_ops was a _UnresolvedLazyOps at the beginning,
+        # If _lazy_ops was a _UnresolvedLazyOps at the beginning,
         # then len(self) above call would have resolved it and converted to _LazyOps.
+        assert isinstance(self._lazy_ops, _LazyOps)
 
         out = self.__class__.__new__(self.__class__)
         for key, value in self.__dict__.items():
@@ -1090,9 +1090,9 @@ class LazyInterval(Interval):
 
             # We know at least one of start/end is loaded.
             # Ensure that both of them loaded, otherwise they will go out of sync.
+            # This can turn self into an (non-Lazy) Interval, which does not have
+            # _lazy_ops. So, we use the `lazy_ops` cached above.
             self.start, self.end  # noqa: B018
-            # ^ This can turn self into an (non-Lazy) Interval, which does not have _lazy_ops
-            # So, we use the `lazy_ops` cached above
 
             if not self.is_sorted():
                 self.sort()
@@ -1104,8 +1104,8 @@ class LazyInterval(Interval):
             out.__dict__["start"] = start_arr[idx_l:idx_r] - shift
             out.__dict__["end"] = end_arr[idx_l:idx_r] - shift
             out._lazy_ops = lazy_ops.narrow_index(int(idx_l), int(idx_r), shift)
+            # Since we loaded start/end, that could have changed self to a non-lazy Interval.
             check_all_loaded = True
-            # ^ Since we loaded start/end, that could have changed self to a non-lazy Interval.
 
         for key in self.keys():
             if key not in ("start", "end"):
