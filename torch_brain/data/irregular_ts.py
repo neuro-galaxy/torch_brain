@@ -558,9 +558,9 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
             # We are now non-lazy, so just use the `select_by_mask` of IrregularTimeSeries.
             return self.select_by_mask(mask)
 
-        assert isinstance(self._lazy_ops, _LazyOps)  # here only for type-narrowing.
-        # ^ If _lazy_ops was a _UnresolvedLazyOps at the beginning,
+        # If _lazy_ops was a _UnresolvedLazyOps at the beginning,
         # then len(self) above call would have resolved it and converted to _LazyOps.
+        assert isinstance(self._lazy_ops, _LazyOps)  # here only for type-narrowing.
 
         out = self.__class__.__new__(self.__class__)
         for key, value in self.__dict__.items():

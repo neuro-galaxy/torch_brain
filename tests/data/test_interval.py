@@ -346,8 +346,8 @@ class TestLazyIntervalLoadMaskSliceChain:
     - ``"load_<key>"``: load ``<key>`` of the lazy object only.
     """
 
+    # Test will iterate over these windows when slices are chained
     WINDOWS = [(4.5, 15.5), (6.5, 13.5), (8.5, 11.5)]
-    # ^ Test will iterate over these windows when slices are chained
     EMPTY_WINDOW = (100.5, 110.5)
 
     def _check_chain(self, test_filepath, steps, reset_origin):
