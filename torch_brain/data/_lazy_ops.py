@@ -6,7 +6,7 @@ import h5py
 import numpy as np
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class _LazyOps:
     r"""Helper for tracking index selection operations pending on a lazy object.
 
@@ -139,7 +139,7 @@ class _LazyOps:
         return out
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, eq=False)
 class _UnresolvedLazyOps:
     r"""Helper for tracking a time slice when start/end indices are not known yet.
 
