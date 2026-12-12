@@ -68,22 +68,43 @@ class _LazyOps:
         This is to be used when the time key used for slicing (e.g. ``timestamps``, or
         ``start``/``end`` for intervals) is already loaded, so the indices of the slice
         can be found directly.
+
+        .. note::
+            This method can only *narrow* the selection, never widen it.
+            Indices must satisfy ``0 <= rel_start_idx <= rel_end_idx <= n``,
+            where ``n`` is the size of the current selection.
+            Negative (i.e. counted from the end) indices are not supported.
         """
         lo, hi = rel_start_idx, rel_end_idx
+        if lo < 0 or hi < lo:
+            raise ValueError(
+                f"Invalid relative indices ({lo}, {hi}). "
+                "Expected 0 <= rel_start_idx <= rel_end_idx."
+            )
 
         mask = self.mask
         if mask is not None:
             # map lo:hi back to indices into ds[start_idx:end_idx]
             kept = np.flatnonzero(mask)
             kept = np.append(kept, kept[-1] + 1 if kept.size else 0)
+            if hi >= len(kept):
+                raise ValueError(
+                    f"rel_end_idx ({hi}) exceeds the size of the current "
+                    f"selection ({len(kept) - 1})."
+                )
             lo, hi = int(kept[lo]), int(kept[hi])
             mask = mask[lo:hi]
 
         if self.start_end_idx is None:
             new_indices = (lo, hi)
         else:
-            prev_start_idx = self.start_end_idx[0]
+            prev_start_idx, prev_end_idx = self.start_end_idx
             new_indices = (prev_start_idx + lo, prev_start_idx + hi)
+            if new_indices[1] > prev_end_idx:
+                raise ValueError(
+                    f"rel_end_idx ({rel_end_idx}) exceeds the size of the current "
+                    f"selection ({prev_end_idx - prev_start_idx})."
+                )
 
         return _LazyOps(
             start_end_idx=new_indices,

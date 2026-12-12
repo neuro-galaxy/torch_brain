@@ -17,3 +17,19 @@ def test_lazy_ops_maybe_first_dim():
 def test_lazy_ops_narrow_time_after_narrow_index_raises():
     with pytest.raises(RuntimeError):
         _LazyOps(start_end_idx=(0, 3)).narrow_time(0.0, 1.0)
+
+
+@pytest.mark.parametrize(
+    "ops, lo, hi",
+    [
+        (_LazyOps(), -1, 2),  # negative start
+        (_LazyOps(), 3, 2),  # start > end
+        (_LazyOps(), 2, -1),  # start > end and negative end
+        (_LazyOps(), -2, -1),  # negative start and end
+        (_LazyOps(start_end_idx=(2, 5)), 0, 4),  # widens past the selection
+        (_LazyOps(mask=np.array([True, False, True])), 0, 3),  # widens past mask
+    ],
+)
+def test_lazy_ops_narrow_index_invalid_raises(ops, lo, hi):
+    with pytest.raises(ValueError):
+        ops.narrow_index(lo, hi)
