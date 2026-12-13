@@ -144,9 +144,10 @@ def extract_source(commit: str) -> str:
 
     # Write a minimal stub so `import torch_brain` succeeds without
     # pulling in the real package's __init__.py and its heavy deps.
+    # `__version__` is needed by `Data.save`.
     pkg_init = os.path.join(tmpdir, "torch_brain", "__init__.py")
     with open(pkg_init, "w") as f:
-        f.write("")
+        f.write('__version__ = "unknown"\n')
 
     return tmpdir
 
