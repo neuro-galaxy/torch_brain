@@ -1,5 +1,6 @@
 import os
 import tempfile
+import warnings
 
 import h5py
 import numpy as np
@@ -406,3 +407,61 @@ def test_data_from_hdf5_reads_group_attrs_once(test_filepath, lazy, monkeypatch)
 
     duplicates = {key: n for key, n in reads.items() if n > 1}
     assert not duplicates, f"attributes read more than once: {duplicates}"
+
+
+def _make_versioned_data():
+    return Data(
+        x=1,
+        child=Data(y=2),
+        spikes=IrregularTimeSeries(timestamps=np.array([0.0, 1.0]), domain="auto"),
+        domain="auto",
+    )
+
+
+def test_save_writes_version_attrs(test_filepath):
+    import torch_brain
+    from torch_brain.data.data import _FORMAT_VERSION
+
+    _make_versioned_data().save(test_filepath)
+
+    with h5py.File(test_filepath, "r") as f:
+        assert f.attrs["_format_version"] == _FORMAT_VERSION
+        assert f.attrs["_torch_brain_version"] == torch_brain.__version__
+        # only written at the root
+        assert "_format_version" not in f["child"].attrs
+        assert "_torch_brain_version" not in f["child"].attrs
+
+
+@pytest.mark.parametrize("lazy", [True, False])
+def test_load_skips_version_attrs(test_filepath, lazy):
+    _make_versioned_data().save(test_filepath)
+
+    with Data.load(test_filepath, lazy=lazy) as data:
+        assert sorted(data.keys()) == ["child", "spikes", "x"]
+        assert not hasattr(data, "_format_version")
+        assert not hasattr(data, "_torch_brain_version")
+
+
+def test_load_file_without_version_attrs(test_filepath):
+    # files written before versioning have no version attrs
+    with h5py.File(test_filepath, "w") as f:
+        _make_versioned_data().to_hdf5(f)
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        data = Data.load(test_filepath, lazy=False)
+    assert data.x == 1
+    assert data.child.y == 2
+
+
+def test_load_newer_format_version_warns(test_filepath):
+    from torch_brain.data.data import _FORMAT_VERSION
+
+    _make_versioned_data().save(test_filepath)
+    with h5py.File(test_filepath, "a") as f:
+        f.attrs["_format_version"] = _FORMAT_VERSION + 1
+        f.attrs["_torch_brain_version"] = "99.0.0"
+
+    with pytest.warns(UserWarning, match="99.0.0"):
+        data = Data.load(test_filepath, lazy=False)
+    assert data.x == 1
