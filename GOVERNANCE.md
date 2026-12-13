@@ -158,5 +158,6 @@ called, unless there is consensus for elongation of discussion.
 
 - Alexandre Andre (current moderator) [aandre1 [at] seas [dot] upenn [dot] edu]
 - Vinam Arora [vinam [at] seas [dot] upenn [dot] edu]
+- Colleen Gillon [gillonco [at] mila [dot] quebec]
 - Milo Sobral [milo [dot] sobral [at] mila [dot] quebec]
 
