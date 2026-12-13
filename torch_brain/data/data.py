@@ -11,6 +11,8 @@ from typing import TYPE_CHECKING, Any, Literal
 import h5py
 import numpy as np
 
+import torch_brain
+
 from .arraydict import ArrayDict, LazyArrayDict  # noqa: F401
 from .interval import Interval, LazyInterval  # noqa: F401
 from .irregular_ts import IrregularTimeSeries, LazyIrregularTimeSeries  # noqa: F401
@@ -19,6 +21,10 @@ from .serialization import _DEFAULT_SERIALIZE_FN_MAP
 from .utils import _check_hdf5_object, _size_repr
 
 logger = logging.getLogger(__name__)
+
+# Bump only when the on-disk layout changes. Files without it predate versioning.
+_FORMAT_VERSION = 1
+_FILE_METADATA_KEYS = ("_format_version", "_torch_brain_version")
 
 
 class Data:
@@ -406,6 +412,16 @@ class Data:
         attrs = dict(file.attrs) if _attrs is None else _attrs
         _check_hdf5_object(attrs, "Data")
 
+        format_version = attrs.get("_format_version")
+        if format_version is not None and format_version > _FORMAT_VERSION:
+            warnings.warn(
+                f"File was written by torch_brain {attrs.get('_torch_brain_version')} "
+                f"(format version {format_version}), which is newer than the "
+                f"installed torch_brain (format version {_FORMAT_VERSION}). "
+                "Upgrade torch_brain if loading fails.",
+                stacklevel=2,
+            )
+
         data = {}
         for key, value in file.items():
             if isinstance(value, h5py.Group):
@@ -427,7 +443,7 @@ class Data:
                 data[key] = value[:]
 
         for key, value in attrs.items():
-            if key == "object" or key == "absolute_start":
+            if key in ("object", "absolute_start", *_FILE_METADATA_KEYS):
                 continue
             data[key] = value
 
@@ -542,6 +558,8 @@ class Data:
 
         with h5py.File(path, "w") as f:
             self.to_hdf5(f)
+            f.attrs["_format_version"] = _FORMAT_VERSION
+            f.attrs["_torch_brain_version"] = torch_brain.__version__
 
     def __enter__(self):
         return self
