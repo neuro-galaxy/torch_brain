@@ -6,9 +6,8 @@ If you pull `torch_brain` from GitHub, we suggest you start with a fresh clone.
 
 ## Installation
 
-Until we release `v0.2.0` on PyPI, you will have to install from GitHub itself.
-See [releases page](https://github.com/neuro-galaxy/torch_brain/releases) for updates on releases.
-See [README.md](../README.md) for updated installation instructions.
+See the [releases page](https://github.com/neuro-galaxy/torch_brain/releases) for the list of releases.
+See [README.md](../README.md) for full installation instructions.
 
 A couple of things to note when coming from v0.1.x:
 
@@ -22,7 +21,7 @@ modules are designed to work without it. You will need to manage the `torch`
 installation independently within your project environment. For example, install 
 it alongside `torch_brain` with:
 ```bash
-pip install torch git+https://github.com/neuro-galaxy/torch_brain
+pip install torch 'torch_brain>=0.2,<0.3'
 ```
 
 ## Module renames
@@ -78,7 +77,7 @@ general enough to keep supporting. The table lists a replacement where one exist
 
 | Removed                                                       | Replacement / status                                                 |
 | ------------------------------------------------------------- | -------------------------------------------------------------------- |
-| `torch_brain.data.Dataset`                                    | Deprecated and replaced with `torch_brain.dataset.Dataset`           |
+| `torch_brain.data.Dataset`                                    | Deprecated and replaced with `torch_brain.datasets.Dataset`          |
 | `torch_brain.utils.get_sinusoidal_encoding`                   | Use `torch_brain.nn.SinusoidalTimeEmbedding`                         |
 | `torch_brain.utils.seed_everything`                           | Reference implementation in `examples/poyo/utils.py`                 |
 | `torch_brain.optim`                                           | Removed; `SparseLamb` implementation can be found in `examples/poyo` |
@@ -89,7 +88,7 @@ general enough to keep supporting. The table lists a replacement where one exist
 | `torch_brain.utils.gradient_rescale`                          | Removed, no replacement                                              |
 | `torch_brain.utils.prepare_for_readout`                       | Removed, no replacement                                              |
 | `DecodingStitchEvaluator`, `MultiTaskDecodingStitchEvaluator` | Removed; see `examples/poyo` for an alternate                        |
-| `POYOPlus`, `CalciumPOYOPlus` models                          | Removed; POYO+ code moved to [[github.com/nerdslab/poyo_plus]]       |
+| `POYOPlus`, `CalciumPOYOPlus` models                          | Removed; POYO+ code moved to [nerdslab/poyo_plus](https://github.com/nerdslab/poyo_plus) |
 
 
 ## Data files (HDF5)
