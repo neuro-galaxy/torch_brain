@@ -24,7 +24,10 @@ __all__ = [
     "KarpowiczPandarinathFalcon2024",
     "OpenNeuroDataset",
     "OpenNeuroSplitType",
+    "get_processed_dir",
 ]
+
+from torch_brain.pipeline.config import get_processed_dir
 
 from .AllenVisualCodingOphys2016 import AllenVisualCodingOphys2016
 from .ChurchlandShenoyNeural2012 import ChurchlandShenoyNeural2012
@@ -101,6 +104,12 @@ __api_ref__ = {
                 "SpikingDatasetMixin",
                 "CalciumImagingDatasetMixin",
                 "MultiChannelDatasetMixin",
+            ],
+        },
+        {
+            "title": "Utilities",
+            "autosummary": [
+                "get_processed_dir",
             ],
         },
         {

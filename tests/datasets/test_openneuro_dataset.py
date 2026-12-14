@@ -8,7 +8,7 @@ import pytest
 
 from torch_brain.data import Interval
 from torch_brain.datasets.OpenNeuroDataset import OpenNeuroDataset
-from torch_brain.utils.split import _get_integer_hash_from_string
+from torch_brain.utils.split import get_integer_hash_from_string
 
 
 # ============================================================================
@@ -94,7 +94,7 @@ def _expected_hash_assignment(
 ) -> str:
     """Mirror ``OpenNeuroDataset.get_default_sampling_intervals`` hash-based assignment."""
     base_str = f"{string_id}_{seed}"
-    hash_int = _get_integer_hash_from_string(base_str)
+    hash_int = get_integer_hash_from_string(base_str)
     normalized_hash = (hash_int % 10000) / 10000.0
     if normalized_hash < split_ratios[0]:
         return "train"
