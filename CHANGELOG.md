@@ -5,6 +5,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ## [Unreleased]
 ### Added
+- Added a plugin system for the `brainsets` CLI: packages can register pipelines under the `brainsets.pipelines` entry point group, which are listed by `brainsets list` and prepared with `brainsets prepare <namespace>:<brainset_id>`
+- Added `torch_brain.datasets.get_processed_dir` to the public API
 - Added `Data.delete_nested_attribute` to delete a nested attribute by dot-separated path ([#299](https://github.com/neuro-galaxy/torch_brain/pull/299))
 - Added `MultiChannelDatasetMixin` to provide `get_channel_ids` and prefixing interface for EEG-like datasets ([#173](https://github.com/neuro-galaxy/torch_brain/pull/173))
 - Added `BinSpikes` transform ([#170](https://github.com/neuro-galaxy/torch_brain/pull/170))
@@ -29,6 +31,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 - Removed `utils.get_sinusoidal_encoding` (legacy) ([#200](https://github.com/neuro-galaxy/torch_brain/pull/200))
 
 ### Changed
+- Renamed `torch_brain.utils.bids._parse_participants_tsv` to `parse_participants_tsv` and `torch_brain.utils.split._get_integer_hash_from_string` to `get_integer_hash_from_string`, making them public
+- `brainsets prepare` now runs pipelines without inline dependencies (or with `--use-active-env`) using the current Python interpreter
+- `brainsets prepare` now pins VCS installs of `torch_brain` to the installed commit and installs local wheels/sdists as `<dist> @ <url>` when building isolated environments
 - `delattr` on `Data`, `ArrayDict`, `IrregularTimeSeries`, and `Interval` now raises `AttributeError` for `IrregularTimeSeries.timestamps` and `Interval.start`/`end`; deleting other registered timekeys auto-deregisters them
 - Moved collate utilities from `torch_brain.data.collate` to `torch_brain.batching`; the old module now raises a descriptive `ImportError` directing users to the new location ([#232](https://github.com/neuro-galaxy/torch_brain/pull/232))
 - Changed minimum `temporaldata` version to `v0.1.4` ([#209](https://github.com/neuro-galaxy/torch_brain/pull/209))
@@ -44,6 +49,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
     - Removed `poyo_mp()` function
 
 ### Fixed
+- Fixed dataset classes not expanding `~` and environment variables in the configured `processed_dir` when `root` is not given
 - Fixed `MultiTaskDecodingStitchEvaluator` caching predictions under the wrong sequence index when batch samples have non-overlapping readout types. ([#175](https://github.com/neuro-galaxy/torch_brain/pull/175))
 - Fixed `DistributedEvaluationSamplerWrapper.rank_len()` returning the wrong count when the total number of samples is not evenly divisible by the number of replicas. The condition `(total % num_replicas) < rank` was inverted; it is now correctly `rank < (total % num_replicas)`, matching the strided interleaving used in `__iter__`. ([#217](https://github.com/neuro-galaxy/torch_brain/pull/217))
 

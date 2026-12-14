@@ -17,11 +17,8 @@ from click.shell_completion import CompletionItem
 
 from torch_brain.pipeline.config import CONFIG_FILE, load_config
 
-from .utils import (
-    PIPELINES_PATH,
-    expand_path,
-    get_available_brainsets,
-)
+from .plugins import BrainsetNotFoundError, find_duplicate_sources, resolve_brainset
+from .utils import expand_path, get_available_brainsets
 
 
 def complete_brainset(ctx, param, incomplete):
@@ -78,8 +75,10 @@ def complete_brainset(ctx, param, incomplete):
     is_flag=True,
     default=False,
     help=(
-        "Developer flag. If set, will not create an isolated environment. "
-        "Only set if you know what you're doing."
+        "Run the pipeline in the current Python environment instead of an "
+        "isolated uv environment, even if it declares inline dependencies. "
+        "Useful offline (e.g. on HPC clusters) when the dependencies are "
+        "already installed."
     ),
 )
 @click.option(
@@ -120,6 +119,7 @@ def prepare(
     $ brainsets prepare pei_pandarinath_nlb_2021 --cores 8 --raw-dir ~/data/raw --processed-dir ~/data/processed
     $ brainsets prepare pei_pandarinath_nlb_2021 --list
     $ brainsets prepare pei_pandarinath_nlb_2021 --single jenkins_maze_train
+    $ brainsets prepare my_ns:my_brainset
     $ brainsets prepare ./my_local_brainsets_pipeline --local
     """
 
@@ -137,16 +137,28 @@ def prepare(
         raw_dir = expand_path(raw_dir)
         processed_dir = expand_path(processed_dir)
 
+    plugin_dist_name = None
     if not local:
-        # Preparing using an OG pipeline
-        available_brainsets = get_available_brainsets()
-        if brainset not in available_brainsets:
-            raise click.ClickException(
-                f"Brainset '{brainset}' not found. "
-                f"Run 'brainsets list' to get the available list of brainsets."
+        try:
+            resolved = resolve_brainset(brainset)
+        except BrainsetNotFoundError as e:
+            raise click.ClickException(str(e)) from None
+        pipeline_dir = resolved.pipeline_dir
+        source = resolved.source
+        if resolved.is_builtin:
+            click.echo(f"Preparing {resolved.brainset_id} (built-in)...")
+        else:
+            plugin_dist_name = source.dist_name
+            click.echo(
+                f"Preparing {source.namespace}:{resolved.brainset_id} (community "
+                f"plugin from {source.dist_name} {source.dist_version})..."
             )
-        pipeline_dir = PIPELINES_PATH / brainset
-        click.echo(f"Preparing {brainset}...")
+            duplicates = find_duplicate_sources(resolved)
+            if duplicates:
+                click.echo(
+                    f"WARNING: '{resolved.brainset_id}' is also provided by "
+                    f"{', '.join(duplicates)}; outputs share the same folder."
+                )
     else:
         # Preparing using a local pipeline
         pipeline_dir = expand_path(brainset)
@@ -161,9 +173,8 @@ def prepare(
     if verbose:
         click.echo(f"Inline metadata: {inline_md}")
 
-    # Construct command to run pipeline through runner
-    command = [
-        "python",
+    # Arguments to run the pipeline through the runner
+    runner_args = [
         "-m",
         "torch_brain.pipeline.runner",
         str(pipeline_filepath),
@@ -176,12 +187,15 @@ def prepare(
         *ctx.args,  # extra arguments
     ]
 
-    if use_active_env:
-        click.echo(
-            "WARNING: Working in active environment due to --use-active-env.\n"
-            "         This mode is only intended for brainset development purposes."
-        )
-    elif inline_md is not None:
+    if use_active_env or inline_md is None:
+        if use_active_env and inline_md is not None:
+            click.echo(
+                "WARNING: Running in the active environment (--use-active-env); "
+                "the pipeline's inline dependencies must already be installed."
+            )
+        # Use the interpreter running this CLI, not whatever `python` is on PATH
+        command = [sys.executable, *runner_args]
+    else:
         # Additional dependencies / Python version specified in inline metadata
         # We need to create an isolated environment for the pipeline to ensure
         # that the pipeline runs with the correct dependencies and Python version.
@@ -212,23 +226,27 @@ def prepare(
 
         deps = inline_md.get("dependencies", [])
 
-        # Ensure a reasonable brainsets install spec is added to the dependencies.
-        # If not already present in the inline dependencies list, make a best guess
-        # at the install spec to use.
-        # The typical case is for brainsets to not be in the inline dependencies list.
-        if not _torch_brain_in_dependencies(deps):
-            torch_brain_spec = _determine_torch_brain_spec()
-            click.echo(f"Detected torch_brain installation from {torch_brain_spec}")
+        # Ensure torch_brain (and the plugin providing the pipeline, if any) is
+        # installed in the isolated env. If not already in the inline dependencies,
+        # make a best guess at the install spec from the current installation.
+        required_dists = ["torch_brain"]
+        if plugin_dist_name is not None:
+            required_dists.append(plugin_dist_name)
+        for dist_name in required_dists:
+            if _dist_in_dependencies(dist_name, deps):
+                continue
+            spec = _determine_install_spec(dist_name)
+            click.echo(f"Detected {dist_name} installation from {spec}")
 
-            if _check_if_torch_brain_is_local_dir(torch_brain_spec):
+            if _is_local_dir(spec):
                 # UV can be weird about caching local packages
                 # So, if we want to recreate a local version of the package,
                 # it is safer to do so in editable mode, which does not go
                 # through UV's caching. This only works for directories
                 # (not wheels or tarballs).
-                uv_prefix_command.extend(["--with-editable", torch_brain_spec])
+                uv_prefix_command.extend(["--with-editable", spec])
             else:
-                deps.append(torch_brain_spec)
+                deps.append(spec)
 
         if len(deps) > 0:
             uv_prefix_command.extend(["--with", ",".join(deps)])
@@ -236,7 +254,8 @@ def prepare(
         if verbose:
             uv_prefix_command.append("--verbose")
 
-        command = uv_prefix_command + command
+        # Plain `python` resolves to the isolated env's interpreter under `uv run`
+        command = [*uv_prefix_command, "python", *runner_args]
         click.echo(f"Building temporary virtual environment for {pipeline_filepath}")
 
     if verbose:
@@ -258,24 +277,29 @@ def prepare(
         sys.exit(1)
 
 
-def _torch_brain_in_dependencies(dependencies: list[str]) -> bool:
-    """Check if any dependency refers to torch_brain."""
-    for line in dependencies:
-        stripped = line.strip()
-        if stripped and re.search(r"\btorch_brain\b", stripped, re.IGNORECASE):
-            return True
+def _normalize_dist_name(name: str) -> str:
+    """PEP 503 normalized distribution name."""
+    return re.sub(r"[-_.]+", "-", name).lower()
 
+
+def _dist_in_dependencies(dist_name: str, dependencies: list[str]) -> bool:
+    """Check if any dependency requirement is for the given distribution."""
+    target = _normalize_dist_name(dist_name)
+    for dep in dependencies:
+        match = re.match(r"\s*([A-Za-z0-9][A-Za-z0-9._-]*)", dep)
+        if match and _normalize_dist_name(match.group(1)) == target:
+            return True
     return False
 
 
-def _check_if_torch_brain_is_local_dir(spec: str) -> bool:
-    """Check if the given torch_brain spec is a local directory.
+def _is_local_dir(spec: str) -> bool:
+    """Check if the given install spec is a local directory.
 
     Check if the given spec is a local directory path, either as a direct path or
     as a file URL. Robust to different OS path formats (Windows, Unix) and URL formats.
 
     Args:
-        spec (str): The torch_brain spec to check.
+        spec (str): The install spec to check.
 
     Returns:
         bool: True if the spec is a local directory, False otherwise.
@@ -293,64 +317,61 @@ def _check_if_torch_brain_is_local_dir(spec: str) -> bool:
     return is_local_dir
 
 
-def _determine_torch_brain_spec() -> str:
+def _determine_install_spec(dist_name: str) -> str:
     """
-    Determine how to install torch_brain when not specified in requirements.txt.
+    Determine how to install a distribution in the isolated pipeline environment.
 
     Priority:
-    1. Detect current installation source (git, local) from package metadata
-    2. Default (assume downloaded from PyPI)
+    1. Detect current installation source (VCS, local dir, archive) from metadata
+    2. Default (assume downloaded from PyPI, pinned to the installed version)
     """
+    from importlib.metadata import PackageNotFoundError, version
 
-    # Try to detect if brainsets was installed via a URL or local file/directory
-    url_source = _detect_torch_brain_installation_url()
+    url_source = _detect_installation_url(dist_name)
     if url_source:
         return url_source
 
-    # Default: install from PyPI (latest or read version from installed package)
     try:
-        import torch_brain
-
-        return f"torch_brain=={torch_brain.__version__}"
-    except (ImportError, AttributeError):
-        return "torch_brain"
+        return f"{dist_name}=={version(dist_name)}"
+    except PackageNotFoundError:
+        return dist_name
 
 
-def _detect_torch_brain_installation_url() -> str | None:
+def _detect_installation_url(dist_name: str) -> str | None:
     """
-    Detect if the current torch_brain package was installed via something like
-    pip install <url>.
+    Detect if the given distribution was installed via something like
+    pip install <url>, using its PEP 610 ``direct_url.json``.
     """
 
     from importlib.metadata import PackageNotFoundError, distribution
 
     try:
-        dist = distribution("torch_brain")
+        dist = distribution(dist_name)
     except PackageNotFoundError:
         return None
 
-    # Check direct_url.json for installation source (PEP 610)
-    direct_url_file = dist.files and next(
-        (f for f in dist.files if f.name.endswith("direct_url.json")), None
-    )
+    # Check direct_url.json in dist-info for installation source (PEP 610)
+    raw = dist.read_text("direct_url.json")
+    if not raw:
+        return None
 
-    if direct_url_file:
-        direct_url_path = Path(dist.locate_file(direct_url_file))
-        with open(direct_url_path) as f:
-            direct_url = json.load(f)
-
-        url_info = direct_url.get("url", "")
-        if len(url_info) > 0:
-            # Check if installed from git
-            if url_info.startswith("https://github.com"):
-                # Use requested_revision (branch/tag) if available, otherwise commit_id
-                vcs_info = direct_url.get("vcs_info", {})
-                commit_id = vcs_info.get("commit_id")
-                requested_revision = vcs_info.get("requested_revision")  # brain/tag
-                ref = requested_revision or commit_id or "main"
-                return f"git+{url_info}@{ref}"
-            else:
-                return url_info
+    direct_url = json.loads(raw)
+    url_info = direct_url.get("url", "")
+    if len(url_info) > 0:
+        if "vcs_info" in direct_url:
+            # Pin the exact installed commit rather than a moving branch/tag
+            vcs_info = direct_url["vcs_info"]
+            vcs = vcs_info.get("vcs", "git")
+            ref = vcs_info.get("commit_id") or vcs_info.get("requested_revision")
+            spec = f"{vcs}+{url_info}@{ref}" if ref else f"{vcs}+{url_info}"
+            subdirectory = direct_url.get("subdirectory")
+            if subdirectory:
+                spec += f"#subdirectory={subdirectory}"
+            return spec
+        if "archive_info" in direct_url:
+            # Local or remote wheel/sdist
+            return f"{dist_name} @ {url_info}"
+        return url_info
 
     return None
 

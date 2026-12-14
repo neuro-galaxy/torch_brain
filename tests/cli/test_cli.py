@@ -2,7 +2,6 @@
 
 import importlib
 import json
-from importlib.metadata import PackagePath
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
@@ -249,36 +248,37 @@ class TestPrepareCommand:
         def _make(install_type: dict | None):
 
             if install_type == "pypi":
-                return SimpleNamespace(files=[], locate_file=lambda f: f)
+                return SimpleNamespace(read_text=lambda _name: None, version="0.1.0")
 
             if install_type == "directory":
                 src = tmp_path / "torch_brain"
                 src.mkdir()
-                url = src.as_uri()
+                direct_url = {"url": src.as_uri(), "dir_info": {}}
             elif install_type == "directory_with_spaces":
                 # as_uri() percent-encodes the space (%20), url2pathname decodes it
                 src = tmp_path / "my folder" / "torch_brain"
                 src.mkdir(parents=True)
-                url = src.as_uri()
+                direct_url = {"url": src.as_uri(), "dir_info": {}}
             elif install_type == "directory_two_slashes":
                 # Hand-written Windows form: file://C:/...
                 src = tmp_path / "torch_brain"
                 src.mkdir()
-                url = "file://" + src.as_posix()
+                direct_url = {"url": "file://" + src.as_posix(), "dir_info": {}}
             elif install_type == "wheel":
                 archive = tmp_path / "torch_brain-0.1.0-py3-none-any.whl"
                 archive.touch()
-                url = archive.as_uri()
+                direct_url = {"url": archive.as_uri(), "archive_info": {}}
             elif install_type == "tarball":
                 archive = tmp_path / "torch_brain-0.1.0.tar.gz"
                 archive.touch()
-                url = archive.as_uri()
+                direct_url = {"url": archive.as_uri(), "archive_info": {}}
 
-            path = tmp_path / "direct_url.json"
-            path.write_text(json.dumps({"url": url}))
+            payload = json.dumps(direct_url)
             return SimpleNamespace(
-                files=[PackagePath("direct_url.json")],
-                locate_file=lambda _f: path,
+                read_text=lambda name, payload=payload: (
+                    payload if name == "direct_url.json" else None
+                ),
+                version="0.1.0",
             )
 
         return _make
@@ -336,7 +336,7 @@ class TestPrepareCommand:
             elif install_type in ["wheel", "tarball"]:
                 dependency_args = [
                     "--with",
-                    ("file://", "torch_brain", "dandi>=0.85,<1"),
+                    ("torch_brain @ file://", "dandi>=0.85,<1"),
                 ]
             else:
                 dependency_args = ["--with", ("torch_brain", "dandi>=0.85,<1")]

@@ -236,14 +236,14 @@ Once your class is in place you can run it through the CLI.
 .. code-block:: console
 
     $ brainsets prepare my_brainset --cores 8
-    Preparing my_brainset...
+    Preparing my_brainset (built-in)...
     Raw data directory: /path/to/raw
     Processed data directory: /path/to/processed
     Building temporary virtual environment for .../pipeline.py
     ...
 
 
-For local development outside the ``brainsets`` repository, you can point the CLI to any pipeline directory by adding
+For local development outside the ``torch_brain`` repository, you can point the CLI to any pipeline directory by adding
 ``--local``.
 
 .. code:: shell
@@ -255,10 +255,11 @@ For local development outside the ``brainsets`` repository, you can point the CL
 While developing:
 
 * Use ``-s <manifest_index>`` while development for quick debugging on a single pipeline run.
-* To avoid creating a temporary environment during early development, use the ``--use-active-env`` to stay within your current Python environment.
+* To skip creating a temporary environment, use ``--use-active-env`` to run within your current Python environment.
 
 
-Once your pipeline is reliable, commit the new directory inside ``brainsets_pipelines``, and submit a Pull Request.
+Once your pipeline is reliable, commit the new directory inside ``brainsets_pipelines`` and submit a Pull Request,
+or ship it in your own package as a :doc:`plugin <plugins>`.
 
 
 .. _declaring-dependencies:

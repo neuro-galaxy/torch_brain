@@ -10,4 +10,6 @@ Brainsets: Dataset Pre-Processing Tools
     prepare_data
     create_pipeline
     openneuro_pipeline
+    plugins
+    community_plugins
 
