@@ -541,6 +541,27 @@ def test_lazy_irregular_timeseries_disjoint_double_slice(test_filepath):
         assert lazy.unit_index.shape == (0,)
 
 
+def test_lazy_irregular_timeseries_slice_start_after_end(test_filepath):
+    # With timestamps loaded, slicing with start > end should give an empty
+    # selection (like the non-lazy slice), not a negative size.
+    data = IrregularTimeSeries(
+        timestamps=np.array([1.0, 2.0, 3.0, 4.0]),
+        values=np.arange(4),
+        domain=Interval(0.0, 5.0),
+    )
+    with h5py.File(test_filepath, "w") as f:
+        data.to_hdf5(f)
+
+    with h5py.File(test_filepath, "r") as f:
+        lazy = LazyIrregularTimeSeries.from_hdf5(f)
+        # Force slice to go through the resolved pathway.
+        lazy.timestamps  # noqa: B018
+        lazy = lazy.slice(3.5, 1.5)
+
+        assert len(lazy) == 0
+        assert lazy.values.shape == (0,)
+
+
 def test_irregular_set_domain():
     data = IrregularTimeSeries(
         unit_index=np.array([0, 0, 1, 0, 1, 2]),

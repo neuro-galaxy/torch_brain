@@ -489,6 +489,27 @@ def test_lazy_interval_select_by_mask_after_unresolved_slice(test_filepath):
         np.testing.assert_allclose(result.end, expected.end)
 
 
+def test_lazy_interval_slice_start_after_end(test_filepath):
+    # With start/end loaded, slicing with start > end should give an empty
+    # selection (like the non-lazy slice), not a negative size.
+    data = Interval(
+        start=np.array([0.0, 2.0, 4.0]),
+        end=np.array([1.0, 3.0, 5.0]),
+        values=np.arange(3),
+    )
+    with h5py.File(test_filepath, "w") as f:
+        data.to_hdf5(f)
+
+    with h5py.File(test_filepath, "r") as f:
+        lazy = LazyInterval.from_hdf5(f)
+        # Force slice to go through the resolved pathway.
+        lazy.start  # noqa: B018
+        lazy = lazy.slice(3.5, 1.5)
+
+        assert len(lazy) == 0
+        assert lazy.values.shape == (0,)
+
+
 def test_lazy_interval_slice_returns_interval_when_fully_loaded(test_filepath):
     # For an interval with just start/end, if start is read before a lazy slice,
     # slicing loads `end`, so the result must be an Interval (not LazyInterval).

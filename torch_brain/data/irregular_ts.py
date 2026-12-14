@@ -611,11 +611,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
         idx_dr = np.searchsorted(timestamps, end)
         timestamps = timestamps[idx_dl:idx_dr]
 
-        resolved_idx_l = idx_l + idx_dl
-        resolved_idx_r = idx_l + idx_dr
-        # Protect against start time > end time
-        resolved_idx_r = max(resolved_idx_r, resolved_idx_l)
-        self._lazy_ops = self._lazy_ops.resolve(resolved_idx_l, resolved_idx_r)
+        self._lazy_ops = self._lazy_ops.resolve(idx_l + idx_dl, idx_l + idx_dr)
 
         # Apply remaining lazy ops to timestamps (mask and time shift).
         if self._lazy_ops.mask is not None:

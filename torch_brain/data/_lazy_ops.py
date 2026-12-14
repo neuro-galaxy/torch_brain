@@ -16,6 +16,10 @@ class _LazyOps:
 
     This class is kept immutable so that parent and its slices can share them safely.
 
+    .. note::
+        If ``start_idx`` > ``end_idx``, then ``end_idx`` is clamped to ``start_idx``.
+        This prevents a malformed index slice.
+
     Attributes:
         start_end_idx: A tuple of the (start_idx, end_idx) selection indices.
             ``None`` if selection indices have not been narrowed yet.
@@ -27,6 +31,13 @@ class _LazyOps:
     start_end_idx: tuple[int, int] | None = None
     mask: np.ndarray | None = None
     time_shift: float = 0
+
+    def __post_init__(self):
+        # Ensure end_idx >= start_idx. Clamp end_idx to start_idx if it is lower.
+        if self.start_end_idx is not None:
+            start_idx, end_idx = self.start_end_idx
+            if end_idx < start_idx:
+                object.__setattr__(self, "start_end_idx", (start_idx, start_idx))
 
     def maybe_first_dim(self) -> int | None:
         """Size of the first dimension after selection. Returns None if unknown"""
@@ -71,16 +82,16 @@ class _LazyOps:
 
         .. note::
             This method can only *narrow* the selection, never widen it.
-            Indices must satisfy ``0 <= rel_start_idx <= rel_end_idx <= n``,
-            where ``n`` is the size of the current selection.
-            Negative (i.e. counted from the end) indices are not supported.
+            Both indices must lie in ``[0, n]``, where ``n`` is the size of the
+            current selection. Negative (i.e. counted from the end) indices are not
+            allowed. If ``rel_end_idx < rel_start_idx``, the selection becomes empty.
         """
         lo, hi = rel_start_idx, rel_end_idx
-        if lo < 0 or hi < lo:
+        if lo < 0 or hi < 0:
             raise ValueError(
-                f"Invalid relative indices ({lo}, {hi}). "
-                "Expected 0 <= rel_start_idx <= rel_end_idx."
+                f"Invalid relative indices ({lo}, {hi}). Indices must be non-negative."
             )
+        hi = max(lo, hi)  # reversed indices mean an empty selection
 
         mask = self.mask
         if mask is not None:
@@ -89,8 +100,8 @@ class _LazyOps:
             kept = np.append(kept, kept[-1] + 1 if kept.size else 0)
             if hi >= len(kept):
                 raise ValueError(
-                    f"rel_end_idx ({hi}) exceeds the size of the current "
-                    f"selection ({len(kept) - 1})."
+                    f"Relative indices ({rel_start_idx}, {rel_end_idx}) exceed the "
+                    f"size of the current selection ({len(kept) - 1})."
                 )
             lo, hi = int(kept[lo]), int(kept[hi])
             mask = mask[lo:hi]
@@ -102,8 +113,8 @@ class _LazyOps:
             new_indices = (prev_start_idx + lo, prev_start_idx + hi)
             if new_indices[1] > prev_end_idx:
                 raise ValueError(
-                    f"rel_end_idx ({rel_end_idx}) exceeds the size of the current "
-                    f"selection ({prev_end_idx - prev_start_idx})."
+                    f"Relative indices ({rel_start_idx}, {rel_end_idx}) exceed the "
+                    f"size of the current selection ({prev_end_idx - prev_start_idx})."
                 )
 
         return _LazyOps(

@@ -1046,8 +1046,6 @@ class LazyInterval(Interval):
 
         # anything that will end after the start of the slicing window
         idx_r = np.searchsorted(start_arr, end)
-        # Protect against start time > end time
-        idx_r = max(idx_r, idx_l)
 
         self._lazy_ops = self._lazy_ops.resolve(int(idx_l), int(idx_r))
         self.__dict__["start"] = self._lazy_ops.apply(start_arr, is_timekey=True)
