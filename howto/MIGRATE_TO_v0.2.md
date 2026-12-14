@@ -6,8 +6,7 @@ If you pull `torch_brain` from GitHub, we suggest you start with a fresh clone.
 
 ## Installation
 
-`v0.2.x` is released on PyPI. This guide covers the v0.2 APIs, so pin the
-version when you install: `pip install torch 'torch_brain>=0.2,<0.3'`.
+`v0.2.x` is released on PyPI. Install it with `pip install torch 'torch_brain>=0.2,<0.3'`.
 See the [releases page](https://github.com/neuro-galaxy/torch_brain/releases) for the list of releases.
 See [README.md](../README.md) for full installation instructions.
 
