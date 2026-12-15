@@ -142,6 +142,10 @@ class BrainsetPipeline(ABC):
         r"""
         Process and save the dataset.
 
+        Data objects must be saved with :meth:`torch_brain.data.Data.save`, which
+        validates them first (see :meth:`torch_brain.data.Data.validate`), and raises an
+        error without writing the file if they are invalid.
+
         Parameters
         ----------
         download_output : Any

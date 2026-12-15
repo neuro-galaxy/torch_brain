@@ -566,6 +566,9 @@ class Data:
 
         If no file extension is provided, the default extension ".h5" is added.
 
+        The data object is first validated with :meth:`validate`. If it is invalid, an
+        error is raised and nothing is written.
+
         Args:
             path: Destination file path
 
@@ -577,6 +580,8 @@ class Data:
             data = Data(...)  # doctest: +SKIP
             data.save("data.h5")  # doctest: +SKIP
         """
+
+        self.validate()
 
         path = Path(path)
 

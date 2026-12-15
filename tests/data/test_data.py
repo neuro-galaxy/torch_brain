@@ -152,7 +152,7 @@ def test_lazy_data_copy(test_filepath):
             domain="auto",
         ),
         lfp=RegularTimeSeries(
-            raw=np.zeros((1000, 3)),
+            raw=np.zeros((750, 3)),
             sampling_rate=250.0,
         ),
         units=ArrayDict(
@@ -427,7 +427,7 @@ def test_data_validate(test_filepath):
 
     data_invalid = copy.deepcopy(data)
     data_invalid.lfp._sampling_rate = -1.0
-    with pytest.raises(ValueError, match="strictly positive number"):
+    with pytest.raises(ValueError, match="strictly positive"):
         data_invalid.validate()
 
     data_invalid = copy.deepcopy(data)
@@ -523,7 +523,8 @@ def test_lazy_validate_after_ops(test_filepath, name, ops, load_first, load_afte
         spikes=IrregularTimeSeries(
             timestamps=times, a=np.arange(20), b=np.zeros((20, 2)), domain=domain
         ),
-        events=IrregularTimeSeries(timestamps=times, domain=domain), # only time key attrs
+        # IrregularTimeSeries with only time key attrs
+        events=IrregularTimeSeries(timestamps=times, domain=domain),
         lfp=RegularTimeSeries(a=np.arange(100), b=np.zeros((100, 2)), sampling_rate=10),
         units=ArrayDict(a=np.arange(4), b=np.array(["w", "x", "y", "z"])),
         trials=Interval(starts, starts + 1, a=np.arange(10), b=np.zeros((10, 2))),
@@ -630,10 +631,29 @@ def test_validate_after_data_slice(test_filepath, lazy, reset_origin):
     data.save(test_filepath)
 
     with Data.load(test_filepath, lazy=lazy) as loaded_data:
-        # off-grid for lfp, partway through trials, and after the end of short_lfp
+        # slice off-grid for lfp, partway through trials, and after the end of short_lfp
         sliced = loaded_data.slice(3.33, 7.77, reset_origin=reset_origin)
         sliced.validate()
         sliced.slice(0.51, 2.22, reset_origin=reset_origin).validate()
+
+
+def test_save_validates(tmp_path):
+    path = tmp_path / "data.h5"
+    data = Data(
+        spikes=IrregularTimeSeries([0.0, 1.0, 2.0]),
+        domain=Interval(0.0, 1.0),
+    )
+    with pytest.raises(ValueError, match="domain of 'spikes' is not within"):
+        data.save(path)
+    assert not path.exists()
+
+    # an existing file is not overwritten by invalid data
+    data_valid = Data(spikes=data.spikes, domain=Interval(0.0, 2.0))
+    data_valid.save(path)
+    with pytest.raises(ValueError, match="domain of 'spikes' is not within"):
+        data.save(path)
+    with Data.load(path) as loaded_data:
+        assert len(loaded_data.spikes) == 3
 
 
 def test_nested_attributes():

@@ -42,7 +42,7 @@ def test_materialize(test_filepath):
             domain="auto",
         ),
         lfp=RegularTimeSeries(
-            raw=np.zeros((1000, 3)),
+            raw=np.zeros((750, 3)),
             sampling_rate=250.0,
         ),
         units=ArrayDict(

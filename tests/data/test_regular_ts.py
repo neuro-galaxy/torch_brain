@@ -162,13 +162,13 @@ def test_sampling_rate_and_domain_calculation():
     np.testing.assert_allclose(data.timestamps, timestamps)
 
     # null, negative or nan sampling rates
-    with pytest.raises(ValueError, match="sampling_rate must be a strictly positive"):
+    with pytest.raises(ValueError, match="strictly positive"):
         RegularTimeSeries(values=np.arange(N), sampling_rate=0.0)
 
-    with pytest.raises(ValueError, match="sampling_rate must be a strictly positive"):
+    with pytest.raises(ValueError, match="strictly positive"):
         RegularTimeSeries(values=np.arange(N), sampling_rate=-1.4)
 
-    with pytest.raises(ValueError, match="sampling_rate must be a strictly positive"):
+    with pytest.raises(ValueError, match="strictly positive"):
         RegularTimeSeries(values=np.arange(N), sampling_rate=np.nan)
 
 

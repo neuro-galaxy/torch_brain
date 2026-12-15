@@ -42,7 +42,7 @@ The following is an example ``prepare_data.py`` script that can serve as a templ
         # create data object
         data = Data(...)
 
-        # save data to disk
+        # save data to disk (this also validates the data object)
         path = os.path.join(args.output_dir, f"{session_id}.h5")
         data.save(path)
 

@@ -37,7 +37,7 @@ def saved_data(test_filepath):
             domain="auto",
         ),
         lfp=RegularTimeSeries(
-            raw=np.random.random((100, 4)),
+            raw=np.random.random((30, 4)),
             sampling_rate=10,
         ),
         trials=Interval(

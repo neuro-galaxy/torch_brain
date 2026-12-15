@@ -376,7 +376,7 @@ Add custom processing beyond the default:
         # e.g., apply filters, remove artifacts
         ...
 
-        # Save the result
+        # Save the result (this also validates the data object)
         data.save(store_path)
 
 

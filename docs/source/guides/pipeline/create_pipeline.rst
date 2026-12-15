@@ -213,10 +213,16 @@ it into processed :obj:`torch_brain.data.Data` object(s), and stores these insid
         # create data object
         data = Data(...)
 
-        # save data to disk
+        # save data to disk (this also validates the data object)
         self.update_status("Storing")
         data.save(output_file_path)
 
+
+.. important::
+    Always save with :meth:`Data.save() <torch_brain.data.Data.save>`, which first calls
+    :meth:`Data.validate() <torch_brain.data.Data.validate>`. If the data object is
+    invalid, e.g. if timestamps are outside of their domain, an error is raised and no
+    file is written. 
 
 Most of the logic for implementing the |process| method will follow the tutorial
 `Preparing a new Dataset <prepare_data.html>`_.
