@@ -1158,3 +1158,30 @@ def test_validate_gappy_domain():
     assert len(data.domain) == 2
     data.validate()
     data.slice(0.1, 0.7).validate()
+
+
+def test_validate_finite_sampling_rate():
+    data = RegularTimeSeries(raw=np.zeros(10), sampling_rate=10.0)
+    data._sampling_rate = np.inf
+    with pytest.raises(ValueError, match="sampling_rate must be finite"):
+        data.validate()
+
+
+@pytest.mark.parametrize(
+    "pending_slice, match",
+    [
+        ((95, 105), "out of bounds"),
+        ((-5, 5), "out of bounds"),
+        ((10, 15), "pending slice has 5 samples"),
+    ],
+)
+def test_validate_lazy_pending_slice(tmp_path, pending_slice, match):
+    with h5py.File(tmp_path / "data.h5", "w") as f:
+        RegularTimeSeries(raw=np.zeros(100), sampling_rate=10.0).to_hdf5(f)
+
+    with h5py.File(tmp_path / "data.h5", "r") as f:
+        data = LazyRegularTimeSeries.from_hdf5(f).slice(1.0, 2.0)
+        data.validate()
+        data._lazy_ops["slice"] = pending_slice
+        with pytest.raises(ValueError, match=match):
+            data.validate()

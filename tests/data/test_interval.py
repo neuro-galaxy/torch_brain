@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from torch_brain.data import Interval, LazyInterval
+from torch_brain.data import Interval, IrregularTimeSeries, LazyInterval
 
 
 @pytest.fixture
@@ -1583,3 +1583,35 @@ class TestIntervalCoercion:
         assert isinstance(data.end, np.ndarray)
         assert isinstance(data.go_cue_time, np.ndarray)
         np.testing.assert_array_equal(data.start, np.array([0.0, 1.0, 2.0]))
+
+
+def test_validate_start_not_greater_than_end():
+    # zero-length intervals are valid
+    Interval(np.array([0.0, 1.0]), np.array([1.0, 1.0])).validate()
+
+    reversed_interval = Interval(np.array([0.0, 2.0]), np.array([1.0, 1.5]))
+    with pytest.raises(ValueError, match="greater than end, but it is for 1 out of 2"):
+        reversed_interval.validate()
+
+    # also applies to domains
+    data = IrregularTimeSeries(np.array([1.0]), domain=Interval(2.0, 0.0))
+    with pytest.raises(ValueError, match="start must not be greater than end"):
+        data.validate()
+
+
+@pytest.mark.parametrize("start, end", [(-np.inf, 1.0), (0.0, np.inf)])
+def test_validate_finite(start, end):
+    with pytest.raises(ValueError, match="must be finite"):
+        Interval(start, end).validate()
+
+
+def test_validate_timekeys():
+    data = Interval(0.0, 1.0, cue=np.array([0.5]), timekeys=["cue"])
+    data.validate()
+    data._timekeys.remove("start")
+    with pytest.raises(ValueError, match="'start' must be a time attribute"):
+        data.validate()
+
+    data = Interval(0.0, 1.0, cue=np.array(["a"]), timekeys=["cue"])
+    with pytest.raises(ValueError, match="cue must be numeric"):
+        data.validate()

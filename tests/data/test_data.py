@@ -656,6 +656,26 @@ def test_save_validates(tmp_path):
         assert len(loaded_data.spikes) == 3
 
 
+def test_failed_save_keeps_existing_file(tmp_path, caplog):
+    path = tmp_path / "data.h5"
+    Data(units=ArrayDict(id=["a", "b"])).save(path)
+
+    # valid, but cannot be stored in an HDF5 file
+    with pytest.raises(NotImplementedError, match="Unable to convert"):
+        Data(units=ArrayDict(id=["é"])).save(path)
+    assert f"Saving failed. No data was written to {path}" in caplog.text
+
+    assert list(tmp_path.iterdir()) == [path]  # no temporary files are left behind
+    with Data.load(path) as data:
+        np.testing.assert_array_equal(data.units.id, ["a", "b"])
+
+    # successfully overwriting the file still works
+    Data(units=ArrayDict(id=["c"])).save(path)
+    assert list(tmp_path.iterdir()) == [path]
+    with Data.load(path) as data:
+        np.testing.assert_array_equal(data.units.id, ["c"])
+
+
 def test_nested_attributes():
     data = Data(
         session_id="session_0",

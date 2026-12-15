@@ -10,11 +10,17 @@ import pandas as pd
 
 from ._lazy_ops import _LazyOps, _UnresolvedLazyOps
 from .arraydict import ArrayDict
-from .interval import Interval, _get_domain_gaps, _validate_domain
+from .interval import (
+    _DOMAIN_TOLERANCE,
+    Interval,
+    _get_domain_gaps,
+    _validate_domain,
+)
 from .typing import ArrayLike
 from .utils import (
     _check_hdf5_object,
     _check_lazy_element_shapes,
+    _check_timekeys,
     _validate_select_by_mask_input,
 )
 
@@ -355,9 +361,11 @@ class IrregularTimeSeries(ArrayDict):
         self._check_domain()
         self._check_timestamps()
 
-        for key in self._timekeys:
-            if key not in self.keys():
-                raise ValueError(f"Time attribute {key} does not exist.")
+        _check_timekeys(
+            {key: self.__dict__[key] for key in self.keys()},
+            self._timekeys,
+            required=["timestamps"],
+        )
 
         if self._sorted:
             is_not_sorted = (np.diff(self.timestamps) < 0).any()
@@ -755,7 +763,17 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
         )
 
     def _check_timestamp_indices_1s(self) -> None:
-        r"""Checks validity of timestamp_indices_1s, loading them if necessary."""
+        r"""Checks that timestamp_indices_1s are valid, and correctly index into the
+        timestamps. Raises an error if not.
+
+        This temporarily loads all of the timestamps in the file, even if a slice or mask
+        is pending. It can only be called while ``timestamps`` is not loaded.
+        """
+
+        if not isinstance(self.__dict__["timestamps"], h5py.Dataset):
+            raise ValueError(
+                "Cannot check timestamp_indices_1s once timestamps are loaded."
+            )
 
         if isinstance(self.__dict__["_timestamp_indices_1s"], h5py.Dataset):
             self.__dict__["_timestamp_indices_1s"] = self.__dict__[
@@ -764,29 +782,42 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
 
         timestamp_indices_1s = self.__dict__["_timestamp_indices_1s"]
 
-        error_msg = "timestamp_indices_1s is not structured as expected"
-
         ndim = timestamp_indices_1s.ndim
         if ndim != 1:
             raise ValueError(
-                f"{error_msg}: must be 1-dimensional, got {ndim}-dimensional array."
+                f"timestamp_indices_1s must be 1-dimensional, but got {ndim}-dimensional array."
             )
 
         if timestamp_indices_1s.min() < 0:
             raise ValueError(
-                f"{error_msg}: contains negative indices (min index: {timestamp_indices_1s.min()})."
+                f"timestamp_indices_1s contains negative indices (min index: {timestamp_indices_1s.min()})."
             )
 
         timestamps_len = self.__dict__["timestamps"].shape[0]
         if timestamp_indices_1s.max() > timestamps_len:
             raise ValueError(
-                f"{error_msg}: contains indices that are out of bounds. "
+                f"timestamp_indices_1s contains indices that are out of bounds. "
                 f"(max index is {timestamp_indices_1s.max()}, but timestamps has length "
                 f"{timestamps_len})."
             )
 
         if not np.all(np.diff(timestamp_indices_1s) >= 0):
             raise ValueError("timestamp_indices_1s must be sorted in ascending order.")
+
+        # Each index should be for the first timestamp at or after the grid time, but
+        # rounding errors can place a timestamp on either side of it.
+        timestamps = self.__dict__["timestamps"][:]
+        grid = self._timestamp_indices_1s_t0 + np.arange(len(timestamp_indices_1s))
+        min_idx = np.searchsorted(timestamps, grid - _DOMAIN_TOLERANCE, side="left")
+        max_idx = np.searchsorted(timestamps, grid + _DOMAIN_TOLERANCE, side="right")
+        is_correct = (min_idx <= timestamp_indices_1s) & (
+            timestamp_indices_1s <= max_idx
+        )
+        if not is_correct.all():
+            raise ValueError("timestamp_indices_1s does not match the timestamps.")
+
+        if max_idx[-1] < timestamps_len:
+            raise ValueError("timestamp_indices_1s does not cover all timestamps.")
 
     def validate(self) -> None:
         r"""Validates the object, raising errors if it is invalid.

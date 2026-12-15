@@ -654,3 +654,49 @@ def test_validate_timestamps_in_domain(timestamps, start, end, num_outside):
     else:
         with pytest.raises(ValueError, match=f"{num_outside} out of 3 timestamps"):
             data.validate()
+
+
+def test_validate_requires_timestamps_timekey():
+    data = IrregularTimeSeries(np.array([0.0, 1.0]))
+    data._timekeys.remove("timestamps")
+    with pytest.raises(ValueError, match="'timestamps' must be a time attribute"):
+        data.validate()
+
+
+@pytest.mark.parametrize("op", [None, "mask", "slice", "mask_and_slice"])
+@pytest.mark.parametrize(
+    "corruption, match",
+    [
+        (None, None),
+        ("zeros", "does not match the timestamps"),
+        ("start", "does not match the timestamps"),
+        ("too_short", "does not cover all timestamps"),
+    ],
+)
+def test_validate_timestamp_indices_1s_values(tmp_path, corruption, match, op):
+    data = IrregularTimeSeries(
+        timestamps=0.1 + np.arange(20) / 2, domain=Interval(0.1, 10.1)
+    )
+    with h5py.File(tmp_path / "data.h5", "w") as f:
+        data.to_hdf5(f)
+
+    with h5py.File(tmp_path / "data.h5", "r") as f:
+        lazy_data = LazyIrregularTimeSeries.from_hdf5(f)
+        if corruption == "zeros":
+            lazy_data._timestamp_indices_1s[:] = 0
+        elif corruption == "start":
+            lazy_data._timestamp_indices_1s_t0 += 3.0
+        elif corruption == "too_short":
+            lazy_data._timestamp_indices_1s = lazy_data._timestamp_indices_1s[:3]
+
+        # the index is fully checked, even if only part of the timestamps are selected
+        if op in ("mask", "mask_and_slice"):
+            lazy_data = lazy_data.select_by_mask(np.arange(20) % 2 == 0)
+        if op in ("slice", "mask_and_slice"):
+            lazy_data = lazy_data.slice(1.0, 2.0)
+
+        if corruption is None:
+            lazy_data.validate()
+        else:
+            with pytest.raises(ValueError, match=match):
+                lazy_data.validate()

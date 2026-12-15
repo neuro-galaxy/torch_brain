@@ -3,6 +3,7 @@ from __future__ import annotations
 import copy
 import logging
 import textwrap
+import uuid
 import warnings
 from collections.abc import Callable
 from pathlib import Path
@@ -567,7 +568,8 @@ class Data:
         If no file extension is provided, the default extension ".h5" is added.
 
         The data object is first validated with :meth:`validate`. If it is invalid, an
-        error is raised and nothing is written.
+        error is raised and nothing is written. If saving fails for any other reason, any
+        existing file at the given path is left unchanged.
 
         Args:
             path: Destination file path
@@ -591,8 +593,19 @@ class Data:
                 f"No file extension provided for saving data. Using: {path}."
             )
 
-        with h5py.File(path, "w") as f:
-            self.to_hdf5(f)
+        # Write to a temporary file first, so a failed save attempt does not leave
+        # behind an incomplete file or damage an existing file.
+        path = path.resolve()
+        tmp_path = path.with_name(f"{path.name}.{uuid.uuid4().hex}.tmp")
+        try:
+            with h5py.File(tmp_path, "w") as f:
+                self.to_hdf5(f)
+            tmp_path.replace(path)
+        except Exception:
+            logger.error(f"Saving failed. No data was written to {path}.")
+            raise
+        finally:
+            tmp_path.unlink(missing_ok=True)
 
     def __enter__(self):
         return self

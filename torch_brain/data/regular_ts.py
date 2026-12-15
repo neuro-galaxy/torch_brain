@@ -177,6 +177,8 @@ class RegularTimeSeries(ArrayDict):
             raise ValueError(
                 f"sampling_rate must be strictly positive, but got {self._sampling_rate}."
             )
+        if not np.isfinite(self._sampling_rate):
+            raise ValueError("sampling_rate must be finite.")
 
     def _check_domain(self) -> None:
         r"""Checks the validity of the domain attribute, and that its span (including any
@@ -960,6 +962,21 @@ class LazyRegularTimeSeries(RegularTimeSeries):
             {key: self.__dict__[key] for key in self.keys()},
             start_end_idx=self._lazy_ops.get("slice"),
         )
+
+    def _check_domain(self) -> None:
+        r"""Checks the validity of the domain attribute, and that its span matches the
+        number of samples, including in any pending slice. Raises an error if invalid."""
+        super()._check_domain()
+
+        # If nothing is loaded, the length is inferred from the domain, so it must also
+        # be compared to the pending slice.
+        if "slice" in self._lazy_ops:
+            start_idx, end_idx = self._lazy_ops["slice"]
+            if end_idx - start_idx != len(self):
+                raise ValueError(
+                    f"The domain spans {len(self)} samples, but the pending slice has "
+                    f"{end_idx - start_idx} samples."
+                )
 
     def validate(self) -> None:
         r"""Validates the object, raising errors if it is invalid."""

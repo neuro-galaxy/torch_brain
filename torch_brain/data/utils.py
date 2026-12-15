@@ -108,6 +108,30 @@ def _check_element_shapes(shape_dict: Mapping[str, Sequence[int]]) -> None:
         )
 
 
+def _check_timekeys(
+    arrays: Mapping[str, np.ndarray | h5py.Dataset],
+    timekeys: Sequence[str],
+    required: Sequence[str],
+) -> None:
+    r"""Checks that all time keys exist and are numeric, and that none are missing.
+
+    Args:
+        arrays: A dictionary mapping element names to loaded or file-backed arrays.
+        timekeys: The names of the time-based elements.
+        required: The names of the elements that must be in the time keys.
+    """
+    for key in required:
+        if key not in timekeys:
+            raise ValueError(f"'{key}' must be a time attribute, but is not.")
+
+    for key in timekeys:
+        if key not in arrays:
+            raise ValueError(f"Time attribute {key} does not exist.")
+        dtype = arrays[key].dtype
+        if dtype.kind not in "iuf":  # signed and unsigned integers, and floats
+            raise ValueError(f"Time attribute {key} must be numeric, but is {dtype}.")
+
+
 def _check_lazy_element_shapes(
     arrays: Mapping[str, np.ndarray | h5py.Dataset],
     start_end_idx: tuple[int, int] | None = None,
@@ -137,7 +161,12 @@ def _check_lazy_element_shapes(
     num_selected = next(iter(unloaded.values()))[0]
     if start_end_idx is not None:
         start_idx, end_idx = start_end_idx
-        num_selected = len(range(num_selected)[start_idx:end_idx])
+        if not 0 <= start_idx <= end_idx <= num_selected:
+            raise ValueError(
+                f"Pending slice ({start_idx}, {end_idx}) is out of bounds for elements "
+                f"of length {num_selected}."
+            )
+        num_selected = end_idx - start_idx
     if mask is not None:
         _validate_select_by_mask_input(mask, num_selected)
         num_selected = int(np.count_nonzero(mask))

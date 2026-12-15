@@ -14,6 +14,7 @@ from .typing import ArrayLike
 from .utils import (
     _check_hdf5_object,
     _check_lazy_element_shapes,
+    _check_timekeys,
     _validate_select_by_mask_input,
 )
 
@@ -164,6 +165,16 @@ class Interval(ArrayDict):
             if start_length != end_length:
                 raise ValueError(
                     f"start and end must have the same length, but found {start_length} and {end_length}."
+                )
+
+            if not (np.isfinite(self.start).all() and np.isfinite(self.end).all()):
+                raise ValueError("start and end must be finite.")
+
+            num_reversed = np.count_nonzero(self.start > self.end)
+            if num_reversed > 0:
+                raise ValueError(
+                    f"start must not be greater than end, but it is for {num_reversed} "
+                    f"out of {start_length} intervals."
                 )
 
     def timekeys(self):
@@ -652,9 +663,11 @@ class Interval(ArrayDict):
     def validate(self) -> None:
         r"""Validates the object, raising errors if it is invalid."""
 
-        for key in self._timekeys:
-            if key not in self.keys():
-                raise ValueError(f"Time attribute {key} does not exist.")
+        _check_timekeys(
+            {key: self.__dict__[key] for key in self.keys()},
+            self._timekeys,
+            required=["start", "end"],
+        )
 
         if self._sorted:
             start_not_sorted = (self.start[1:] < self.start[:-1]).any()
