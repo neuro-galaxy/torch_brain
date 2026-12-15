@@ -10,9 +10,13 @@ import pandas as pd
 
 from ._lazy_ops import _LazyOps, _UnresolvedLazyOps
 from .arraydict import ArrayDict
-from .interval import Interval
+from .interval import Interval, _get_domain_gaps, _validate_domain
 from .typing import ArrayLike
-from .utils import _check_hdf5_object, _validate_select_by_mask_input
+from .utils import (
+    _check_hdf5_object,
+    _check_lazy_element_shapes,
+    _validate_select_by_mask_input,
+)
 
 
 class IrregularTimeSeries(ArrayDict):
@@ -91,36 +95,8 @@ class IrregularTimeSeries(ArrayDict):
     ):
         super().__init__(timestamps=timestamps, **kwargs)
 
-        # timekeys
-        if timekeys is None:
-            timekeys = []
-        if "timestamps" not in timekeys:
-            timekeys.append("timestamps")
-
-        for key in timekeys:
-            assert key in self.keys(), f"Time attribute {key} does not exist."
-
-        self._timekeys = timekeys
-
-        # domain
-        if domain == "auto":
-            domain = Interval(
-                start=self._maybe_start(),
-                end=self._maybe_end(),
-            )
-        else:
-            if not isinstance(domain, Interval):
-                raise ValueError(
-                    f"domain must be an Interval object or 'auto', got {type(domain)}."
-                )
-
-            if not domain.is_disjoint():
-                raise ValueError("The domain intervals must not be overlapping.")
-
-            if not domain.is_sorted():
-                domain.sort()
-
-        self._domain = domain
+        self._init_timekeys(timekeys)
+        self.domain = domain
 
     @property
     def domain(self):
@@ -133,7 +109,7 @@ class IrregularTimeSeries(ArrayDict):
         return self._timekeys
 
     def register_timekey(self, timekey: str):
-        r"""Register a new time-based attribute."""
+        r"""Registers a new time-based attribute."""
         if timekey not in self.keys():
             raise ValueError(f"'{timekey}' cannot be found in \n {self}.")
         if timekey not in self._timekeys:
@@ -151,29 +127,103 @@ class IrregularTimeSeries(ArrayDict):
 
     def __setattr__(self, name, value):
         if name == "domain":
-            if not isinstance(value, Interval):
-                raise ValueError(
-                    f"domain must be an Interval object, got {type(value)}."
-                )
-
-            if not value.is_disjoint():
-                raise ValueError("The domain intervals must not be overlapping.")
-
-            if not value.is_sorted():
-                value.sort()
-
-            object.__setattr__(self, "_domain", value)
+            domain = self._resolve_domain(value)
+            object.__setattr__(self, "_domain", domain)
             return
 
         super().__setattr__(name, value)
 
         if name == "timestamps":
-            value = self.__dict__[name]
-            assert value.ndim == 1, "timestamps must be 1D."
-            assert ~np.isnan(value).any(), "timestamps cannot contain NaNs."
-            if value.dtype != np.float64:
-                logging.warning(f"{name} is of type {value.dtype} not of type float64.")
+            self._check_timestamps()
             self._sorted = None
+
+    def _init_timekeys(self, timekeys: list[str] | None) -> None:
+        r"""Initializes the time keys for the time series.
+
+        Args:
+            timekeys: A list of time-based attribute names.
+        """
+
+        if timekeys is None:
+            timekeys = []
+        if "timestamps" not in timekeys:
+            timekeys.append("timestamps")
+
+        for key in timekeys:
+            if key not in self.keys():
+                raise ValueError(f"Time attribute {key} does not exist.")
+
+        self._timekeys = timekeys
+
+    def _resolve_domain(self, domain: Interval | Literal["auto"] = "auto") -> Interval:
+        r"""Returns a resolved domain for the time series.
+
+        Args:
+            domain: The domain over which the time series is defined. If set to
+                :obj:`"auto"`, the domain will be the interval defined by the minimum
+                and maximum timestamps.
+
+        Returns:
+            An :obj:`Interval` object that defines the domain over which the
+            timeseries is defined.
+        """
+
+        if domain == "auto":
+            domain = Interval(
+                start=self._maybe_start(),
+                end=self._maybe_end(),
+            )
+        else:
+            if not isinstance(domain, Interval):
+                raise ValueError(
+                    f"domain must be an Interval object or 'auto', got {type(domain)}."
+                )
+
+            if not domain.is_disjoint():
+                raise ValueError("The domain intervals must not be overlapping.")
+
+            if not domain.is_sorted():
+                domain.sort()
+
+        return domain
+
+    def _check_domain(self) -> None:
+        r"""Checks the validity of the domain attribute. Raises an error if invalid."""
+        _validate_domain(self._domain)
+
+    def _check_timestamps_in_domain(self) -> None:
+        r"""Checks that all timestamps are within the domain. Raises an error if not.
+
+        Domain ends are inclusive here, since an :obj:`"auto"` domain ends at the last
+        timestamp.
+        """
+        timestamps = self.timestamps
+        if not self.is_sorted():
+            timestamps = np.sort(timestamps)
+
+        # Count the timestamps in each of the gaps outside of the domain
+        gap_starts, gap_ends = _get_domain_gaps(self._domain)
+        first_idx = np.searchsorted(timestamps, gap_starts, side="right")
+        last_idx = np.searchsorted(timestamps, gap_ends, side="left")
+        num_outside = (last_idx - first_idx).sum()
+
+        if num_outside > 0:
+            raise ValueError(
+                f"{num_outside} out of {len(timestamps)} timestamps are outside of the "
+                "domain."
+            )
+
+    def _check_timestamps(self) -> None:
+        r"""Checks the validity of the timestamps attribute. Raises an error if invalid."""
+        value = self.__dict__["timestamps"]
+        if value.ndim != 1:
+            raise ValueError("timestamps must be 1D.")
+        if np.isnan(value).any():
+            raise ValueError("timestamps cannot contain NaNs.")
+        if value.dtype != np.float64:
+            logging.warning(
+                f"{'timestamps'} is of type {value.dtype} not of type float64."
+            )
 
     def is_sorted(self):
         r"""Returns :obj:`True` if the timestamps are sorted."""
@@ -299,6 +349,24 @@ class IrregularTimeSeries(ArrayDict):
         out._domain = out._domain & interval
         return out
 
+    def validate(self) -> None:
+        r"""Validates the time series, raising errors if the object is invalid."""
+
+        self._check_domain()
+        self._check_timestamps()
+
+        for key in self._timekeys:
+            if key not in self.keys():
+                raise ValueError(f"Time attribute {key} does not exist.")
+
+        if self._sorted:
+            is_not_sorted = (np.diff(self.timestamps) < 0).any()
+            if is_not_sorted:
+                raise ValueError("Timestamps are not sorted, but _sorted is True.")
+
+        self._check_shapes()
+        self._check_timestamps_in_domain()
+
     @classmethod
     def from_dataframe(
         cls,
@@ -404,7 +472,7 @@ class IrregularTimeSeries(ArrayDict):
         r"""Loads the data object from an HDF5 file.
 
         Args:
-            file: HDF5 file.
+            file: HDF5 file or group.
 
         .. note::
             This method will load all data in memory, if you would like to use lazy
@@ -671,6 +739,78 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
 
         return out
 
+    def _check_shapes(self) -> None:
+        r"""Checks that all arrays and the pending selection are consistent, without
+        loading anything."""
+        lazy_ops = self._lazy_ops
+        if isinstance(lazy_ops, _LazyOps):
+            start_end_idx = lazy_ops.start_end_idx
+        else:
+            start_end_idx = None
+
+        _check_lazy_element_shapes(
+            {key: self.__dict__[key] for key in self.keys()},
+            start_end_idx=start_end_idx,
+            mask=lazy_ops.mask,
+        )
+
+    def _check_timestamp_indices_1s(self) -> None:
+        r"""Checks validity of timestamp_indices_1s, loading them if necessary."""
+
+        if isinstance(self.__dict__["_timestamp_indices_1s"], h5py.Dataset):
+            self.__dict__["_timestamp_indices_1s"] = self.__dict__[
+                "_timestamp_indices_1s"
+            ][:]
+
+        timestamp_indices_1s = self.__dict__["_timestamp_indices_1s"]
+
+        error_msg = "timestamp_indices_1s is not structured as expected"
+
+        ndim = timestamp_indices_1s.ndim
+        if ndim != 1:
+            raise ValueError(
+                f"{error_msg}: must be 1-dimensional, got {ndim}-dimensional array."
+            )
+
+        if timestamp_indices_1s.min() < 0:
+            raise ValueError(
+                f"{error_msg}: contains negative indices (min index: {timestamp_indices_1s.min()})."
+            )
+
+        timestamps_len = self.__dict__["timestamps"].shape[0]
+        if timestamp_indices_1s.max() > timestamps_len:
+            raise ValueError(
+                f"{error_msg}: contains indices that are out of bounds. "
+                f"(max index is {timestamp_indices_1s.max()}, but timestamps has length "
+                f"{timestamps_len})."
+            )
+
+        if not np.all(np.diff(timestamp_indices_1s) >= 0):
+            raise ValueError("timestamp_indices_1s must be sorted in ascending order.")
+
+    def validate(self) -> None:
+        r"""Validates the object, raising errors if it is invalid.
+
+        Resolves any pending slice, and loads timestamps.
+        """
+
+        for key in self._unicode_keys:
+            if key not in self.keys():
+                raise ValueError(f"Unicode attribute {key} does not exist.")
+
+        # Check shapes before potentially loading timestamps
+        self._check_shapes()
+        if isinstance(self.__dict__["timestamps"], h5py.Dataset):
+            self._check_timestamp_indices_1s()
+        self._resolve_unresolved_slice()
+
+        # Trigger de-lazying, if applicable
+        self.timestamps  # noqa: B018
+        if isinstance(self, LazyIrregularTimeSeries):
+            super().validate()
+        else:
+            self.validate()
+
     def to_hdf5(self, file):
         raise NotImplementedError("Cannot save a lazy array dict to hdf5.")
 
@@ -679,7 +819,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
         r"""Loads the data object from an HDF5 file.
 
         Args:
-            file: HDF5 file.
+            file: HDF5 file or group.
 
         .. code-block:: python
 

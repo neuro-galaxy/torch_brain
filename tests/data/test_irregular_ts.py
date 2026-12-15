@@ -45,7 +45,7 @@ def test_irregular_timeseries():
     with pytest.raises(ValueError):
         data.wrong_len = np.array([0, 1, 2, 3])
 
-    with pytest.raises(AssertionError):
+    with pytest.raises(ValueError, match="cannot contain NaNs"):
         data = IrregularTimeSeries(
             timestamps=np.array([0.1, np.nan, 0.3, 0.4, 0.5, 0.6]),
             domain="auto",
@@ -629,3 +629,28 @@ class TestIrregularTimeSeriesCoercion:
         assert len(data) == 6
         np.testing.assert_allclose(data.domain.start, np.array([0.1]))
         np.testing.assert_allclose(data.domain.end, np.array([0.6]))
+
+
+@pytest.mark.parametrize(
+    "start, end, num_outside",
+    [
+        ([0.0], [4.0], 0),
+        ([1.0], [3.0], 0),  # bounds are inclusive
+        ([1.0 + 1e-9], [3.0 - 1e-9], 0),  # within tolerance
+        ([0.0, 2.0], [2.0, 4.0], 0),  # touching intervals
+        ([1.5], [4.0], 1),  # before
+        ([0.0], [1.5], 2),  # after
+        ([0.0, 2.5], [1.5, 4.0], 1),  # in a gap
+        ([], [], 3),
+    ],
+)
+@pytest.mark.parametrize("timestamps", [[1.0, 2.0, 3.0], [3.0, 1.0, 2.0]])
+def test_validate_timestamps_in_domain(timestamps, start, end, num_outside):
+    domain = Interval(np.array(start, dtype=float), np.array(end, dtype=float))
+    data = IrregularTimeSeries(timestamps=timestamps, domain=domain)
+
+    if num_outside == 0:
+        data.validate()
+    else:
+        with pytest.raises(ValueError, match=f"{num_outside} out of 3 timestamps"):
+            data.validate()

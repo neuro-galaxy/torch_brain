@@ -162,13 +162,13 @@ def test_sampling_rate_and_domain_calculation():
     np.testing.assert_allclose(data.timestamps, timestamps)
 
     # null, negative or nan sampling rates
-    with pytest.raises(ValueError, match="sampling_rate must be strictly positive"):
+    with pytest.raises(ValueError, match="sampling_rate must be a strictly positive"):
         RegularTimeSeries(values=np.arange(N), sampling_rate=0.0)
 
-    with pytest.raises(ValueError, match="sampling_rate must be strictly positive"):
+    with pytest.raises(ValueError, match="sampling_rate must be a strictly positive"):
         RegularTimeSeries(values=np.arange(N), sampling_rate=-1.4)
 
-    with pytest.raises(ValueError, match="sampling_rate must be strictly positive"):
+    with pytest.raises(ValueError, match="sampling_rate must be a strictly positive"):
         RegularTimeSeries(values=np.arange(N), sampling_rate=np.nan)
 
 
@@ -1078,14 +1078,24 @@ class TestDomainArg:
                 domain=Interval(0.0, 1.0),  # ty: ignore[invalid-argument-type]
             )
 
+    def test_none_domain_raises(self):
+        with pytest.raises(ValueError, match="no longer supported"):
+            RegularTimeSeries(
+                raw=np.zeros((10, 4)),
+                sampling_rate=10.0,
+                domain=None,  # ty: ignore[invalid-argument-type]
+            )
+
     def test_auto_string_domain_warns(self):
         # `domain="auto"` is the legacy default; we keep accepting it but warn.
-        with pytest.warns(DeprecationWarning, match="deprecated"):
+        with pytest.warns(DeprecationWarning, match="deprecated") as record:
             rts = RegularTimeSeries(
                 raw=np.zeros((10, 4)),
                 sampling_rate=10.0,
                 domain="auto",  # ty: ignore[invalid-argument-type]
             )
+        # the warning must point to the caller, as it is otherwise hidden by default
+        assert record[0].filename == __file__
         # Behaviour is still auto-compute: domain is grid-aligned to len/sampling_rate.
         np.testing.assert_allclose(rts.domain.start, [0.0])
         np.testing.assert_allclose(rts.domain.end, [1.0])
@@ -1127,3 +1137,24 @@ class TestDomainArg:
         np.testing.assert_array_equal(
             loaded.raw[~np.isnan(loaded.raw)], rts.raw[~np.isnan(rts.raw)]
         )
+
+
+def test_validate_domain_length():
+    data = RegularTimeSeries(raw=np.zeros(100), sampling_rate=30.0, domain_start=1.7)
+    data.validate()
+    data.slice(2.0, 3.1).validate()
+    data.slice(50.0, 60.0).validate()  # empty
+
+    data._domain = Interval(1.7, 4.0)
+    with pytest.raises(ValueError, match="domain spans 69 samples"):
+        data.validate()
+
+
+def test_validate_gappy_domain():
+    timestamps = np.array([0.0, 0.1, 0.2, 0.6, 0.7])
+    data = RegularTimeSeries.from_gappy_timeseries(
+        timestamps=timestamps, sampling_rate=10.0, raw=np.arange(5.0)
+    )
+    assert len(data.domain) == 2
+    data.validate()
+    data.slice(0.1, 0.7).validate()

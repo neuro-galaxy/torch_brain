@@ -2,6 +2,7 @@ import copy
 import logging
 import os
 import tempfile
+from dataclasses import replace
 
 import h5py
 import numpy as np
@@ -14,6 +15,7 @@ from torch_brain.data import (
     IrregularTimeSeries,
     RegularTimeSeries,
 )
+from torch_brain.data._lazy_ops import _LazyOps, _UnresolvedLazyOps
 
 
 @pytest.fixture
@@ -372,6 +374,266 @@ def test_unicode_arrays(test_filepath):
         np.testing.assert_array_equal(lazy_data.b_intervals.x[:], unicode_array)
         np.testing.assert_array_equal(lazy_data.c_timeseries.x[:], unicode_array)
         np.testing.assert_array_equal(lazy_data.d_timeseries.x[:], unicode_array)
+
+
+def test_data_validate(test_filepath):
+    data = Data(
+        session_id="session_0",
+        domain=Interval.from_list([(0, 4)]),
+        spikes=IrregularTimeSeries(
+            timestamps=[0.1, 0.2, 0.3, 2.1, 2.2, 2.3],
+            unit_index=[0, 0, 1, 0, 1, 2],
+            waveforms=np.zeros((6, 48)),
+            domain="auto",
+        ),
+        lfp=RegularTimeSeries(
+            raw=np.zeros((1000, 3)),
+            sampling_rate=250.0,
+        ),
+        units=ArrayDict(
+            id=["unit01", "unit02", "unit03"],
+            brain_region=["M1", "M1", "PMd"],
+        ),
+        trials=Interval(
+            start=[0.0, 1.0, 2.0],
+            end=[1.0, 2.0, 3.0],
+            go_cue_time=[0.5, 1.5, 2.5],
+            drifting_gratings_dir=[0, 45, 90],
+        ),
+        drifting_gratings_imgs=np.zeros((8, 3, 32, 32)),
+    )
+
+    data.validate()
+
+    data.save(test_filepath)
+
+    data_invalid = copy.deepcopy(data)
+    data_invalid.trials.is_sorted()
+    data_invalid.trials.__dict__["start"] = np.array([0.0, 2.0, 1.0])
+    with pytest.raises(ValueError, match="start is not sorted"):
+        data_invalid.validate()
+
+    data_invalid = copy.deepcopy(data)
+    data_invalid.spikes.__dict__["unit_index"] = np.append(
+        data_invalid.spikes.unit_index, 2
+    )
+    with pytest.raises(ValueError, match="First dimensions of elements"):
+        data_invalid.validate()
+
+    data_invalid = copy.deepcopy(data)
+    data_invalid.units.__dict__["id"] = np.append(data_invalid.units.id, "unit04")
+    with pytest.raises(ValueError, match="First dimensions of elements"):
+        data_invalid.validate()
+
+    data_invalid = copy.deepcopy(data)
+    data_invalid.lfp._sampling_rate = -1.0
+    with pytest.raises(ValueError, match="strictly positive number"):
+        data_invalid.validate()
+
+    data_invalid = copy.deepcopy(data)
+    data_invalid._domain = Interval(np.array([0.0, 1.0]), np.array([2.0, 3.0]))
+    with pytest.raises(ValueError, match="must not be overlapping"):
+        data_invalid.validate()
+
+    data_invalid = copy.deepcopy(data)
+    data_invalid._domain = Interval(np.array([2.0, 0.0]), np.array([3.0, 1.0]))
+    with pytest.raises(ValueError, match="should be sorted"):
+        data_invalid.validate()
+
+    data_invalid = copy.deepcopy(data)
+    data_invalid.spikes.domain = Interval(0.0, 1.0)
+    with pytest.raises(ValueError, match="3 out of 6 timestamps are outside"):
+        data_invalid.validate()
+
+    with Data.load(test_filepath) as loaded_data:
+        loaded_data.validate()
+        loaded_data.trials.__dict__["start"] = np.array([[0.0], [1.0], [2.0]])
+        with pytest.raises(ValueError, match="must be 1D"):
+            loaded_data.validate()
+
+    del loaded_data
+
+    with Data.load(test_filepath, lazy=True) as lazy_loaded_data:
+        # timestamp_indices_1s are only checked while timestamps are not loaded
+        spikes = lazy_loaded_data.spikes
+        spikes._timestamp_indices_1s = np.append(
+            spikes._timestamp_indices_1s, spikes.__dict__["timestamps"].shape[0] + 1
+        )
+        with pytest.raises(ValueError, match="out of bounds"):
+            lazy_loaded_data.validate()
+
+    with Data.load(test_filepath, lazy=True) as lazy_loaded_data:
+        lazy_loaded_data.validate()
+        timestamps = lazy_loaded_data.spikes.__dict__["timestamps"]
+        lazy_loaded_data.spikes.__dict__["timestamps"] = timestamps[::-1]
+        with pytest.raises(ValueError, match="Timestamps are not sorted"):
+            lazy_loaded_data.validate()
+
+    with Data.load(test_filepath, lazy=True) as lazy_loaded_data:
+        mask = np.array([True, False, True, False, True, False])
+        masked_spikes = lazy_loaded_data.spikes.select_by_mask(mask)
+        masked_spikes._lazy_ops = replace(masked_spikes._lazy_ops, mask=mask[:5])
+        with pytest.raises(ValueError, match="mask length 5 does not match"):
+            masked_spikes.validate()
+
+    with Data.load(test_filepath, lazy=True) as lazy_loaded_data:
+        mask = np.array([True, False, True])
+        masked_trials = lazy_loaded_data.trials.select_by_mask(mask)
+        masked_trials._lazy_ops = replace(masked_trials._lazy_ops, mask=mask[:2])
+        with pytest.raises(ValueError, match="mask length 2 does not match"):
+            masked_trials.validate()
+
+    with Data.load(test_filepath, lazy=True) as lazy_loaded_data:
+        # loaded and file-backed arrays disagree on the length of the selection
+        sliced_lfp = lazy_loaded_data.lfp.slice(1.0, 2.0)
+        sliced_lfp.__dict__["extra"] = np.zeros(10)
+        with pytest.raises(ValueError, match="First dimensions of elements"):
+            sliced_lfp.validate()
+
+
+def _mask_every_other(obj):
+    return obj.select_by_mask(np.arange(len(obj)) % 2 == 0)
+
+
+_MASK_OPS = [("mask",), ("validate", "mask")]
+_SLICE_OPS = [("slice",), ("validate", "slice"), ("slice", "validate", "slice")]
+_MIXED_OPS = [("mask", "slice"), ("slice", "mask")]
+_LAZY_OPS_CASES = {
+    "spikes": [(), *_MASK_OPS, *_SLICE_OPS, *_MIXED_OPS],
+    "events": [(), *_MASK_OPS, *_SLICE_OPS, *_MIXED_OPS],
+    "trials": [(), *_MASK_OPS, *_SLICE_OPS, *_MIXED_OPS],
+    "epochs": [(), *_MASK_OPS, *_SLICE_OPS, *_MIXED_OPS],
+    "lfp": [(), *_SLICE_OPS],  # cannot be masked
+    "units": [(), *_MASK_OPS],  # cannot be sliced
+}
+
+
+@pytest.mark.parametrize("load_first", [False, True])
+@pytest.mark.parametrize("load_after", [False, True])
+@pytest.mark.parametrize(
+    "name, ops",
+    [(name, ops) for name, cases in _LAZY_OPS_CASES.items() for ops in cases],
+)
+def test_lazy_validate_after_ops(test_filepath, name, ops, load_first, load_after):
+    """Valid lazy objects remain valid, whichever operations are pending on them."""
+    times = np.arange(0.0, 10.0, 0.5)
+    starts = np.arange(10.0)
+    domain = Interval(0.0, 10.0)
+    data = Data(
+        spikes=IrregularTimeSeries(
+            timestamps=times, a=np.arange(20), b=np.zeros((20, 2)), domain=domain
+        ),
+        events=IrregularTimeSeries(timestamps=times, domain=domain), # only time key attrs
+        lfp=RegularTimeSeries(a=np.arange(100), b=np.zeros((100, 2)), sampling_rate=10),
+        units=ArrayDict(a=np.arange(4), b=np.array(["w", "x", "y", "z"])),
+        trials=Interval(starts, starts + 1, a=np.arange(10), b=np.zeros((10, 2))),
+        epochs=Interval(starts, starts + 1),
+        domain=domain,
+    )
+    data.save(test_filepath)
+
+    def apply_ops(obj):
+        for op in ops:
+            if op == "mask":
+                obj = _mask_every_other(obj)
+            elif op == "slice":
+                obj = obj.slice(1.0, 8.0, reset_origin=False)
+            else:
+                obj.validate()
+        return obj
+
+    with Data.load(test_filepath, lazy=True) as lazy_data:
+        obj = getattr(lazy_data, name)
+        if load_first and "a" in obj.keys():
+            obj.a  # noqa: B018
+        obj = apply_ops(obj)
+        if load_after and "a" in obj.keys():
+            obj.a  # noqa: B018
+
+        obj.validate()
+
+        # validating must not change the data
+        expected = apply_ops(getattr(data, name))
+        for key in expected.keys():
+            np.testing.assert_array_equal(getattr(obj, key), getattr(expected, key))
+
+
+@pytest.mark.parametrize("name", ["spikes", "trials"])
+def test_lazy_validate_resolves_pending_slice(test_filepath, name):
+    starts = np.arange(10.0)
+    data = Data(
+        spikes=IrregularTimeSeries(
+            timestamps=starts, a=np.arange(10), domain=Interval(0.0, 10.0)
+        ),
+        trials=Interval(starts, starts + 1, a=np.arange(10)),
+        domain=Interval(0.0, 10.0),
+    )
+    data.save(test_filepath)
+
+    with Data.load(test_filepath, lazy=True) as lazy_data:
+        obj = getattr(lazy_data.slice(2.0, 5.0), name)
+        assert isinstance(obj._lazy_ops, _UnresolvedLazyOps)
+
+        obj.validate()
+        assert isinstance(obj._lazy_ops, _LazyOps)
+        assert obj._lazy_ops.start_end_idx == (2, 5)
+        # other attributes remain lazy
+        assert isinstance(obj.__dict__["a"], h5py.Dataset)
+        np.testing.assert_array_equal(obj.a, [2, 3, 4])
+
+
+@pytest.mark.parametrize(
+    "start, end, is_valid",
+    [
+        ([0.0], [10.0], True),
+        ([1.0], [9.0], True),  # same as contained object
+        ([0.0, 5.0], [5.0, 10.0], True),  # touching intervals
+        ([1.0 + 1e-9], [9.0], True),  # within tolerance
+        ([2.0], [10.0], False),
+        ([0.0], [8.0], False),
+        ([0.0, 6.0], [5.0, 10.0], False),  # contained object covers a gap
+    ],
+)
+@pytest.mark.parametrize("name", ["irregular", "regular", "nested"])
+def test_validate_contained_domains(name, start, end, is_valid):
+    value = {
+        "irregular": IrregularTimeSeries([1.0, 9.0], domain=Interval(1.0, 9.0)),
+        "regular": RegularTimeSeries(
+            x=np.zeros(800), sampling_rate=100.0, domain_start=1.0
+        ),
+        "nested": Data(domain=Interval(1.0, 9.0)),
+    }[name]
+    data = Data(domain=Interval(np.array(start), np.array(end)), **{name: value})
+
+    if is_valid:
+        data.validate()
+    else:
+        with pytest.raises(ValueError, match=f"domain of '{name}' is not within"):
+            data.validate()
+
+
+@pytest.mark.parametrize("lazy", [False, True])
+@pytest.mark.parametrize("reset_origin", [False, True])
+def test_validate_after_data_slice(test_filepath, lazy, reset_origin):
+    starts = np.arange(10.0)
+    data = Data(
+        spikes=IrregularTimeSeries(starts, domain=Interval(0.0, 10.0)),
+        lfp=RegularTimeSeries(x=np.zeros(100), sampling_rate=10.0),
+        short_lfp=RegularTimeSeries(x=np.zeros(20), sampling_rate=10.0),
+        trials=Interval(starts, starts + 1),
+        nested=Data(
+            lfp=RegularTimeSeries(x=np.zeros(100), sampling_rate=10.0),
+            domain=Interval(0.0, 10.0),
+        ),
+        domain=Interval(0.0, 10.0),
+    )
+    data.save(test_filepath)
+
+    with Data.load(test_filepath, lazy=lazy) as loaded_data:
+        # off-grid for lfp, partway through trials, and after the end of short_lfp
+        sliced = loaded_data.slice(3.33, 7.77, reset_origin=reset_origin)
+        sliced.validate()
+        sliced.slice(0.51, 2.22, reset_origin=reset_origin).validate()
 
 
 def test_nested_attributes():

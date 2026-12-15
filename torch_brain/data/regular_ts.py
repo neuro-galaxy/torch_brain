@@ -9,10 +9,10 @@ import h5py
 import numpy as np
 
 from .arraydict import ArrayDict
-from .interval import Interval
+from .interval import Interval, _validate_domain
 from .irregular_ts import IrregularTimeSeries
 from .typing import ArrayLike
-from .utils import _check_hdf5_object
+from .utils import _check_hdf5_object, _check_lazy_element_shapes
 
 _NP_DTYPE_KINDS = {"b", "i", "u", "f", "c", "m", "M", "O", "S", "U", "V"}
 # ^ From https://numpy.org/doc/2.2/reference/generated/numpy.dtype.kind.html
@@ -163,19 +163,59 @@ class RegularTimeSeries(ArrayDict):
         super().__init__(**kwargs)
 
         self._sampling_rate = float(sampling_rate)
+        self._check_sampling_rate()
+        self._domain = self._resolve_domain(domain_start)
+
+    def _check_sampling_rate(self) -> None:
+        """Checks the validity of the sampling_rate attribute. Raises an error if invalid."""
+
+        if not isinstance(self._sampling_rate, (int, float)):
+            raise ValueError(
+                f"sampling_rate must be a number, but got {type(self._sampling_rate)}."
+            )
         if not self._sampling_rate > 0:
             raise ValueError(
                 f"sampling_rate must be strictly positive, but got {self._sampling_rate}."
             )
+
+    def _check_domain(self) -> None:
+        r"""Checks the validity of the domain attribute, and that its span (including any
+        gaps) matches the number of samples. Raises an error if invalid."""
+        _validate_domain(self._domain)
+
+        if len(self._domain) > 0:
+            duration = self._domain.end[-1] - self._domain.start[0]
+        else:
+            duration = 0.0
+
+        # rounding accounts for floating-point errors in the domain
+        expected_length = round(duration * self._sampling_rate)
+        length = self._maybe_first_dim()
+        if length is not None and length != expected_length:
+            raise ValueError(
+                f"The domain spans {expected_length} samples at a sampling rate of "
+                f"{self._sampling_rate} Hz, but there are {length} samples."
+            )
+
+    def _resolve_domain(self, domain_start: float = 0.0) -> Interval:
+        r"""Returns a resolved domain for the time series, given a domain start value.
+
+        Args:
+            domain_start: Absolute starting time offset (in seconds) of this signal. Defaults to :obj:`0.0`.
+
+        Returns:
+            An :obj:`Interval` object that defines the domain over which the
+            timeseries is defined.
+        """
 
         if not isinstance(domain_start, (int, float)):
             raise ValueError(
                 f"domain_start must be a number, got {type(domain_start)}."
             )
 
-        self._domain = Interval(
+        return Interval(
             start=domain_start,
-            end=domain_start + len(self) / sampling_rate,
+            end=domain_start + len(self) / self._sampling_rate,
         )
 
     @property
@@ -283,12 +323,14 @@ class RegularTimeSeries(ArrayDict):
         eps: float = 1e-9,
     ) -> tuple[int, float]:
         """Converts a timestamp to a sample index and its exact reconstructed time.
+
         Args:
             time: The timestamp to convert.
             eps: Tolerance for floating-point precision. If the calculated index
                 is within ``eps`` of an integer, it is snapped to that integer.
                 This prevents tiny precision errors (e.g., 3.999999999999999) from
                 causing off-by-one errors when applying ``math.ceil``.
+
         Returns:
             tuple[int, float]: A tuple containing:
                 * **index**: The calculated integer sample index within the array.
@@ -393,6 +435,13 @@ class RegularTimeSeries(ArrayDict):
             out.__dict__[key] = self.__dict__[key][start_id:end_id].copy()
 
         return out
+
+    def validate(self) -> None:
+        r"""Validates the object, raising errors if it is invalid."""
+
+        self._check_sampling_rate()
+        self._check_shapes()
+        self._check_domain()
 
     def to_irregular(self):
         r"""Converts the :obj:`RegularTimeSeries` object to an :obj:`IrregularTimeSeries` object.
@@ -500,7 +549,7 @@ class RegularTimeSeries(ArrayDict):
         r"""Loads the data object from an HDF5 file.
 
         Args:
-            file: HDF5 file.
+            file: HDF5 file or group.
 
         .. note::
             This method will load all data in memory, if you would like to use lazy
@@ -905,6 +954,22 @@ class LazyRegularTimeSeries(RegularTimeSeries):
 
         return out
 
+    def _check_shapes(self) -> None:
+        r"""Checks that all arrays and any pending slice are consistent."""
+        _check_lazy_element_shapes(
+            {key: self.__dict__[key] for key in self.keys()},
+            start_end_idx=self._lazy_ops.get("slice"),
+        )
+
+    def validate(self) -> None:
+        r"""Validates the object, raising errors if it is invalid."""
+
+        for key in self._unicode_keys:
+            if key not in self.keys():
+                raise ValueError(f"Unicode attribute {key} does not exist.")
+
+        super().validate()
+
     def to_hdf5(self, file):
         raise NotImplementedError("Cannot save a lazy array dict to hdf5.")
 
@@ -924,7 +989,7 @@ class LazyRegularTimeSeries(RegularTimeSeries):
         r"""Loads the data object from an HDF5 file.
 
         Args:
-            file: HDF5 file.
+            file: HDF5 file or group.
 
         .. code-block:: python
 
@@ -959,10 +1024,7 @@ class LazyRegularTimeSeries(RegularTimeSeries):
         obj._lazy_ops = {}
         obj._sampling_rate = float(attrs["sampling_rate"])
 
-        if not obj._sampling_rate > 0:
-            raise ValueError(
-                f"sampling_rate must be strictly positive, but got {obj._sampling_rate}."
-            )
+        obj._check_sampling_rate()
 
         try:
             obj._unicode_keys = attrs["_unicode_keys"].astype(str).tolist()

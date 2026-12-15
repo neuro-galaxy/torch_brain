@@ -12,7 +12,13 @@ import h5py
 import numpy as np
 
 from .arraydict import ArrayDict, LazyArrayDict  # noqa: F401
-from .interval import Interval, LazyInterval  # noqa: F401
+from .interval import (
+    _DOMAIN_TOLERANCE,
+    Interval,
+    LazyInterval,  # noqa: F401
+    _is_within_domain,
+    _validate_domain,
+)
 from .irregular_ts import IrregularTimeSeries, LazyIrregularTimeSeries  # noqa: F401
 from .regular_ts import LazyRegularTimeSeries, RegularTimeSeries  # noqa: F401
 from .serialization import _DEFAULT_SERIALIZE_FN_MAP
@@ -135,6 +141,50 @@ class Data:
         domain: Interval | Literal["auto"] | None = "auto",
         **kwargs,
     ):
+
+        self._domain = self._resolve_domain(domain, **kwargs)
+
+        for key, value in kwargs.items():
+            setattr(self, key, value)
+
+        # these variables will hold the original start and end times
+        # and won't be modified when slicing
+        # self.original_start = start
+        # self.original_end = end
+
+        # if any time-based attribute is present, start and end must be specified
+        # todo check domain, also check when a new attribute is set
+
+    def _check_domain(self) -> None:
+        r"""Checks the validity of the domain, if there is one, and that the domains of
+        all contained objects are within it. Raises an error if invalid."""
+        if self._domain is None:
+            return
+
+        _validate_domain(self._domain)
+
+        for key in self.keys():
+            value = getattr(self, key)
+            tolerance = _DOMAIN_TOLERANCE
+            if isinstance(value, RegularTimeSeries):
+                if value._maybe_first_dim() == 0:
+                    continue  # empty slices have a placeholder domain
+                # slicing shifts the domain to the next sample
+                tolerance += 1 / value.sampling_rate
+            elif not isinstance(value, (IrregularTimeSeries, Data)):
+                continue
+
+            if value.domain is not None and not _is_within_domain(
+                value.domain, self._domain, tolerance
+            ):
+                raise ValueError(
+                    f"The domain of '{key}' is not within the domain of the data object."
+                )
+
+    def _resolve_domain(
+        self, domain: Interval | Literal["auto"] | None = None, **kwargs
+    ) -> Interval | None:
+
         if domain == "auto":
             # the domain is the union of the domains of the time-based attributes,
             # or None if there are no such attributes
@@ -155,18 +205,7 @@ class Data:
         if domain is not None and not isinstance(domain, Interval):
             raise ValueError("domain must be an Interval object or None.")
 
-        self._domain = domain
-
-        for key, value in kwargs.items():
-            setattr(self, key, value)
-
-        # these variables will hold the original start and end times
-        # and won't be modified when slicing
-        # self.original_start = start
-        # self.original_end = end
-
-        # if any time-based attribute is present, start and end must be specified
-        # todo check domain, also check when a new attribute is set
+        return domain
 
     def __setattr__(self, name, value):
         if name != "_domain" and (
@@ -807,6 +846,26 @@ class Data:
             self.domain.materialize()
 
         return self
+
+    def validate(self) -> None:
+        r"""Validates the data object, raising error if it is invalid.
+
+        Any pending slices of lazy Interval and IrregularTimeSeries objects are
+        resolved, and certain components are materialized in the process:
+        - start and end for Interval objects
+        - timestamps for IrregularTimeSeries
+
+        .. note::
+            Contained objects that have a domain must be within the domain of the data
+            object. This is not required of :obj:`Interval` objects, as slicing keeps
+            intervals that only partially overlap with the slice.
+        """
+
+        for key in self.keys():
+            if isinstance(getattr(self, key), (Data, ArrayDict)):
+                getattr(self, key).validate()
+
+        self._check_domain()
 
 
 def _serialize(

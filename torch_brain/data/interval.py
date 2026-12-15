@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 import logging
+from typing import Literal
 
 import h5py
 import numpy as np
@@ -10,7 +11,14 @@ import pandas as pd
 from ._lazy_ops import _LazyOps, _UnresolvedLazyOps
 from .arraydict import ArrayDict
 from .typing import ArrayLike
-from .utils import _check_hdf5_object, _validate_select_by_mask_input
+from .utils import (
+    _check_hdf5_object,
+    _check_lazy_element_shapes,
+    _validate_select_by_mask_input,
+)
+
+# Tolerance (in seconds) when checking that times are within a domain.
+_DOMAIN_TOLERANCE = 1e-6
 
 
 class Interval(ArrayDict):
@@ -90,7 +98,7 @@ class Interval(ArrayDict):
         start: int | float | ArrayLike,
         end: int | float | ArrayLike,
         *,
-        timekeys=None,
+        timekeys: list[str] | None = None,
         **kwargs: ArrayLike,
     ):
         # we allow for scalar start and end, since it is common to have a single
@@ -103,7 +111,15 @@ class Interval(ArrayDict):
 
         super().__init__(start=start, end=end, **kwargs)
 
-        # time keys
+        self._init_timekeys(timekeys)
+
+    def _init_timekeys(self, timekeys: list[str] | None = None) -> None:
+        r"""Initializes the time keys for the time series.
+
+        Args:
+            timekeys: A list of time-based attribute names.
+        """
+
         if timekeys is None:
             timekeys = []
         if "start" not in timekeys:
@@ -111,9 +127,44 @@ class Interval(ArrayDict):
         if "end" not in timekeys:
             timekeys.append("end")
         for key in timekeys:
-            assert key in self.keys(), f"Time attribute {key} not found in data."
+            if key not in self.keys():
+                raise ValueError(f"Time attribute {key} not found in data.")
 
         self._timekeys = timekeys
+
+    def _check_start_end(self, which: Literal["start", "end", "both"] = "both") -> None:
+        r"""Checks the validity of the start and/or end attributes. Raises an error if invalid.
+
+        Args:
+            which: Which attribute to check the validity of: :obj:`'start'`, :obj:`'end': or
+                :obj:`'both':.
+        """
+
+        if which not in ["both", "start", "end"]:
+            raise ValueError(
+                f"'which' must be 'both', 'start' or 'end', but got {which}."
+            )
+
+        check_names = ["start", "end"] if which == "both" else [which]
+
+        for name in check_names:
+            value = self.__dict__[name]
+            if value.ndim != 1:
+                raise ValueError(f"{name} must be 1D.")
+            if np.isnan(value).any():
+                raise ValueError(f"{name} cannot contain NaNs.")
+            if value.dtype != np.float64:
+                logging.warning(
+                    f"Interval {name} is of type {value.dtype} not of type float64."
+                )
+
+        if which == "both":
+            start_length = len(self.__dict__["start"])
+            end_length = len(self.__dict__["end"])
+            if start_length != end_length:
+                raise ValueError(
+                    f"start and end must have the same length, but found {start_length} and {end_length}."
+                )
 
     def timekeys(self):
         r"""Returns a list of all time-based attributes."""
@@ -139,13 +190,7 @@ class Interval(ArrayDict):
         super().__setattr__(name, value)
 
         if name == "start" or name == "end":
-            value = self.__dict__[name]
-            assert value.ndim == 1, f"{name} must be 1D."
-            assert ~np.isnan(value).any(), f"{name} cannot contain NaNs."
-            if value.dtype != np.float64:
-                logging.warning(
-                    f"Interval {name} is of type {value.dtype} not of type float64."
-                )
+            self._check_start_end(which=name)
             # start or end have been updated, we no longer know whether it is sorted
             # or not
             self._sorted = None
@@ -604,6 +649,28 @@ class Interval(ArrayDict):
             start=all_starts, end=all_ends, timekeys=self.timekeys(), **kwargs
         )
 
+    def validate(self) -> None:
+        r"""Validates the object, raising errors if it is invalid."""
+
+        for key in self._timekeys:
+            if key not in self.keys():
+                raise ValueError(f"Time attribute {key} does not exist.")
+
+        if self._sorted:
+            start_not_sorted = (self.start[1:] < self.start[:-1]).any()
+            end_not_sorted = (self.end[1:] < self.end[:-1]).any()
+
+            if start_not_sorted and end_not_sorted:
+                raise ValueError("start and end are not sorted, but _sorted is True.")
+            elif start_not_sorted:
+                raise ValueError("start is not sorted, but _sorted is True.")
+            elif end_not_sorted:
+                raise ValueError("end is not sorted, but _sorted is True.")
+
+        self._check_start_end()
+
+        self._check_shapes()
+
     @classmethod
     def linspace(cls, start: float, end: float, steps: int):
         r"""Create a regular interval with a given number of samples.
@@ -756,7 +823,7 @@ class Interval(ArrayDict):
         r"""Loads the data object from an HDF5 file.
 
         Args:
-            file: HDF5 file.
+            file: HDF5 file or group.
 
         .. note::
             This method will load all data in memory, if you would like to use lazy
@@ -894,6 +961,71 @@ class Interval(ArrayDict):
 
         keep = out_starts <= out_ends
         return Interval(start=out_starts[keep], end=out_ends[keep])
+
+
+def _validate_domain(domain: Interval) -> None:
+    r"""Checks that a domain is a valid, sorted :obj:`Interval` without overlaps. Raises
+    an error if invalid.
+
+    Args:
+        domain: The domain to check.
+    """
+    if not isinstance(domain, Interval):
+        raise ValueError(f"domain must be an Interval object, got {type(domain)}.")
+
+    domain.validate()
+
+    if not domain.is_disjoint():
+        raise ValueError("The domain intervals must not be overlapping.")
+
+    if not domain.is_sorted():
+        raise ValueError("The domain should be sorted.")
+
+
+def _get_domain_gaps(
+    domain: Interval, tolerance: float = _DOMAIN_TOLERANCE
+) -> tuple[np.ndarray, np.ndarray]:
+    r"""Returns the start and end times of the gaps before, between and after the
+    intervals of a domain.
+
+    Args:
+        domain: A valid domain, i.e. sorted and without overlaps.
+        tolerance: Time (in seconds) by which each domain interval is extended on both
+            sides. Gaps that this closes are not returned. Defaults to
+            :obj:`_DOMAIN_TOLERANCE`.
+
+    Returns:
+        A tuple of two numpy arrays: the start and end times of the gaps.
+    """
+    starts = np.append(-np.inf, domain.end + tolerance)
+    ends = np.append(domain.start - tolerance, np.inf)
+    is_gap = starts < ends
+    gap_starts = starts[is_gap]
+    gap_ends = ends[is_gap]
+    return gap_starts, gap_ends
+
+
+def _is_within_domain(
+    intervals: Interval, domain: Interval, tolerance: float = _DOMAIN_TOLERANCE
+) -> bool:
+    r"""Returns :obj:`True` if all intervals are entirely within the domain.
+
+    Args:
+        intervals: The intervals to check.
+        domain: A valid domain, i.e. sorted and without overlaps.
+        tolerance: Time (in seconds) by which intervals can extend outside of the
+            domain. Defaults to :obj:`_DOMAIN_TOLERANCE`.
+
+    Returns:
+        :obj:`True` if all intervals are within the domain, :obj:`False` otherwise.
+    """
+    gap_starts, gap_ends = _get_domain_gaps(domain, tolerance)
+    # an interval overlaps with a gap if more gaps start before its end, than end
+    # before its start
+    num_started = np.searchsorted(gap_starts, intervals.end, side="left")
+    num_ended = np.searchsorted(gap_ends, intervals.start, side="right")
+    is_within_domain = bool((num_started == num_ended).all())
+    return is_within_domain
 
 
 class LazyInterval(Interval):
@@ -1130,6 +1262,42 @@ class LazyInterval(Interval):
 
         return out
 
+    def _check_shapes(self) -> None:
+        r"""Checks that all arrays and the pending selection are consistent, without
+        loading anything."""
+        lazy_ops = self._lazy_ops
+        if isinstance(lazy_ops, _LazyOps):
+            start_end_idx = lazy_ops.start_end_idx
+        else:
+            start_end_idx = None
+
+        _check_lazy_element_shapes(
+            {key: self.__dict__[key] for key in self.keys()},
+            start_end_idx=start_end_idx,
+            mask=lazy_ops.mask,
+        )
+
+    def validate(self) -> None:
+        r"""Validates the object, raising errors if it is invalid.
+
+        Resolves any pending slice, and loads start and end.
+        """
+
+        for key in self._unicode_keys:
+            if key not in self.keys():
+                raise ValueError(f"Unicode attribute {key} does not exist.")
+
+        # Check shapes before potentially loading start and end
+        self._check_shapes()
+        self._resolve_unresolved_slice()
+
+        # Trigger de-lazying, if applicable
+        self.start  # noqa: B018
+        if isinstance(self, LazyInterval):
+            super().validate()
+        else:
+            self.validate()
+
     def to_hdf5(self, file):
         raise NotImplementedError("Cannot save a lazy interval object to hdf5.")
 
@@ -1138,7 +1306,7 @@ class LazyInterval(Interval):
         r"""Loads the data object from an HDF5 file.
 
         Args:
-            file: HDF5 file.
+            file: HDF5 file or group.
 
         .. code-block:: python
 

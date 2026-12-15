@@ -9,7 +9,13 @@ import numpy as np
 import pandas as pd
 
 from .typing import ArrayLike
-from .utils import _check_hdf5_object, _size_repr, _validate_select_by_mask_input
+from .utils import (
+    _check_element_shapes,
+    _check_hdf5_object,
+    _check_lazy_element_shapes,
+    _size_repr,
+    _validate_select_by_mask_input,
+)
 
 
 class ArrayDict:
@@ -148,6 +154,15 @@ class ArrayDict:
 
         return out
 
+    def _check_shapes(self) -> None:
+        r"""Checks that all arrays share the same first dimension."""
+        _check_element_shapes({key: self.__dict__[key].shape for key in self.keys()})
+
+    def validate(self) -> None:
+        r"""Validates the object, raising errors if it is invalid."""
+
+        self._check_shapes()
+
     @classmethod
     def from_dataframe(cls, df, unsigned_to_long=True, **kwargs):
         r"""Creates an :obj:`ArrayDict` object from a pandas DataFrame.
@@ -270,7 +285,7 @@ class ArrayDict:
         r"""Loads the data object from an HDF5 file.
 
         Args:
-            file: HDF5 file.
+            file: HDF5 file or group.
 
         .. note::
             This method will load all data in memory, if you would like to use lazy
@@ -440,6 +455,22 @@ class LazyArrayDict(ArrayDict):
             out._lazy_ops["mask"][out._lazy_ops["mask"]] = mask
 
         return out
+
+    def _check_shapes(self) -> None:
+        r"""Checks all arrays and any pending mask are consistent."""
+        _check_lazy_element_shapes(
+            {key: self.__dict__[key] for key in self.keys()},
+            mask=self._lazy_ops.get("mask"),
+        )
+
+    def validate(self) -> None:
+        r"""Validates the object, raising errors if it is invalid."""
+
+        for key in self._unicode_keys:
+            if key not in self.keys():
+                raise ValueError(f"Unicode attribute {key} does not exist.")
+
+        super().validate()
 
     @classmethod
     def from_dataframe(cls, df, unsigned_to_long=True):
