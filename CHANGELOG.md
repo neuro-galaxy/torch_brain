@@ -32,7 +32,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Changed
 - Renamed `torch_brain.utils.bids._parse_participants_tsv` to `parse_participants_tsv` and `torch_brain.utils.split._get_integer_hash_from_string` to `get_integer_hash_from_string`, making them public
-- `brainsets prepare` now runs pipelines without inline dependencies (or with `--use-active-env`) using the current Python interpreter
+- `brainsets prepare` now runs pipelines without an inline metadata block (or with `--use-active-env`) using the current Python interpreter
 - `brainsets prepare` now pins VCS installs of `torch_brain` to the installed commit and installs local wheels/sdists as `<dist> @ <url>` when building isolated environments
 - `delattr` on `Data`, `ArrayDict`, `IrregularTimeSeries`, and `Interval` now raises `AttributeError` for `IrregularTimeSeries.timestamps` and `Interval.start`/`end`; deleting other registered timekeys auto-deregisters them
 - Moved collate utilities from `torch_brain.data.collate` to `torch_brain.batching`; the old module now raises a descriptive `ImportError` directing users to the new location ([#232](https://github.com/neuro-galaxy/torch_brain/pull/232))

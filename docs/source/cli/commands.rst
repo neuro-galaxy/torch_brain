@@ -171,9 +171,9 @@ Download and process a single brainset.
 ``--use-active-env``
 
     Run the pipeline in the current Python environment instead of an isolated ``uv``
-    environment, even if it declares inline dependencies. Useful offline (e.g. on HPC
-    clusters) when the dependencies are already installed. Pipelines without inline
-    dependencies always run in the current environment.
+    environment, even if it has an inline metadata block. Useful offline (e.g. on HPC
+    clusters) when the dependencies are already installed. Pipelines without an inline
+    metadata block always run in the current environment.
 
 .. rst-class:: cli-option
 

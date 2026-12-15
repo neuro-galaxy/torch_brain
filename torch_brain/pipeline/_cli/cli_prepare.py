@@ -3,7 +3,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, quote, urlparse
 from urllib.request import url2pathname
 
 import click
@@ -286,7 +286,21 @@ def _dist_in_dependencies(dist_name: str, dependencies: list[str]) -> bool:
     """Check if any dependency requirement is for the given distribution."""
     target = _normalize_dist_name(dist_name)
     for dep in dependencies:
-        match = re.match(r"\s*([A-Za-z0-9][A-Za-z0-9._-]*)", dep)
+        stripped = dep.strip()
+        if not stripped:
+            continue
+        if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*://", stripped):
+            parsed = urlparse(stripped)
+            egg = parse_qs(parsed.fragment).get("egg")
+            if egg:
+                candidate = egg[0]
+            else:
+                segment = parsed.path.rstrip("/").rsplit("/", 1)[-1]
+                candidate = segment.split("@", 1)[0].removesuffix(".git")
+            if candidate and _normalize_dist_name(candidate) == target:
+                return True
+            continue
+        match = re.match(r"([A-Za-z0-9][A-Za-z0-9._-]*)", stripped)
         if match and _normalize_dist_name(match.group(1)) == target:
             return True
     return False
@@ -358,19 +372,24 @@ def _detect_installation_url(dist_name: str) -> str | None:
     direct_url = json.loads(raw)
     url_info = direct_url.get("url", "")
     if len(url_info) > 0:
+        subdirectory = direct_url.get("subdirectory")
         if "vcs_info" in direct_url:
             # Pin the exact installed commit rather than a moving branch/tag
             vcs_info = direct_url["vcs_info"]
             vcs = vcs_info.get("vcs", "git")
             ref = vcs_info.get("commit_id") or vcs_info.get("requested_revision")
             spec = f"{vcs}+{url_info}@{ref}" if ref else f"{vcs}+{url_info}"
-            subdirectory = direct_url.get("subdirectory")
             if subdirectory:
                 spec += f"#subdirectory={subdirectory}"
             return spec
         if "archive_info" in direct_url:
             # Local or remote wheel/sdist
-            return f"{dist_name} @ {url_info}"
+            spec = f"{dist_name} @ {url_info}"
+            if subdirectory:
+                spec += f"#subdirectory={subdirectory}"
+            return spec
+        if subdirectory:
+            return f"{url_info.rstrip('/')}/{quote(subdirectory.strip('/'))}"
         return url_info
 
     return None

@@ -366,8 +366,16 @@ class TestPrepare:
                 {"url": "file:///sdists/plug_dist-1.0.tar.gz", "archive_info": {}},
                 "plug-dist @ file:///sdists/plug_dist-1.0.tar.gz",
             ),
+            (
+                {
+                    "url": "file:///sdists/mono.zip",
+                    "archive_info": {},
+                    "subdirectory": "packages/plug",
+                },
+                "plug-dist @ file:///sdists/mono.zip#subdirectory=packages/plug",
+            ),
         ],
-        ids=["pypi", "vcs", "vcs_subdir", "wheel", "sdist"],
+        ids=["pypi", "vcs", "vcs_subdir", "wheel", "sdist", "archive_subdir"],
     )
     def test_isolated_env_injects_torch_brain_and_plugin(
         self,
@@ -412,6 +420,30 @@ class TestPrepare:
         assert command[command.index("--with-editable") + 1] == src.as_uri()
         assert with_arg(command).split(",") == ["mne", "torch_brain==1.0"]
 
+    def test_isolated_env_local_dir_with_subdirectory(
+        self, make_package, set_entry_points, fake_distributions, tmp_path
+    ):
+        module = make_package("plug_dir_sub", ["foo"], inline_deps='"mne"')
+        set_entry_points(entry_point("myns", module))
+        repo = tmp_path / "mono"
+        pkg = repo / "packages" / "plug"
+        pkg.mkdir(parents=True)
+
+        dists = {
+            "torch_brain": None,
+            "plug-dist": {
+                "url": repo.as_uri(),
+                "dir_info": {"editable": True},
+                "subdirectory": "packages/plug",
+            },
+        }
+        with fake_distributions(dists):
+            result, command = run_prepare(tmp_path, "myns:foo")
+
+        assert result.exit_code == 0, result.output
+        assert command[command.index("--with-editable") + 1] == pkg.as_uri()
+        assert with_arg(command).split(",") == ["mne", "torch_brain==1.0"]
+
     def test_isolated_env_skips_dists_already_in_deps(
         self, make_package, set_entry_points, fake_distributions, tmp_path
     ):
@@ -426,6 +458,43 @@ class TestPrepare:
         assert result.exit_code == 0, result.output
         assert "Detected" not in result.output
         assert with_arg(command).split(",") == ["Plug_Dist>=1", "torch-brain"]
+
+    def test_isolated_env_recognizes_bare_vcs_url_overrides(
+        self, make_package, set_entry_points, fake_distributions, tmp_path
+    ):
+        bare_tb = "git+https://github.com/neuro-galaxy/torch_brain.git@other-branch"
+        bare_plug = "git+https://github.com/me/fork.git@v2#egg=plug_dist"
+        other_dep = "other_pkg @ git+https://github.com/neuro-galaxy/torch_brain.git"
+        module = make_package(
+            "plug_bare",
+            ["foo"],
+            inline_deps=f'"{bare_tb}", "{bare_plug}", "{other_dep}"',
+        )
+        set_entry_points(entry_point("myns", module))
+
+        with fake_distributions({"torch_brain": None, "plug-dist": None}):
+            result, command = run_prepare(tmp_path, "myns:foo")
+
+        assert result.exit_code == 0, result.output
+        assert "Detected" not in result.output
+        assert with_arg(command).split(",") == [bare_tb, bare_plug, other_dep]
+
+    def test_isolated_env_named_dep_url_does_not_false_match(
+        self, make_package, set_entry_points, fake_distributions, tmp_path
+    ):
+        other_dep = "other_pkg @ git+https://github.com/neuro-galaxy/torch_brain.git"
+        module = make_package("plug_nomatch", ["foo"], inline_deps=f'"{other_dep}"')
+        set_entry_points(entry_point("myns", module))
+
+        with fake_distributions({"torch_brain": None, "plug-dist": None}):
+            result, command = run_prepare(tmp_path, "myns:foo")
+
+        assert result.exit_code == 0, result.output
+        assert with_arg(command).split(",") == [
+            other_dep,
+            "torch_brain==1.0",
+            "plug-dist==1.0",
+        ]
 
     def test_duplicate_brainset_id_warns(
         self, make_package, set_entry_points, tmp_path
