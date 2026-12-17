@@ -153,7 +153,7 @@ class Data:
                     domain = domain | value_domain
 
         if domain is not None and not isinstance(domain, Interval):
-            raise ValueError("domain must be an Interval object.")
+            raise ValueError("domain must be an Interval object or None.")
 
         self._domain = domain
 
