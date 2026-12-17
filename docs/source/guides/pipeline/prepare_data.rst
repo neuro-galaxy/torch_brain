@@ -221,7 +221,6 @@ the expected outputs are ``cursor``.
         pos=...,
         vel=...,
         acc=...,
-        domain="auto"
     )
 
 **11. Extract Trial Information**
@@ -261,8 +260,6 @@ Add all the metadata and data objects to a :obj:`torch_brain.data.Data` object:
         # behavior
         trials=trials,
         cursor=cursor,
-        # domain
-        domain="auto",
     )
 
 **13. Split the data**
