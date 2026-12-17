@@ -151,6 +151,27 @@ ask for a review from either of @vinamarora8, @AlexandreAndre, or @milosobral,
 and they will tag the person appropriate to review your PR.
 
 
+## AI-Assisted Contributions
+
+AI coding tools and agents are welcome as long as a human contributor takes
+full ownership of the pull request:
+
+- **Disclose AI usage:** Note in the PR description whether AI tools were used
+  and at what level (e.g., none, minor assistance, or substantial generation).
+- **Understand every line:** You must be able to explain all changes, design
+  tradeoffs, and edge cases in code review without delegating explanations to
+  an agent.
+- **Verify locally first:** Run `ruff check .`, `ruff format --check .`,
+  `ty check`, and `pytest` locally before opening a PR (and for pipelines or
+  plugins, run `brainsets check` and a real sample recording). Do not rely on CI
+  or reviewers to debug unverified agent output.
+- **Keep PRs focused:** Unfocused drive-by refactors, speculative abstractions,
+  or unverified bulk PRs may be closed without review.
+
+Contributors using AI agents on this repository can point them to
+[`AGENTS.md`](AGENTS.md) for repo commands and invariants.
+
+
 ## Code style guidelines
 
 We want you to feel welcome to experiment, ask questions, and enjoy building

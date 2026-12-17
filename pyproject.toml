@@ -70,6 +70,7 @@ Documentation = "https://torch-brain.readthedocs.io/en/latest/"
 include = ["torch_brain*"]
 
 [tool.setuptools.package-data]
+"torch_brain" = [".agents/skills/**/*"]
 "torch_brain.pipeline" = ["brainsets-pipelines/**/*", "plugins.toml"]
 
 [project.scripts]
