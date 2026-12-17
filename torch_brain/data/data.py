@@ -32,8 +32,9 @@ class Data:
             spikes, lfp, units, trials, metadata).
         domain: An :obj:`Interval` specifying time domain of the data object.
             If ``"auto"``, the domain is computed as the union of the domains
-            of any time-based attributes.
-            Defaults to :obj:`None`.
+            of any time-based attributes, or set to :obj:`None` if there are no
+            such attributes.
+            Defaults to ``"auto"``.
 
     Example
 
@@ -131,19 +132,25 @@ class Data:
     def __init__(
         self,
         *,
-        domain: Interval | Literal["auto"] | None = None,
+        domain: Interval | Literal["auto"] | None = "auto",
         **kwargs,
     ):
         if domain == "auto":
-            # the domain is the union of the domains of the attributes
-            domain = Interval(np.array([]), np.array([]))
-            for _, value in kwargs.items():
-                if isinstance(value, (IrregularTimeSeries, RegularTimeSeries)):
-                    domain = domain | value.domain
+            # the domain is the union of the domains of the time-based attributes,
+            # or None if there are no such attributes
+            domain = None
+            for value in kwargs.values():
                 if isinstance(value, Interval):
-                    domain = domain | value
-                if isinstance(value, Data) and value.domain is not None:
-                    domain = domain | value.domain
+                    value_domain = value
+                elif isinstance(value, (IrregularTimeSeries, RegularTimeSeries, Data)):
+                    value_domain = value.domain
+                else:
+                    continue
+
+                if value_domain is not None:
+                    if domain is None:
+                        domain = Interval([], [])
+                    domain = domain | value_domain
 
         if domain is not None and not isinstance(domain, Interval):
             raise ValueError("domain must be an Interval object.")
