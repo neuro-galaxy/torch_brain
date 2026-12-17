@@ -90,7 +90,9 @@ If no options are provided, you will be prompted to enter the paths interactivel
 brainsets list
 --------------
 
-List all pipelines provided by the installed package.
+List available brainsets, grouped by source: built-in brainsets first, then one
+group per installed :doc:`plugin </guides/pipeline/plugins>`. Plugins that could not
+be loaded are listed at the bottom with the reason.
 
 **Usage**
 
@@ -115,8 +117,10 @@ Download and process a single brainset.
 
 ``BRAINSET``
 
-    Name of the brainset to prepare (see ``brainsets list``). When used with ``--local``,
-    this should be the path to a local pipeline directory.
+    Name of the brainset to prepare (see ``brainsets list``). Built-in brainsets are
+    addressed by their bare name (or ``torch_brain:<brainset_id>``), plugin brainsets
+    by ``<namespace>:<brainset_id>`` (e.g. ``my_ns:my_brainset``).
+    When used with ``--local``, this should be the path to a local pipeline directory.
 
 **Options**
 
@@ -154,7 +158,7 @@ Download and process a single brainset.
 
 ``--local``
 
-    Prepare a brainset from a local pipeline directory instead of the built-in registry.
+    Prepare a brainset from a local pipeline directory instead of an installed one.
 
 .. rst-class:: cli-option
 
@@ -166,7 +170,10 @@ Download and process a single brainset.
 
 ``--use-active-env``
 
-    Developer flag. Do not create an isolated environment for the pipeline.
+    Run the pipeline in the current Python environment instead of an isolated ``uv``
+    environment, even if it has an inline metadata block. Useful offline (e.g. on HPC
+    clusters) when the dependencies are already installed. Pipelines without an inline
+    metadata block always run in the current environment.
 
 .. rst-class:: cli-option
 

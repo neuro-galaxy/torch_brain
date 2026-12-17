@@ -9,8 +9,8 @@ from typing import Literal, get_args
 import numpy as np
 
 from torch_brain.data import Data, Interval
+from torch_brain.pipeline.config import get_processed_dir
 
-from ._utils import get_processed_dir
 from .dataset import Dataset
 from .mixins import MultiChannelDatasetMixin
 

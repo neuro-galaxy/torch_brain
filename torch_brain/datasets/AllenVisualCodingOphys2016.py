@@ -2,7 +2,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
 
-from ._utils import get_processed_dir
+from torch_brain.pipeline.config import get_processed_dir
+
 from .dataset import Dataset
 from .mixins import CalciumImagingDatasetMixin
 
