@@ -23,6 +23,27 @@ class TestBinSpikes:
             binned = bin_spikes(spikes, 2, 3.0, right=right, num_bins=num_bins)
             np.testing.assert_array_equal(binned, expected)
 
+    @pytest.mark.parametrize("num_bins", [0, -1])
+    @pytest.mark.parametrize("empty", [False, True])
+    def test_num_bins_must_be_positive(
+        self, simple_spikes_data: Data, num_bins: int, empty: bool
+    ) -> None:
+        spikes = simple_spikes_data.spikes
+        if empty:
+            spikes = spikes.slice(4.0, 5.0)
+            assert len(spikes) == 0
+
+        with pytest.raises(ValueError, match="num_bins"):
+            bin_spikes(spikes, 2, 1.0, num_bins=num_bins)
+
+    def test_num_bins_with_no_spikes(self, simple_spikes_data: Data) -> None:
+        spikes = simple_spikes_data.spikes.slice(4.0, 5.0)
+        assert len(spikes) == 0
+
+        binned = bin_spikes(spikes, 2, 1.0, num_bins=3, dtype=np.dtype(np.int16))
+        np.testing.assert_array_equal(binned, np.zeros((3, 2)))
+        assert binned.dtype == np.int16
+
     def test_num_bins_decimal_edges(self) -> None:
         spikes = IrregularTimeSeries(
             timestamps=np.arange(10) / 10, unit_index=[0] * 10, domain=Interval(0, 1)

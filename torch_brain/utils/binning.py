@@ -33,7 +33,7 @@ def bin_spikes(
             to the start if ``False``.
         eps: Small numerical margin used when inferring the number of bins.
         dtype: Data type of the output binned array. (default ``np.int32``)
-        num_bins: Return this many bins, padding or truncating as needed.
+        num_bins: Positive number of bins to return, padding or truncating as needed.
             If ``None``, infer the number of full bins from the spike domain.
             A fixed window ending at the domain end includes spikes there.
 
@@ -41,8 +41,11 @@ def bin_spikes(
         Binned spike counts with shape ``(T, N)``, where ``T`` is the number of
         time bins and ``N`` is ``num_units``.
     """
-    if num_bins is not None and (num_bins <= 0 or not len(spikes)):
-        return np.zeros((num_bins, num_units), dtype=dtype)
+    if num_bins is not None:
+        if num_bins <= 0:
+            raise ValueError("num_bins must be greater than 0")
+        if len(spikes) == 0:
+            return np.zeros((num_bins, num_units), dtype=dtype)
 
     start = spikes.domain.start[0]
     end = spikes.domain.end[-1]
