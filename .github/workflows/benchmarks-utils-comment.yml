@@ -1,0 +1,127 @@
+name: Benchmarks comment (utils)
+
+# Posts the report produced by "Benchmarks (utils)" as a PR comment.
+#
+# The benchmark itself runs PR code, so it cannot hold a write token: on fork PRs
+# GITHUB_TOKEN is read-only regardless of the permissions block, and the comment
+# step 403s. This workflow runs from the default branch instead, where the token
+# does have write access.
+#
+# IMPORTANT: this workflow must never check out or run PR code. It only downloads
+# the report artifact and calls the GitHub API; everything inside that artifact is
+# untrusted data.
+on:
+  workflow_run:
+    workflows: ["Benchmarks (utils)"]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: read
+  pull-requests: write
+  issues: write
+
+jobs:
+  comment:
+    runs-on: ubuntu-latest
+    if: ${{ github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'cancelled' }}
+    steps:
+      # The benchmark may have failed before writing a report, in which case there
+      # is no artifact and there is nothing to post.
+      - name: Download benchmark report
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: benchmark-report-utils
+          path: benchmark-report
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Upsert PR benchmark comment
+        if: ${{ !cancelled() && hashFiles('benchmark-report/benchmark-report.md') != '' }}
+        uses: actions/github-script@v7
+        env:
+          BENCHMARK_REPORT_PATH: benchmark-report/benchmark-report.md
+          PR_NUMBER_PATH: benchmark-report/pr-number.txt
+        with:
+          script: |
+            const fs = require("fs");
+            const marker = "<!-- benchmark-ci-report:utils -->";
+            const run = context.payload.workflow_run;
+
+            // The artifact was built by PR code: validate before using it.
+            const prNumberRaw = fs
+              .readFileSync(process.env.PR_NUMBER_PATH, "utf8")
+              .trim();
+            if (!/^[1-9][0-9]{0,8}$/.test(prNumberRaw)) {
+              core.setFailed(
+                `Invalid PR number in artifact: ${JSON.stringify(prNumberRaw)}`
+              );
+              return;
+            }
+            const issue_number = Number(prNumberRaw);
+
+            const { owner, repo } = context.repo;
+
+            // ... and check that the PR it names really is the one that was
+            // benchmarked, so a PR cannot make us comment on someone else's.
+            const { data: pull } = await github.rest.pulls.get({
+              owner,
+              repo,
+              pull_number: issue_number,
+            });
+            const headRepo = pull.head.repo && pull.head.repo.full_name;
+            if (
+              headRepo !== run.head_repository.full_name ||
+              pull.head.ref !== run.head_branch
+            ) {
+              core.setFailed(
+                `PR #${issue_number} (${headRepo}:${pull.head.ref}) does not match ` +
+                  `the benchmarked branch (${run.head_repository.full_name}:${run.head_branch}).`
+              );
+              return;
+            }
+
+            const baseRef = pull.base.ref;
+            const report = fs.readFileSync(process.env.BENCHMARK_REPORT_PATH, "utf8");
+
+            const body = `${marker}
+            ## Benchmark comparison vs ${baseRef} (torch_brain.utils)
+
+            Baseline: \`${baseRef}\` tip · Target: this PR merged into \`${baseRef}\`
+
+            ${report}
+            `;
+
+            const comments = await github.paginate(
+              github.rest.issues.listComments,
+              {
+                owner,
+                repo,
+                issue_number,
+                per_page: 100,
+              }
+            );
+
+            const existing = comments.find(
+              (comment) =>
+                comment.user.type === "Bot" &&
+                comment.body &&
+                comment.body.includes(marker)
+            );
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number,
+                body,
+              });
+            }

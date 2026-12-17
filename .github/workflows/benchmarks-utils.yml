@@ -9,10 +9,11 @@ on:
       - scripts/benchmarks/**
       - .github/workflows/benchmarks-utils.yml
 
+# This workflow runs PR code, so it only ever gets a read-only token. The benchmark
+# report is posted to the PR by .github/workflows/benchmarks-utils-comment.yml,
+# which runs on `workflow_run` and never executes PR code.
 permissions:
   contents: read
-  pull-requests: write
-  issues: write
 
 jobs:
   compare-with-base:
@@ -44,60 +45,21 @@ jobs:
         run: |
           python scripts/benchmarks/compare.py --suite utils --markdown benchmark-report.md HEAD^1 HEAD
 
-      - name: Upsert PR benchmark comment
+      # The PR number is written into the artifact: reading it back from
+      # github.event.workflow_run.pull_requests is unreliable for fork PRs.
+      - name: Collect benchmark report
         if: ${{ !cancelled() && hashFiles('benchmark-report.md') != '' }}
-        uses: actions/github-script@v7
         env:
-          BENCHMARK_REPORT_PATH: benchmark-report.md
-          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          mkdir -p benchmark-report
+          mv benchmark-report.md benchmark-report/benchmark-report.md
+          echo "$PR_NUMBER" > benchmark-report/pr-number.txt
+
+      - name: Upload benchmark report
+        if: ${{ !cancelled() && hashFiles('benchmark-report/benchmark-report.md') != '' }}
+        uses: actions/upload-artifact@v7
         with:
-          script: |
-            const fs = require("fs");
-            const marker = "<!-- benchmark-ci-report:utils -->";
-            const reportPath = process.env.BENCHMARK_REPORT_PATH;
-            const baseRef = process.env.BASE_REF;
-            const report = fs.readFileSync(reportPath, "utf8");
-
-            const body = `${marker}
-            ## Benchmark comparison vs ${baseRef} (torch_brain.utils)
-
-            Baseline: \`${baseRef}\` tip · Target: this PR merged into \`${baseRef}\`
-
-            ${report}
-            `;
-
-            const { owner, repo } = context.repo;
-            const issue_number = context.issue.number;
-
-            const comments = await github.paginate(
-              github.rest.issues.listComments,
-              {
-                owner,
-                repo,
-                issue_number,
-                per_page: 100,
-              }
-            );
-
-            const existing = comments.find(
-              (comment) =>
-                comment.user.type === "Bot" &&
-                comment.body &&
-                comment.body.includes(marker)
-            );
-
-            if (existing) {
-              await github.rest.issues.updateComment({
-                owner,
-                repo,
-                comment_id: existing.id,
-                body,
-              });
-            } else {
-              await github.rest.issues.createComment({
-                owner,
-                repo,
-                issue_number,
-                body,
-              });
-            }
+          name: benchmark-report-utils
+          path: benchmark-report/
+          retention-days: 7
