@@ -38,6 +38,9 @@ jobs:
         fi
         uv pip install --system "torch_brain @ git+${REPO_URL}@${REF}"
 
+    - name: Verify bundled skills
+      run: brainsets skill list
+
     - name: Configure brainsets
       run: brainsets config set --raw-dir data/raw --processed-dir data/processed
 

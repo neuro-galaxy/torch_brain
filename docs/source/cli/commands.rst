@@ -45,6 +45,12 @@ Command line interface for downloading and processing neural data with brainsets
 
     Download and process a single brainset.
 
+.. rst-class:: cli-option
+
+`brainsets skill`_
+
+    Inspect or install Agent Skills bundled with torch_brain.
+
 **Options**
 
 .. rst-class:: cli-option
@@ -264,3 +270,41 @@ Download and process a single brainset.
     Print debugging information.
 
 Any additional arguments are passed through to the pipeline.
+
+
+brainsets skill
+---------------
+
+Inspect or install Agent Skills bundled with ``torch_brain`` (such as guides for
+``torch_brain`` workflows and writing brainsets plugins).
+
+**Usage**
+
+.. code:: shell
+
+    brainsets skill [OPTIONS] COMMAND [ARGS]
+
+**Subcommands**
+
+.. rst-class:: cli-option
+
+``list``
+
+    List bundled Agent Skills and their descriptions.
+
+.. rst-class:: cli-option
+
+``show`` *NAME*
+
+    Print the ``SKILL.md`` contents for a bundled skill.
+
+.. rst-class:: cli-option
+
+``install`` *[NAMES...]*
+
+    Copy one or more bundled skills (or all of them by default) into
+    ``.agents/skills/``.
+
+    - ``--target`` *DIR*: install into a custom directory instead of ``.agents/skills``.
+    - ``--claude``: install into ``.claude/skills`` (for Claude Code).
+    - ``--force``: overwrite existing skill directories in the target.

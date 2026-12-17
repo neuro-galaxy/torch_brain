@@ -154,6 +154,17 @@ PyTorch.
 
 See [`examples/`](examples/) for simple and readable training implementations.
 
+## Using with AI coding agents
+
+`torch_brain` bundles Agent Skills for downstream workflows (`torch-brain-workflows`)
+and building brainsets plugins (`write-brainsets-plugin`). To copy them into your
+project:
+
+```bash
+brainsets skill install          # copies into .agents/skills/
+brainsets skill install --claude # copies into .claude/skills/
+```
+
 ## Contributing
 
 Contributions are welcome! Get started with:

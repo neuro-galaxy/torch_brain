@@ -6,6 +6,7 @@ from .cli_config import config
 from .cli_info import info
 from .cli_list import cli_list
 from .cli_prepare import prepare
+from .cli_skill import skill
 
 
 @click.group()
@@ -20,7 +21,7 @@ from .cli_prepare import prepare
 def cli():
     """
     Brainsets CLI\n
-    A command line interface for downloading and preparing brainsets.
+    A command line interface for brainsets pipelines, plugins, and Agent Skills.
 
     \b
     Documentation: https://torch-brain.readthedocs.io
@@ -34,6 +35,7 @@ cli.add_command(cli_list, name="list")
 cli.add_command(config)
 cli.add_command(info)
 cli.add_command(check)
+cli.add_command(skill)
 
 
 if __name__ == "__main__":
