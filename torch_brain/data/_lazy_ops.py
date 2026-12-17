@@ -30,7 +30,7 @@ class _LazyOps:
 
     start_end_idx: tuple[int, int] | None = None
     mask: np.ndarray | None = None
-    time_shift: float = 0
+    time_shift: float = 0.0
 
     def __post_init__(self):
         # Ensure end_idx >= start_idx. Clamp end_idx to start_idx if it is lower.
@@ -65,7 +65,7 @@ class _LazyOps:
         return replace(self, mask=new_mask)
 
     def narrow_index(
-        self, rel_start_idx: int, rel_end_idx: int, shift: float = 0
+        self, rel_start_idx: int, rel_end_idx: int, shift: float = 0.0
     ) -> _LazyOps:
         """Narrow the current selection to ``rel_start_idx:rel_end_idx``.
 
@@ -124,7 +124,7 @@ class _LazyOps:
         )
 
     def narrow_time(
-        self, start: float, end: float, shift: float = 0
+        self, start: float, end: float, shift: float = 0.0
     ) -> _UnresolvedLazyOps:
         r"""Narrow the selection via a time-slice.
 
@@ -196,7 +196,7 @@ class _UnresolvedLazyOps:
     start: float
     end: float
     mask: np.ndarray | None = None
-    time_shift: float = 0
+    time_shift: float = 0.0
 
     def resolve(self, start_idx: int, end_idx: int) -> _LazyOps:
         r"""Convert to a :obj:`_LazyOps`, given the start/end indices."""
@@ -207,7 +207,7 @@ class _UnresolvedLazyOps:
         )
 
     def narrow_time(
-        self, start: float, end: float, shift: float = 0
+        self, start: float, end: float, shift: float = 0.0
     ) -> _UnresolvedLazyOps:
         """Shrink the slice to ``start:end`` relative to ``self.time_shift``."""
         return replace(
