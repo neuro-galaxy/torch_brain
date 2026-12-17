@@ -72,11 +72,9 @@ data = Data(
     spikes=IrregularTimeSeries(  # event stream
         timestamps=[0.1, 0.2, 0.3, 2.1, 2.2, 2.3],
         unit_index=[0, 0, 1, 0, 1, 2],
-        domain="auto",
     ),
     lfp=RegularTimeSeries(raw=np.zeros((1000, 3)), sampling_rate=250.0),  # 4s @ 250Hz
     trials=Interval(start=[0.0, 1.0, 2.0], end=[1.0, 2.0, 3.0]),  # annotations
-    domain=Interval(0.0, 4.0),
 )
 ```
 
