@@ -688,7 +688,8 @@ class TestDeleteNestedAttribute:
             delattr(data.trials, "_timekeys")
 
 
-def test_data_auto_domain():
+@pytest.mark.parametrize("domain_kwargs", [{}, {"domain": "auto"}])
+def test_data_auto_domain(domain_kwargs):
     data = Data(
         session_id="session_0",
         spikes=IrregularTimeSeries(
@@ -712,11 +713,39 @@ def test_data_auto_domain():
             drifting_gratings_dir=[0, 45, 90],
         ),
         drifting_gratings_imgs=np.zeros((8, 3, 32, 32)),
-        domain="auto",
+        nested=Data(trials=Interval(start=[8.0], end=[9.0])),
+        **domain_kwargs,
     )
 
-    np.testing.assert_allclose(data.domain.start, np.array([0, 5]))
-    np.testing.assert_allclose(data.domain.end, np.array([4, 6]))
+    np.testing.assert_allclose(data.domain.start, np.array([0, 5, 8]))
+    np.testing.assert_allclose(data.domain.end, np.array([4, 6, 9]))
+
+
+@pytest.mark.parametrize("domain_kwargs", [{}, {"domain": "auto"}])
+def test_data_auto_domain_without_time_based_attributes(domain_kwargs):
+    data = Data(id="jenkins", nested=Data(age=5.0), **domain_kwargs)
+    assert data.domain is None
+
+    # the domain is only inferred at construction
+    with pytest.raises(ValueError, match="must have a domain"):
+        data.spikes = IrregularTimeSeries(timestamps=[0.0, 1.0, 2.0])
+
+
+def test_data_auto_domain_with_empty_interval():
+    # an empty Interval is still a time-based attribute, so the domain is not None
+    data = Data(trials=Interval(start=[], end=[]))
+    assert isinstance(data.domain, Interval)
+    assert len(data.domain) == 0
+
+
+def test_data_invalid_domain():
+    trials = Interval(start=[0.0], end=[1.0])
+
+    with pytest.raises(ValueError, match="must have a domain"):
+        Data(trials=trials, domain=None)
+
+    with pytest.raises(ValueError, match="domain must be an Interval"):
+        Data(trials=trials, domain=5)  # ty: ignore[invalid-argument-type]
 
 
 def test_data_save(tmp_path):
