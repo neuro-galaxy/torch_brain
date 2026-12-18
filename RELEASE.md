@@ -11,7 +11,7 @@ git push origin vX.Y.Z
 ```
 
 3. Monitor the GitHub Actions workflow to ensure the build and publish succeed.
-4. Add a GitHub Release with a small description of changes from the Conventional Commit log since the last release (see [commit message guidelines](howto/MAINTAIN.md#commit-messages)).
+4. Add a GitHub Release with a small description of changes from the Conventional Commit log since the last release (see [commit message guidelines](howto/MAINTAIN.md#commit-messages)). Cover user-facing changes and leave out documentation-only changes. Include all breaking changes (commits marked `!`), whatever their type.
 
 **Note:** Tags must start with "v" for the publishing GitHub Action to begin.
 
