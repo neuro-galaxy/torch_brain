@@ -5,6 +5,44 @@ import h5py
 import numpy as np
 
 
+def _convert_timekey_data_to_float64_array(data: np.ndarray, name: str) -> np.ndarray:
+    r"""Convert time-based data to a float64 array, refusing values it would round.
+
+    Some values cannot be represented exactly as float64, e.g. integers beyond
+    :math:`\pm 2^{53}`, or extended-precision ``np.longdouble`` values on platforms
+    that support them. To catch these, the converted array is cast back to the
+    input dtype and compared with the input; any mismatch raises an error.
+
+    Args:
+        data: Time values to convert.
+        name: Name of the time-based attribute, used in the error message.
+
+    Returns:
+        float64 array, returned as is if it already is one.
+
+    Raises:
+        ValueError: If any value of ``data`` changes when converted to float64.
+    """
+
+    data = np.asarray(data)
+    if data.dtype == np.float64:
+        return data
+
+    converted = data.astype(np.float64)
+
+    with np.errstate(invalid="ignore"):
+        round_trip = converted.astype(data.dtype)
+    mismatch = (round_trip != data) & ~np.isnan(converted)
+    if mismatch.any():
+        raise ValueError(
+            f"Time attribute '{name}' has values that cannot be represented exactly "
+            "as float64 (e.g., integers beyond ±2**53 or extended-precision floats). "
+            "Convert the data to float64 seconds before adding it as a timekey."
+        )
+
+    return converted
+
+
 def _size_repr(key: Any, value: Any, indent: int = 0, first_dim: int = None) -> str:
     pad = " " * indent
     if isinstance(value, np.ndarray):
