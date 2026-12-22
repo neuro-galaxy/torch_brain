@@ -146,7 +146,7 @@ def extract_source(commit: str) -> str:
     # pulling in the real package's __init__.py and its heavy deps.
     pkg_init = os.path.join(tmpdir, "torch_brain", "__init__.py")
     with open(pkg_init, "w") as f:
-        f.write("")
+        f.write('__version__ = "unknown"\n')
 
     return tmpdir
 
