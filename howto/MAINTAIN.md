@@ -20,7 +20,7 @@ is not, feel free to edit the title yourself.
 
 ### Commit message / PR title format recommendation
 
-Full description in [conventional commits](https://www.conventionalcommits.org/en/v1.0.0/).
+Full description in [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/).
 Here is a TLDR. The title should look like:
 
 ```
@@ -42,3 +42,4 @@ Here is a TLDR. The title should look like:
 | `tests`    | adding or changing tests                     | no             |
 | `chore`    | CI, deps, packaging, repo housekeeping       | no             |
 
+**Note:** Commits marked `!` always go in the release notes, regardless of type.
