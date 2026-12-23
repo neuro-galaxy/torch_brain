@@ -562,6 +562,34 @@ def test_lazy_irregular_timeseries_slice_start_after_end(test_filepath):
         assert lazy.values.shape == (0,)
 
 
+def test_lazy_irregular_timeseries_does_not_load_timestamp_indices(test_filepath):
+    data = IrregularTimeSeries(
+        timestamps=np.arange(0.0, 10.0, 0.5),
+        values=np.arange(20),
+        unit_index=np.arange(20) % 3,
+        domain="auto",
+    )
+    mask = data.unit_index != 1
+    expected = data.select_by_mask(mask).slice(2.2, 7.7)
+
+    with h5py.File(test_filepath, "w") as f:
+        data.to_hdf5(f)
+
+    with h5py.File(test_filepath, "r") as f:
+        lazy = LazyIrregularTimeSeries.from_hdf5(f)
+        assert isinstance(lazy._timestamp_indices_1s, h5py.Dataset)
+
+        masked = lazy.select_by_mask(mask)
+        assert isinstance(masked._timestamp_indices_1s, h5py.Dataset)
+
+        sliced = masked.slice(2.2, 7.7)
+        assert isinstance(sliced._timestamp_indices_1s, h5py.Dataset)
+
+        np.testing.assert_array_equal(sliced.values, expected.values)
+        np.testing.assert_array_equal(sliced.unit_index, expected.unit_index)
+        np.testing.assert_allclose(sliced.timestamps, expected.timestamps)
+
+
 def test_irregular_set_domain():
     data = IrregularTimeSeries(
         unit_index=np.array([0, 0, 1, 0, 1, 2]),
