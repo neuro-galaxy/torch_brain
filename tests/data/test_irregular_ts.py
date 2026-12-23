@@ -458,7 +458,7 @@ def test_irregular_select_by_mask_preserves_private_attrs():
 
     result = data.select_by_mask(data.unit_index != 1)
 
-    assert result.timekeys() == ["timestamps", "go_cue_time"]
+    assert result.timekeys() == ("timestamps", "go_cue_time")
     assert result._sorted is True
     np.testing.assert_array_equal(result.domain.start, data.domain.start)
     np.testing.assert_array_equal(result.domain.end, data.domain.end)
@@ -486,7 +486,7 @@ def test_lazy_irregular_select_by_mask_preserves_private_attrs(test_filepath):
         result = data.select_by_mask(mask)
 
         assert result._sorted is True
-        assert result.timekeys() == ["timestamps", "go_cue_time"]
+        assert result.timekeys() == ("timestamps", "go_cue_time")
         np.testing.assert_array_equal(result.domain.start, data.domain.start)
         np.testing.assert_array_equal(result.domain.end, data.domain.end)
 
@@ -593,6 +593,65 @@ def test_irregular_set_domain():
     data.domain = Interval(start=0.2, end=0.4)
     np.testing.assert_allclose(data.domain.start, np.array([0.2]))
     np.testing.assert_allclose(data.domain.end, np.array([0.4]))
+
+
+def test_irregular_timeseries_timekeys_are_tuple(test_filepath):
+    data = IrregularTimeSeries(
+        timestamps=np.array([0.1, 0.2]),
+        spike_peak_time=np.array([0.11, 0.23]),
+        timekeys=["timestamps"],
+        domain="auto",
+    )
+    assert data.timekeys() == ("timestamps",)
+
+    data.register_timekey("spike_peak_time")
+    assert data.timekeys() == ("timestamps", "spike_peak_time")
+
+    with h5py.File(test_filepath, "w") as f:
+        data.to_hdf5(f)
+    with h5py.File(test_filepath, "r") as f:
+        lazy_data = LazyIrregularTimeSeries.from_hdf5(f)
+        assert lazy_data.timekeys() == ("timestamps", "spike_peak_time")
+
+    del data.spike_peak_time
+    assert data.timekeys() == ("timestamps",)
+
+
+def test_irregular_timeseries_slice_keeps_keys_as_tuple(test_filepath):
+    data = IrregularTimeSeries(
+        timestamps=np.array([0.1, 0.2]),
+        spike_peak_time=np.array([0.11, 0.23]),
+        label=np.array(["a", "b"]),
+        timekeys=["timestamps", "spike_peak_time"],
+        domain="auto",
+    )
+    sliced = data.slice(0.0, 0.15)
+    assert sliced.timekeys() == ("timestamps", "spike_peak_time")
+
+    sliced.new_time = sliced.timestamps.copy()
+    sliced.register_timekey("new_time")
+    assert sliced.timekeys() == ("timestamps", "spike_peak_time", "new_time")
+    assert data.timekeys() == ("timestamps", "spike_peak_time")
+
+    with h5py.File(test_filepath, "w") as f:
+        data.to_hdf5(f)
+
+    del data
+
+    with h5py.File(test_filepath, "r") as f:
+        lazy_data = LazyIrregularTimeSeries.from_hdf5(f)
+        assert lazy_data.timekeys() == ("timestamps", "spike_peak_time")
+        assert lazy_data._unicode_keys == ("label",)
+
+        sliced = lazy_data.slice(0.0, 0.15)
+        assert isinstance(sliced, LazyIrregularTimeSeries)
+        assert sliced.timekeys() == ("timestamps", "spike_peak_time")
+        assert sliced._unicode_keys == ("label",)
+
+        sliced.new_time = sliced.timestamps.copy()
+        sliced.register_timekey("new_time")
+        assert sliced.timekeys() == ("timestamps", "spike_peak_time", "new_time")
+        assert lazy_data.timekeys() == ("timestamps", "spike_peak_time")
 
 
 class TestIrregularTimeSeriesCoercion:

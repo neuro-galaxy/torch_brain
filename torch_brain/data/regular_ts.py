@@ -751,7 +751,7 @@ class LazyRegularTimeSeries(RegularTimeSeries):
     """
 
     _lazy_ops: dict
-    _unicode_keys: list[str]
+    _unicode_keys: tuple[str, ...]
 
     def __init__(self, **kwargs):
         raise NotImplementedError(
@@ -965,8 +965,8 @@ class LazyRegularTimeSeries(RegularTimeSeries):
             )
 
         try:
-            obj._unicode_keys = attrs["_unicode_keys"].astype(str).tolist()
+            obj._unicode_keys = tuple(attrs["_unicode_keys"].astype(str).tolist())
         except KeyError:
-            obj._unicode_keys = []  # for backwards compatibility
+            obj._unicode_keys = ()  # for backwards compatibility
 
         return obj
