@@ -35,14 +35,19 @@ class IrregularTimeSeries(ArrayDict):
     Args:
         timestamps: an array-like of timestamps of shape (N,).
         timekeys: a list of strings that specify which attributes are time-based
-            attributes, this ensures that these attributes are updated appropriately
-            when slicing.
+            attributes. This ensures that these attributes are updated appropriately
+            when slicing. :obj:`"timestamps"` is always included.
         domain: an :obj:`Interval` object that defines the domain over which the
             timeseries is defined. If set to :obj:`"auto"`, the domain will be
             automatically the interval defined by the minimum and maximum timestamps.
             (default `"auto"`)
         **kwargs: array-like objects (e.g. numpy arrays, lists or tuples) that share
             the same first dimension N. Each value is cast to a numpy array internally.
+
+    .. note::
+        All time-based attributes are expected to be absolute times in seconds. They
+        must be on the same clock as the rest of the data, since slicing may shift
+        them to the new start time. Validation will probably not catch this type of error.
 
     Example
 
@@ -116,7 +121,13 @@ class IrregularTimeSeries(ArrayDict):
         return self._timekeys
 
     def register_timekey(self, timekey: str):
-        r"""Registers a new time-based attribute."""
+        r"""Registers a new time-based attribute.
+
+        Args:
+            timekey: Name of an existing attribute. It must contain absolute times in
+                seconds, on the same clock as the rest of the data, as slicing may
+                shift it to a new start time.
+        """
         if timekey not in self.keys():
             raise ValueError(f"'{timekey}' cannot be found in \n {self}.")
         if timekey not in self._timekeys:

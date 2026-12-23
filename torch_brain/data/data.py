@@ -159,8 +159,11 @@ class Data:
         # todo check domain, also check when a new attribute is set
 
     def _check_domain(self) -> None:
-        r"""Checks the validity of the domain, if there is one, and that the domains of
-        all contained objects are within it. Raises an error if invalid."""
+        r"""Checks the validity of the domain, if there is one.
+
+        Raises an error if invalid. Warns if the domain of any contained object is not within it.
+        This is not an error, as it can be intentional.
+        """
         if self._domain is None:
             return
 
@@ -180,8 +183,9 @@ class Data:
             if value.domain is not None and not _is_within_domain(
                 value.domain, self._domain, tolerance
             ):
-                raise ValueError(
-                    f"The domain of '{key}' is not within the domain of the data object."
+                logger.warning(
+                    f"The domain of '{key}' extends beyond the domain of the data object. "
+                    "This may be intentional."
                 )
 
     def _check_split_domains(self) -> None:
@@ -195,7 +199,7 @@ class Data:
 
         for key, split in splits.items():
             if self._domain is not None and not _is_within_domain(split, self._domain):
-                logger.warning(f"{key} is not within the domain of the data object.")
+                logger.warning(f"{key} extends beyond the domain of the data object.")
 
         for (key, split), (other_key, other_split) in combinations(splits.items(), 2):
             if _has_overlap(split, other_split):
@@ -897,12 +901,17 @@ class Data:
         - timestamps for IrregularTimeSeries
 
         .. note::
-            Contained objects that have a domain must be within the domain of the data
-            object. This is not required of :obj:`Interval` objects, as slicing keeps
-            intervals that only partially overlap with the slice.
+            A warning is logged if the domain of a contained object is not within the
+            domain of the data object, as this may be intentional. This is not checked
+            for :obj:`Interval` objects, as slicing keeps intervals that only partially
+            overlap with the slice.
 
-            A warning is logged if the train, valid and test domains overlap, or are not
-            within the domain of the data object.
+            A warning is also logged if the train, valid and test domains overlap, or
+            are not within the domain of the data object.
+
+            The values of other time-based attributes (:obj:`timekeys`) are not checked.
+            These must be absolute times in seconds, on the same clock as the rest of
+            the data.
         """
 
         for key in self.keys():

@@ -32,9 +32,15 @@ class Interval(ArrayDict):
         start: an array-like of start times of shape (N,) or a float.
         end: an array-like of end times of shape (N,) or a float.
         timekeys: a list of strings that specify which attributes are time-based
-            attributes.
+            attributes. This ensures that these attributes are updated appropriately
+            when slicing. :obj:`"start"` and :obj:`"end"` are always included.
         **kwargs: array-like objects (e.g. numpy arrays, lists or tuples) that share
             the same first dimension N. Each value is cast to a numpy array internally.
+
+    .. note::
+        All time-based attributes are expected to be absolute times in seconds. They
+        must be on the same clock as the rest of the data, since slicing may shift
+        them to the new start time. Validation will probably not catch this type of error.
 
     Example
 
@@ -183,7 +189,13 @@ class Interval(ArrayDict):
         return self._timekeys
 
     def register_timekey(self, timekey: str):
-        r"""Register a new time-based attribute."""
+        r"""Register a new time-based attribute.
+
+        Args:
+            timekey: Name of an existing attribute. It must contain absolute times in
+                seconds, on the same clock as the rest of the data, as slicing may
+                shift it to a new start time.
+        """
         if timekey not in self.keys():
             raise ValueError(f"'{timekey}' cannot be found in \n {self}.")
         if timekey not in self._timekeys:
@@ -1021,8 +1033,8 @@ def _get_domain_gaps(
 
 def _has_overlap(intervals: Interval, other: Interval) -> bool:
     r"""Returns :obj:`True` if any of the intervals overlap with any of the other ones, by
-    more than :obj:`_DOMAIN_TOLERANCE`. 
-    
+    more than :obj:`_DOMAIN_TOLERANCE`.
+
     Does not require intervals to be sorted.
 
     Args:

@@ -585,7 +585,7 @@ def test_lazy_validate_resolves_pending_slice(test_filepath, name):
 
 
 @pytest.mark.parametrize(
-    "start, end, is_valid",
+    "start, end, is_within",
     [
         ([0.0], [10.0], True),
         ([1.0], [9.0], True),  # same as contained object
@@ -597,7 +597,7 @@ def test_lazy_validate_resolves_pending_slice(test_filepath, name):
     ],
 )
 @pytest.mark.parametrize("name", ["irregular", "regular", "nested"])
-def test_validate_contained_domains(name, start, end, is_valid):
+def test_validate_contained_domains_warns(caplog, name, start, end, is_within):
     value = {
         "irregular": IrregularTimeSeries([1.0, 9.0], domain=Interval(1.0, 9.0)),
         "regular": RegularTimeSeries(
@@ -607,16 +607,19 @@ def test_validate_contained_domains(name, start, end, is_valid):
     }[name]
     data = Data(domain=Interval(np.array(start), np.array(end)), **{name: value})
 
-    if is_valid:
+    with caplog.at_level(logging.WARNING):
         data.validate()
+    if is_within:
+        assert caplog.text == ""
     else:
-        with pytest.raises(ValueError, match=f"domain of '{name}' is not within"):
-            data.validate()
+        assert len(caplog.records) == 1
+        assert f"domain of '{name}' extends beyond the domain" in caplog.text
+        assert "may be intentional" in caplog.text
 
 
 @pytest.mark.parametrize("lazy", [False, True])
 @pytest.mark.parametrize("reset_origin", [False, True])
-def test_validate_after_data_slice(test_filepath, lazy, reset_origin):
+def test_validate_after_data_slice(test_filepath, caplog, lazy, reset_origin):
     starts = np.arange(10.0)
     data = Data(
         spikes=IrregularTimeSeries(starts, domain=Interval(0.0, 10.0)),
@@ -636,23 +639,25 @@ def test_validate_after_data_slice(test_filepath, lazy, reset_origin):
         sliced = loaded_data.slice(3.33, 7.77, reset_origin=reset_origin)
         sliced.validate()
         sliced.slice(0.51, 2.22, reset_origin=reset_origin).validate()
+    assert caplog.text == ""
 
 
 def test_save_validates(tmp_path):
     path = tmp_path / "data.h5"
     data = Data(
         spikes=IrregularTimeSeries([0.0, 1.0, 2.0]),
-        domain=Interval(0.0, 1.0),
+        domain=Interval(0.0, 2.0),
     )
-    with pytest.raises(ValueError, match="domain of 'spikes' is not within"):
-        data.save(path)
+    data_invalid = copy.deepcopy(data)
+    data_invalid.spikes.domain = Interval(0.0, 1.0)
+    with pytest.raises(ValueError, match="1 out of 3 timestamps are outside"):
+        data_invalid.save(path)
     assert not path.exists()
 
     # an existing file is not overwritten by invalid data
-    data_valid = Data(spikes=data.spikes, domain=Interval(0.0, 2.0))
-    data_valid.save(path)
-    with pytest.raises(ValueError, match="domain of 'spikes' is not within"):
-        data.save(path)
+    data.save(path)
+    with pytest.raises(ValueError, match="1 out of 3 timestamps are outside"):
+        data_invalid.save(path)
     with Data.load(path) as loaded_data:
         assert len(loaded_data.spikes) == 3
 
@@ -692,7 +697,7 @@ def test_validate_unicode_keys(test_filepath, name):
         (([], []), ([2.0], [4.0]), None),
         (([0.0], [6.0]), ([5.0], [10.0]), "train_domain and valid_domain overlap"),
         (([0.0], [10.0]), ([4.0], [5.0]), "train_domain and valid_domain overlap"),
-        (([0.0], [6.0]), ([6.0], [11.0]), "valid_domain is not within the domain"),
+        (([0.0], [6.0]), ([6.0], [11.0]), "valid_domain extends beyond the domain"),
     ],
 )
 def test_validate_split_domains_warns(caplog, train, valid, expected):
