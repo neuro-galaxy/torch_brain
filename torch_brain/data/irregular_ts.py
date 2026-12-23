@@ -520,21 +520,29 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
 
                 # store it in memory now that it is loaded
                 self.__dict__[name] = out
+                if name == "timestamps":
+                    self._remove_timestamp_indices()
 
             # if all attributes are loaded, we can remove the lazy flag
             all_loaded = all(
                 isinstance(self.__dict__[key], np.ndarray) for key in self.keys()
             )
             if all_loaded:
+                # delete unnecessary attributes
+                self._remove_timestamp_indices()
+                del self._lazy_ops, self._unicode_keys
                 # simply change classes
                 self.__class__ = IrregularTimeSeries
-                # delete unnecessary attributes
-                del self._lazy_ops, self._unicode_keys
-                if hasattr(self, "_timestamp_indices_1s"):
-                    del self._timestamp_indices_1s, self._timestamp_indices_1s_t0
 
             return out
         return super().__getattribute__(name)
+
+    def _remove_timestamp_indices(self) -> None:
+        """Remove the 1s timestamp indices when they are no longer needed."""
+
+        assert isinstance(self.__dict__["timestamps"], np.ndarray)
+        self.__dict__.pop("_timestamp_indices_1s", None)
+        self.__dict__.pop("_timestamp_indices_1s_t0", None)
 
     def select_by_mask(self, mask: ArrayLike):
         r"""Index all arrays with a boolean mask and return a copy.
@@ -562,11 +570,13 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
 
         out = self.__class__.__new__(self.__class__)
         for key, value in self.__dict__.items():
-            if key.startswith("_"):
-                out.__dict__[key] = copy.deepcopy(value)
-            elif isinstance(value, h5py.Dataset):
+            if isinstance(value, h5py.Dataset):
                 # mask will be applied lazily on attribute access via _lazy_ops
                 out.__dict__[key] = value
+            elif key.startswith("_"):
+                if key == "_lazy_ops":
+                    continue
+                out.__dict__[key] = copy.deepcopy(value)
             elif isinstance(value, np.ndarray):
                 out.__dict__[key] = value[mask].copy()
             else:
@@ -615,6 +625,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
         if self._lazy_ops.mask is not None:
             timestamps = timestamps[self._lazy_ops.mask]
         self.__dict__["timestamps"] = timestamps - self._lazy_ops.time_shift
+        self._remove_timestamp_indices()
 
     def slice(self, start: float, end: float, reset_origin: bool = True):
         out = self.__class__.__new__(self.__class__)
@@ -700,7 +711,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
             if key == "domain":
                 obj.__dict__["_domain"] = Interval.from_hdf5(file[key])
             elif key == "timestamp_indices_1s":
-                obj.__dict__["_timestamp_indices_1s"] = value[:]
+                obj.__dict__["_timestamp_indices_1s"] = value
             else:
                 obj.__dict__[key] = value
             if key in missing_keys:
