@@ -1583,3 +1583,135 @@ class TestIntervalCoercion:
         assert isinstance(data.end, np.ndarray)
         assert isinstance(data.go_cue_time, np.ndarray)
         np.testing.assert_array_equal(data.start, np.array([0.0, 1.0, 2.0]))
+
+
+def test_interval_timekeys_converted_to_float64():
+    data = Interval(
+        start=[0, 1, 2],
+        end=[1, 2, 3],
+        go_cue_time=[1, 2, 3],
+        trial_id=[0, 1, 2],
+        timekeys=["go_cue_time"],
+    )
+    for key in data.timekeys():
+        assert getattr(data, key).dtype == np.float64
+    assert data.trial_id.dtype == np.int64
+
+    for key in data.timekeys():
+        setattr(data, key, np.array([2, 3, 4]))
+        assert getattr(data, key).dtype == np.float64
+
+
+def test_interval_register_timekey_converts_to_float64():
+    data = Interval(start=[0, 1, 2], end=[1, 2, 3], go_cue_time=[1, 2, 3])
+    data.register_timekey("go_cue_time")
+    assert data.go_cue_time.dtype == np.float64
+    np.testing.assert_allclose(data.go_cue_time, [1.0, 2.0, 3.0])
+
+
+def test_lazy_interval_register_loaded_timekey_converts_to_float64(test_filepath):
+    data = Interval(
+        start=[0, 1, 2],
+        end=[1, 2, 3],
+        go_cue_time=[1, 2, 3],
+        trial_id=[0, 1, 2],
+    )
+    with h5py.File(test_filepath, "w") as f:
+        data.to_hdf5(f)
+
+    with h5py.File(test_filepath, "r") as f:
+        data = LazyInterval.from_hdf5(f)
+        data.go_cue_time  # noqa: B018  # load
+        data.register_timekey("go_cue_time")
+
+        assert data.__dict__["go_cue_time"].dtype == np.float64
+        assert isinstance(data.__dict__["trial_id"], h5py.Dataset)
+
+        sliced = data.slice(1.0, 2.0)
+        np.testing.assert_allclose(sliced.go_cue_time, [1.0])
+
+
+def test_lazy_interval_register_unloaded_timekey_requires_float64(test_filepath):
+    data = Interval(
+        start=[0, 1, 2],
+        end=[1, 2, 3],
+        go_cue_time=[1, 2, 3],
+        stim_time=[1.0, 2.0, 3.0],
+    )
+    with h5py.File(test_filepath, "w") as f:
+        data.to_hdf5(f)
+
+    with h5py.File(test_filepath, "r") as f:
+        data = LazyInterval.from_hdf5(f)
+
+        with pytest.raises(ValueError, match="not been loaded"):
+            data.register_timekey("go_cue_time")
+        assert "go_cue_time" not in data.timekeys()
+        assert isinstance(data.__dict__["go_cue_time"], h5py.Dataset)
+
+        data.register_timekey("stim_time")
+        assert "stim_time" in data.timekeys()
+        assert isinstance(data.__dict__["stim_time"], h5py.Dataset)
+        assert data.stim_time.dtype == np.float64
+
+
+def test_interval_int_timekeys_beyond_float64_precision_raise():
+    too_big = 2**53 + 3  # rounds to 2**53 + 4 in float64
+    match = r"2\*\*53"
+
+    with pytest.raises(ValueError, match=match):
+        Interval(start=0, end=too_big)
+    with pytest.raises(ValueError, match=match):
+        Interval(start=np.array([-too_big]), end=np.array([0]))
+
+    with pytest.raises(ValueError, match=match):
+        Interval(
+            start=[0, 1], end=[1, 2], go_cue_time=[0, too_big], timekeys=["go_cue_time"]
+        )
+
+    data = Interval(start=[0, 1], end=[1, 2], go_cue_time=[0, too_big])
+    with pytest.raises(ValueError, match=match):
+        data.end = np.array([1, too_big])
+    np.testing.assert_array_equal(data.end, [1.0, 2.0])
+
+    with pytest.raises(ValueError, match=match):
+        data.register_timekey("go_cue_time")
+    assert "go_cue_time" not in data.timekeys()
+    assert data.go_cue_time[1] == too_big
+
+
+def test_interval_uint64_timekeys_beyond_float64_range_raise():
+    too_big = 2**64 - 1
+    with pytest.raises(ValueError, match=r"2\*\*53"):
+        Interval(start=np.array([0], dtype=np.uint64), end=np.array([too_big]))
+
+
+@pytest.mark.skipif(
+    np.finfo(np.longdouble).nmant <= np.finfo(np.float64).nmant,
+    reason="longdouble has no more precision than float64 on this platform",
+)
+def test_interval_longdouble_timekeys_beyond_float64_precision_raise():
+    will_round = np.longdouble(2**53 + 3)  # exact in longdouble, rounds in float64
+
+    with pytest.raises(ValueError, match="exactly"):
+        Interval(start=np.array([0, 1], dtype=np.longdouble), end=[1, will_round])
+
+    data = Interval(
+        start=np.array([0, 2**53], dtype=np.longdouble),
+        end=np.array([0.5, 2**53 + 4], dtype=np.longdouble),
+    )
+    assert data.end.dtype == np.float64
+    assert data.end[1] == 2**53 + 4
+
+
+def test_interval_int_and_scalar_timekeys_converted_exactly():
+    data = Interval(start=np.array([-(2**53), 0]), end=np.array([0, 2**53]))
+    assert data.start.dtype == np.float64
+    assert data.start[0] == -(2**53)
+    assert data.end[1] == 2**53
+
+    for start, end in [(0, 1), (np.int64(0), np.int64(1)), (np.float32(0.5), 1.5)]:
+        data = Interval(start=start, end=end)
+        assert data.start.shape == data.end.shape == (1,)
+        assert data.start.dtype == data.end.dtype == np.float64
+        np.testing.assert_allclose(data.end, [float(end)])
