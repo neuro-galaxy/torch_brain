@@ -186,11 +186,11 @@ def test_lazy_array_dict_select_by_mask_preserves_unicode_keys(test_filepath):
 
     with h5py.File(test_filepath, "r") as f:
         data = LazyArrayDict.from_hdf5(f)
-        assert data._unicode_keys == ["unit_id"]
+        assert data._unicode_keys == ("unit_id",)
 
         result = data.select_by_mask(np.array([True, False, True]))
 
-        assert result._unicode_keys == ["unit_id"]
+        assert result._unicode_keys == ("unit_id",)
         # materialize and confirm dtype is restored to unicode
         assert result.unit_id.dtype.kind == "U"
         np.testing.assert_array_equal(result.unit_id, np.array(["unit01", "unit03"]))

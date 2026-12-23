@@ -73,7 +73,7 @@ def concat(objs, sort=True):
             obj_concat_dict[k] = np.concatenate([getattr(obj, k) for obj in objs])
 
         obj_concat = IrregularTimeSeries(
-            **obj_concat_dict, timekeys=list(timekeys), domain=domain
+            **obj_concat_dict, timekeys=timekeys, domain=domain
         )
 
         if sort:

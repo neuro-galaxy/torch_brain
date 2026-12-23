@@ -23,7 +23,7 @@ class IrregularTimeSeries(ArrayDict):
 
     Args:
         timestamps: an array-like of timestamps of shape (N,).
-        timekeys: a list of strings that specify which attributes are time-based
+        timekeys: a list or tuple of strings that specify which attributes are time-based
             attributes, this ensures that these attributes are updated appropriately
             when slicing.
         domain: an :obj:`Interval` object that defines the domain over which the
@@ -78,29 +78,28 @@ class IrregularTimeSeries(ArrayDict):
     """
 
     _sorted: bool | None = None
-    _timekeys: list[str]
+    _timekeys: tuple[str, ...]
     _domain: Interval
 
     def __init__(
         self,
         timestamps: ArrayLike,
         *,
-        timekeys: list[str] | None = None,
+        timekeys: list[str] | tuple[str, ...] | None = None,
         domain: Interval | Literal["auto"] = "auto",
         **kwargs: ArrayLike,
     ):
         super().__init__(timestamps=timestamps, **kwargs)
 
         # timekeys
-        if timekeys is None:
-            timekeys = []
+        timekeys = [] if timekeys is None else list(timekeys)
         if "timestamps" not in timekeys:
             timekeys.append("timestamps")
 
         for key in timekeys:
             assert key in self.keys(), f"Time attribute {key} does not exist."
 
-        self._timekeys = timekeys
+        self._timekeys = tuple(timekeys)
 
         # domain
         if domain == "auto":
@@ -128,8 +127,8 @@ class IrregularTimeSeries(ArrayDict):
         interval, but could also be a set of intervals."""
         return self._domain
 
-    def timekeys(self):
-        r"""Returns a list of all time-based attributes."""
+    def timekeys(self) -> tuple[str, ...]:
+        r"""Returns a tuple of all time-based attributes."""
         return self._timekeys
 
     def register_timekey(self, timekey: str):
@@ -137,7 +136,7 @@ class IrregularTimeSeries(ArrayDict):
         if timekey not in self.keys():
             raise ValueError(f"'{timekey}' cannot be found in \n {self}.")
         if timekey not in self._timekeys:
-            self._timekeys.append(timekey)
+            self._timekeys = self._timekeys + (timekey,)
 
     def __delattr__(self, name):
         if name == "timestamps":
@@ -147,7 +146,7 @@ class IrregularTimeSeries(ArrayDict):
 
         super().__delattr__(name)
         if name in self._timekeys:
-            self._timekeys.remove(name)
+            self._timekeys = tuple(key for key in self._timekeys if key != name)
 
     def __setattr__(self, name, value):
         if name == "domain":
@@ -235,7 +234,7 @@ class IrregularTimeSeries(ArrayDict):
         out = self.__class__.__new__(self.__class__)
 
         # private attributes
-        out._timekeys = list(self._timekeys)
+        out._timekeys = self._timekeys
         out._sorted = True  # we know the sequence is sorted
         out._domain = self._domain & Interval(start=start, end=end)
         if reset_origin:
@@ -456,7 +455,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
     """
 
     _lazy_ops: _LazyOps | _UnresolvedLazyOps
-    _unicode_keys: list[str]
+    _unicode_keys: tuple[str, ...]
 
     def __init__(self, **kwargs):
         raise NotImplementedError(
@@ -618,8 +617,8 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
 
     def slice(self, start: float, end: float, reset_origin: bool = True):
         out = self.__class__.__new__(self.__class__)
-        out._unicode_keys = list(self._unicode_keys)
-        out._timekeys = list(self._timekeys)
+        out._unicode_keys = self._unicode_keys
+        out._timekeys = self._timekeys
 
         out._domain = self._domain & Interval(start=start, end=end)
         if reset_origin:
@@ -715,8 +714,8 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
 
         # time of timestamp_indices_1s[0]
         obj._timestamp_indices_1s_t0 = float(obj._domain.start[0])
-        obj._unicode_keys = attrs["_unicode_keys"].astype(str).tolist()
-        obj._timekeys = attrs["timekeys"].astype(str).tolist()
+        obj._unicode_keys = tuple(attrs["_unicode_keys"].astype(str).tolist())
+        obj._timekeys = tuple(attrs["timekeys"].astype(str).tolist())
         obj._sorted = True
         obj._lazy_ops = _LazyOps()
 

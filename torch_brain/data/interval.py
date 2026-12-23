@@ -21,7 +21,7 @@ class Interval(ArrayDict):
     Args:
         start: an array-like of start times of shape (N,) or a float.
         end: an array-like of end times of shape (N,) or a float.
-        timekeys: a list of strings that specify which attributes are time-based
+        timekeys: a list or tuple of strings that specify which attributes are time-based
             attributes.
         **kwargs: array-like objects (e.g. numpy arrays, lists or tuples) that share
             the same first dimension N. Each value is cast to a numpy array internally.
@@ -81,7 +81,7 @@ class Interval(ArrayDict):
     """
 
     _sorted: bool | None = None
-    _timekeys: list[str]
+    _timekeys: tuple[str, ...]
     start: np.ndarray
     end: np.ndarray
 
@@ -90,7 +90,7 @@ class Interval(ArrayDict):
         start: int | float | ArrayLike,
         end: int | float | ArrayLike,
         *,
-        timekeys=None,
+        timekeys: list[str] | tuple[str, ...] | None = None,
         **kwargs: ArrayLike,
     ):
         # we allow for scalar start and end, since it is common to have a single
@@ -104,8 +104,7 @@ class Interval(ArrayDict):
         super().__init__(start=start, end=end, **kwargs)
 
         # time keys
-        if timekeys is None:
-            timekeys = []
+        timekeys = [] if timekeys is None else list(timekeys)
         if "start" not in timekeys:
             timekeys.append("start")
         if "end" not in timekeys:
@@ -113,10 +112,10 @@ class Interval(ArrayDict):
         for key in timekeys:
             assert key in self.keys(), f"Time attribute {key} not found in data."
 
-        self._timekeys = timekeys
+        self._timekeys = tuple(timekeys)
 
-    def timekeys(self):
-        r"""Returns a list of all time-based attributes."""
+    def timekeys(self) -> tuple[str, ...]:
+        r"""Returns a tuple of all time-based attributes."""
         return self._timekeys
 
     def register_timekey(self, timekey: str):
@@ -124,7 +123,7 @@ class Interval(ArrayDict):
         if timekey not in self.keys():
             raise ValueError(f"'{timekey}' cannot be found in \n {self}.")
         if timekey not in self._timekeys:
-            self._timekeys.append(timekey)
+            self._timekeys = self._timekeys + (timekey,)
 
     def __delattr__(self, name):
         if name in ("start", "end"):
@@ -133,7 +132,7 @@ class Interval(ArrayDict):
             )
         super().__delattr__(name)
         if name in self._timekeys:
-            self._timekeys.remove(name)
+            self._timekeys = tuple(key for key in self._timekeys if key != name)
 
     def __setattr__(self, name, value):
         super().__setattr__(name, value)
@@ -260,7 +259,7 @@ class Interval(ArrayDict):
         idx_r = np.searchsorted(self.start, end)
 
         out = self.__class__.__new__(self.__class__)
-        out._timekeys = list(self._timekeys)
+        out._timekeys = self._timekeys
 
         for key in self.keys():
             out.__dict__[key] = self.__dict__[key][idx_l:idx_r].copy()
@@ -601,7 +600,7 @@ class Interval(ArrayDict):
             kwargs[key] = val[original_indices]
 
         return Interval(
-            start=all_starts, end=all_ends, timekeys=list(self.timekeys()), **kwargs
+            start=all_starts, end=all_ends, timekeys=self.timekeys(), **kwargs
         )
 
     @classmethod
@@ -908,7 +907,7 @@ class LazyInterval(Interval):
     """
 
     _lazy_ops: _LazyOps | _UnresolvedLazyOps
-    _unicode_keys: list[str]
+    _unicode_keys: tuple[str, ...]
 
     def __init__(self, **kwargs):
         raise NotImplementedError(
@@ -1069,8 +1068,8 @@ class LazyInterval(Interval):
                 Defaults to :obj:`True`.
         """
         out = self.__class__.__new__(self.__class__)
-        out._unicode_keys = list(self._unicode_keys)
-        out._timekeys = list(self._timekeys)
+        out._unicode_keys = self._unicode_keys
+        out._timekeys = self._timekeys
 
         shift = start if reset_origin else 0.0
         check_all_loaded = False
@@ -1166,8 +1165,8 @@ class LazyInterval(Interval):
                 "be made with care to avoid breaking compatibility with torch_brain."
             )
 
-        obj._unicode_keys = attrs["_unicode_keys"].astype(str).tolist()
-        obj._timekeys = attrs["timekeys"].astype(str).tolist()
+        obj._unicode_keys = tuple(attrs["_unicode_keys"].astype(str).tolist())
+        obj._timekeys = tuple(attrs["timekeys"].astype(str).tolist())
         obj._sorted = True
         obj._lazy_ops = _LazyOps()
 

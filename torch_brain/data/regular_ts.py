@@ -751,7 +751,7 @@ class LazyRegularTimeSeries(RegularTimeSeries):
     """
 
     _lazy_ops: dict
-    _unicode_keys: list[str]
+    _unicode_keys: tuple[str, ...]
 
     def __init__(self, **kwargs):
         raise NotImplementedError(
@@ -874,7 +874,7 @@ class LazyRegularTimeSeries(RegularTimeSeries):
 
         out = self.__class__.__new__(self.__class__)
         out._sampling_rate = self.sampling_rate
-        out._unicode_keys = list(self._unicode_keys)
+        out._unicode_keys = self._unicode_keys
         out._lazy_ops = {}
 
         parent_offset = self._lazy_ops["slice"][0] if "slice" in self._lazy_ops else 0
@@ -965,8 +965,8 @@ class LazyRegularTimeSeries(RegularTimeSeries):
             )
 
         try:
-            obj._unicode_keys = attrs["_unicode_keys"].astype(str).tolist()
+            obj._unicode_keys = tuple(attrs["_unicode_keys"].astype(str).tolist())
         except KeyError:
-            obj._unicode_keys = []  # for backwards compatibility
+            obj._unicode_keys = ()  # for backwards compatibility
 
         return obj
