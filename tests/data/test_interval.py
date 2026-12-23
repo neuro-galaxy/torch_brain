@@ -1376,7 +1376,13 @@ def test_interval_slice_keeps_keys_as_tuple(test_filepath):
         label=np.array(["left", "right"]),
         timekeys=["start", "end", "go_cue_time"],
     )
-    assert interval.slice(0.0, 1.5).timekeys() == ("start", "end", "go_cue_time")
+    sliced = interval.slice(0.0, 1.5)
+    assert sliced.timekeys() == ("start", "end", "go_cue_time")
+
+    sliced.new_time = sliced.start.copy()
+    sliced.register_timekey("new_time")
+    assert sliced.timekeys() == ("start", "end", "go_cue_time", "new_time")
+    assert interval.timekeys() == ("start", "end", "go_cue_time")
 
     with h5py.File(test_filepath, "w") as f:
         interval.to_hdf5(f)
@@ -1392,6 +1398,11 @@ def test_interval_slice_keeps_keys_as_tuple(test_filepath):
         assert isinstance(sliced, LazyInterval)
         assert sliced.timekeys() == ("start", "end", "go_cue_time")
         assert sliced._unicode_keys == ("label",)
+
+        sliced.new_time = sliced.start.copy()
+        sliced.register_timekey("new_time")
+        assert sliced.timekeys() == ("start", "end", "go_cue_time", "new_time")
+        assert lazy_interval.timekeys() == ("start", "end", "go_cue_time")
 
 
 class TestPointIntervals:

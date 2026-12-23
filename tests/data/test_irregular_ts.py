@@ -625,7 +625,13 @@ def test_irregular_timeseries_slice_keeps_keys_as_tuple(test_filepath):
         timekeys=["timestamps", "spike_peak_time"],
         domain="auto",
     )
-    assert data.slice(0.0, 0.15).timekeys() == ("timestamps", "spike_peak_time")
+    sliced = data.slice(0.0, 0.15)
+    assert sliced.timekeys() == ("timestamps", "spike_peak_time")
+
+    sliced.new_time = sliced.timestamps.copy()
+    sliced.register_timekey("new_time")
+    assert sliced.timekeys() == ("timestamps", "spike_peak_time", "new_time")
+    assert data.timekeys() == ("timestamps", "spike_peak_time")
 
     with h5py.File(test_filepath, "w") as f:
         data.to_hdf5(f)
@@ -641,6 +647,11 @@ def test_irregular_timeseries_slice_keeps_keys_as_tuple(test_filepath):
         assert isinstance(sliced, LazyIrregularTimeSeries)
         assert sliced.timekeys() == ("timestamps", "spike_peak_time")
         assert sliced._unicode_keys == ("label",)
+
+        sliced.new_time = sliced.timestamps.copy()
+        sliced.register_timekey("new_time")
+        assert sliced.timekeys() == ("timestamps", "spike_peak_time", "new_time")
+        assert lazy_data.timekeys() == ("timestamps", "spike_peak_time")
 
 
 class TestIrregularTimeSeriesCoercion:
