@@ -874,7 +874,7 @@ class LazyRegularTimeSeries(RegularTimeSeries):
 
         out = self.__class__.__new__(self.__class__)
         out._sampling_rate = self.sampling_rate
-        out._unicode_keys = self._unicode_keys
+        out._unicode_keys = list(self._unicode_keys)
         out._lazy_ops = {}
 
         parent_offset = self._lazy_ops["slice"][0] if "slice" in self._lazy_ops else 0

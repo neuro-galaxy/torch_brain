@@ -260,7 +260,7 @@ class Interval(ArrayDict):
         idx_r = np.searchsorted(self.start, end)
 
         out = self.__class__.__new__(self.__class__)
-        out._timekeys = self._timekeys
+        out._timekeys = list(self._timekeys)
 
         for key in self.keys():
             out.__dict__[key] = self.__dict__[key][idx_l:idx_r].copy()
@@ -601,7 +601,7 @@ class Interval(ArrayDict):
             kwargs[key] = val[original_indices]
 
         return Interval(
-            start=all_starts, end=all_ends, timekeys=self.timekeys(), **kwargs
+            start=all_starts, end=all_ends, timekeys=list(self.timekeys()), **kwargs
         )
 
     @classmethod
@@ -1069,8 +1069,8 @@ class LazyInterval(Interval):
                 Defaults to :obj:`True`.
         """
         out = self.__class__.__new__(self.__class__)
-        out._unicode_keys = self._unicode_keys
-        out._timekeys = self._timekeys
+        out._unicode_keys = list(self._unicode_keys)
+        out._timekeys = list(self._timekeys)
 
         shift = start if reset_origin else 0.0
         check_all_loaded = False

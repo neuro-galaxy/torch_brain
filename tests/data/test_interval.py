@@ -1,3 +1,5 @@
+import copy
+
 import h5py
 import numpy as np
 import pandas as pd
@@ -1344,6 +1346,48 @@ def test_subdivide_timekeys_preservation():
     np.testing.assert_allclose(result.end, expected_end)
     np.testing.assert_array_equal(result.go_cue_time, expected_go_cue_time)
     assert "go_cue_time" in result.timekeys()
+
+
+def test_interval_timekeys_not_linked_to_parent(test_filepath):
+    interval = Interval(
+        start=np.array([0.0, 2.0, 4.0]),
+        end=np.array([1.0, 3.0, 5.0]),
+        go_cue_time=np.array([0.5, 2.5, 4.5]),
+        trial_type=np.array(["a", "b", "c"]),
+        timekeys=["start", "end", "go_cue_time"],
+    )
+    with h5py.File(test_filepath, "w") as f:
+        interval.to_hdf5(f)
+
+    window = Interval(0.0, 3.0)
+    methods = {
+        "slice": lambda x: x.slice(0.0, 3.0),
+        "slice_no_reset": lambda x: x.slice(0.0, 3.0, reset_origin=False),
+        "select_by_mask": lambda x: x.select_by_mask(np.array([True, False, True])),
+        "select_by_interval": lambda x: x.select_by_interval(window),
+        "split": lambda x: x.split([2, 1])[0],
+        "subdivide": lambda x: x.subdivide(0.5),
+        "dilate": lambda x: x.dilate(0.1),
+        "coalesce": lambda x: x.coalesce(),
+        "difference": lambda x: x.difference(window),
+        "and": lambda x: x & window,
+        "or": lambda x: x | window,
+        "deepcopy": copy.deepcopy,
+    }
+
+    def check_timekeys_not_linked(parent, method, name):
+        child = method(parent)
+        child.new_time = child.start.copy()
+        child.register_timekey("new_time")
+        assert "new_time" in child.timekeys(), name
+        assert parent.timekeys() == ["start", "end", "go_cue_time"], name
+
+    for name, method in methods.items():
+        check_timekeys_not_linked(interval, method, name)
+
+        with h5py.File(test_filepath, "r") as f:
+            lazy_interval = LazyInterval.from_hdf5(f)
+            check_timekeys_not_linked(lazy_interval, method, f"lazy {name}")
 
 
 class TestPointIntervals:

@@ -235,7 +235,7 @@ class IrregularTimeSeries(ArrayDict):
         out = self.__class__.__new__(self.__class__)
 
         # private attributes
-        out._timekeys = self._timekeys
+        out._timekeys = list(self._timekeys)
         out._sorted = True  # we know the sequence is sorted
         out._domain = self._domain & Interval(start=start, end=end)
         if reset_origin:
@@ -618,8 +618,8 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
 
     def slice(self, start: float, end: float, reset_origin: bool = True):
         out = self.__class__.__new__(self.__class__)
-        out._unicode_keys = self._unicode_keys
-        out._timekeys = self._timekeys
+        out._unicode_keys = list(self._unicode_keys)
+        out._timekeys = list(self._timekeys)
 
         out._domain = self._domain & Interval(start=start, end=end)
         if reset_origin:

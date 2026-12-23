@@ -1,3 +1,4 @@
+import copy
 import os
 import tempfile
 
@@ -6,7 +7,12 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from torch_brain.data import Interval, IrregularTimeSeries, LazyIrregularTimeSeries
+from torch_brain.data import (
+    Interval,
+    IrregularTimeSeries,
+    LazyIrregularTimeSeries,
+    concat,
+)
 
 
 @pytest.fixture
@@ -593,6 +599,44 @@ def test_irregular_set_domain():
     data.domain = Interval(start=0.2, end=0.4)
     np.testing.assert_allclose(data.domain.start, np.array([0.2]))
     np.testing.assert_allclose(data.domain.end, np.array([0.4]))
+
+
+def test_irregular_timeseries_timekeys_not_linked_to_parent(test_filepath):
+    data = IrregularTimeSeries(
+        timestamps=np.array([0.1, 0.2, 0.3, 0.4, 0.5, 0.6]),
+        spike_peak_time=np.array([0.11, 0.23, 0.3, 0.44, 0.56, 0.61]),
+        unit_id=np.array(["a", "a", "b", "a", "b", "c"]),
+        timekeys=["timestamps", "spike_peak_time"],
+        domain="auto",
+    )
+    with h5py.File(test_filepath, "w") as f:
+        data.to_hdf5(f)
+
+    mask = np.array([True, False, True, True, False, True])
+    methods = {
+        "slice": lambda x: x.slice(0.2, 0.5),
+        "slice_no_reset": lambda x: x.slice(0.2, 0.5, reset_origin=False),
+        "select_by_mask": lambda x: x.select_by_mask(mask),
+        "select_by_interval": lambda x: x.select_by_interval(Interval(0.2, 0.5)),
+        "deepcopy": copy.deepcopy,
+    }
+
+    def check_timekeys_not_linked(parent, method, name):
+        child = method(parent)
+        child.new_time = child.timestamps.copy()
+        child.register_timekey("new_time")
+        assert "new_time" in child.timekeys(), name
+        assert parent.timekeys() == ["timestamps", "spike_peak_time"], name
+
+    for name, method in methods.items():
+        check_timekeys_not_linked(data, method, name)
+
+        with h5py.File(test_filepath, "r") as f:
+            lazy_data = LazyIrregularTimeSeries.from_hdf5(f)
+            check_timekeys_not_linked(lazy_data, method, f"lazy {name}")
+
+    # concat does not support lazy objects
+    check_timekeys_not_linked(data, lambda x: concat([x, copy.deepcopy(x)]), "concat")
 
 
 class TestIrregularTimeSeriesCoercion:
