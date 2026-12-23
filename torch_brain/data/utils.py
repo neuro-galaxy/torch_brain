@@ -108,6 +108,28 @@ def _check_element_shapes(shape_dict: Mapping[str, Sequence[int]]) -> None:
         )
 
 
+def _check_unicode_keys(
+    arrays: Mapping[str, np.ndarray | h5py.Dataset], unicode_keys: Sequence[str]
+) -> None:
+    r"""Checks that all unicode keys exist and are strings.
+
+    String elements do not have to be in the unicode keys, as these may have originally
+    been arrays of bytes.
+
+    Args:
+        arrays: A dictionary mapping element names to loaded or file-backed arrays.
+        unicode_keys: The names of the elements that are unicode once loaded.
+    """
+    for key in unicode_keys:
+        if key not in arrays:
+            raise ValueError(f"Unicode attribute {key} does not exist.")
+        dtype = arrays[key].dtype
+        if dtype.kind != "U" and h5py.check_string_dtype(dtype) is None:
+            raise ValueError(
+                f"Unicode attribute {key} must contain strings, but is {dtype}."
+            )
+
+
 def _check_timekeys(
     arrays: Mapping[str, np.ndarray | h5py.Dataset],
     timekeys: Sequence[str],

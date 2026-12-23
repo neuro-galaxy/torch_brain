@@ -6,6 +6,7 @@ import textwrap
 import uuid
 import warnings
 from collections.abc import Callable
+from itertools import combinations
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
@@ -17,6 +18,7 @@ from .interval import (
     _DOMAIN_TOLERANCE,
     Interval,
     LazyInterval,  # noqa: F401
+    _has_overlap,
     _is_within_domain,
     _validate_domain,
 )
@@ -180,6 +182,25 @@ class Data:
             ):
                 raise ValueError(
                     f"The domain of '{key}' is not within the domain of the data object."
+                )
+
+    def _check_split_domains(self) -> None:
+        r"""Warns if any of the train, valid and test domains overlap, or are not within
+        the domain of the data object. These are not errors, as they can be intentional."""
+        splits = {
+            key: getattr(self, key)
+            for key in ("train_domain", "valid_domain", "test_domain")
+            if isinstance(self.__dict__.get(key), Interval)
+        }
+
+        for key, split in splits.items():
+            if self._domain is not None and not _is_within_domain(split, self._domain):
+                logger.warning(f"{key} is not within the domain of the data object.")
+
+        for (key, split), (other_key, other_split) in combinations(splits.items(), 2):
+            if _has_overlap(split, other_split):
+                logger.warning(
+                    f"{key} and {other_key} overlap, which could leak data between splits."
                 )
 
     def _resolve_domain(
@@ -562,7 +583,7 @@ class Data:
         if strict:
             raise RuntimeError("No file handle is open")
 
-    def save(self, path: Path | str):
+    def save(self, path: Path | str, validate: bool = True):
         r"""Saves the data object to an HDF5 file (``.h5`` format) at the given path.
 
         If no file extension is provided, the default extension ".h5" is added.
@@ -573,6 +594,7 @@ class Data:
 
         Args:
             path: Destination file path
+            validate: If True (default), validate the data object before saving.
 
         Example
 
@@ -583,7 +605,8 @@ class Data:
             data.save("data.h5")  # doctest: +SKIP
         """
 
-        self.validate()
+        if validate:
+            self.validate()
 
         path = Path(path)
 
@@ -877,6 +900,9 @@ class Data:
             Contained objects that have a domain must be within the domain of the data
             object. This is not required of :obj:`Interval` objects, as slicing keeps
             intervals that only partially overlap with the slice.
+
+            A warning is logged if the train, valid and test domains overlap, or are not
+            within the domain of the data object.
         """
 
         for key in self.keys():
@@ -884,6 +910,7 @@ class Data:
                 getattr(self, key).validate()
 
         self._check_domain()
+        self._check_split_domains()
 
 
 def _serialize(

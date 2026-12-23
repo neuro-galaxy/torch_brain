@@ -1185,3 +1185,16 @@ def test_validate_lazy_pending_slice(tmp_path, pending_slice, match):
         data._lazy_ops["slice"] = pending_slice
         with pytest.raises(ValueError, match=match):
             data.validate()
+
+
+def test_validate_domain_on_sample_grid():
+    data = RegularTimeSeries(raw=np.zeros(100), sampling_rate=30.0, domain_start=0.7)
+    data._domain = Interval(
+        0.7 + np.array([0, 60]) / 30.0, 0.7 + np.array([40, 100]) / 30.0
+    )
+    data.validate()
+    data.slice(1.234, 3.456).validate()
+
+    data._domain.end[0] += 0.01
+    with pytest.raises(ValueError, match="not aligned to the sample grid"):
+        data.validate()

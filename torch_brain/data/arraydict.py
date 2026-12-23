@@ -13,6 +13,7 @@ from .utils import (
     _check_element_shapes,
     _check_hdf5_object,
     _check_lazy_element_shapes,
+    _check_unicode_keys,
     _size_repr,
     _validate_select_by_mask_input,
 )
@@ -466,9 +467,9 @@ class LazyArrayDict(ArrayDict):
     def validate(self) -> None:
         r"""Validates the object, raising errors if it is invalid."""
 
-        for key in self._unicode_keys:
-            if key not in self.keys():
-                raise ValueError(f"Unicode attribute {key} does not exist.")
+        _check_unicode_keys(
+            {key: self.__dict__[key] for key in self.keys()}, self._unicode_keys
+        )
 
         super().validate()
 

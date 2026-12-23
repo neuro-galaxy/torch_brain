@@ -9,10 +9,14 @@ import h5py
 import numpy as np
 
 from .arraydict import ArrayDict
-from .interval import Interval, _validate_domain
+from .interval import _DOMAIN_TOLERANCE, Interval, _validate_domain
 from .irregular_ts import IrregularTimeSeries
 from .typing import ArrayLike
-from .utils import _check_hdf5_object, _check_lazy_element_shapes
+from .utils import (
+    _check_hdf5_object,
+    _check_lazy_element_shapes,
+    _check_unicode_keys,
+)
 
 _NP_DTYPE_KINDS = {"b", "i", "u", "f", "c", "m", "M", "O", "S", "U", "V"}
 # ^ From https://numpy.org/doc/2.2/reference/generated/numpy.dtype.kind.html
@@ -198,6 +202,17 @@ class RegularTimeSeries(ArrayDict):
                 f"The domain spans {expected_length} samples at a sampling rate of "
                 f"{self._sampling_rate} Hz, but there are {length} samples."
             )
+
+        if len(self._domain) > 0:
+            # all boundaries, including gap boundaries, must be a whole number of samples
+            # from the domain start
+            times = np.concatenate([self._domain.start, self._domain.end])
+            times = times - self._domain.start[0]
+            grid_times = np.round(times * self._sampling_rate) / self._sampling_rate
+            if (np.abs(times - grid_times) > _DOMAIN_TOLERANCE).any():
+                raise ValueError(
+                    "The domain boundaries are not aligned to the sample grid."
+                )
 
     def _resolve_domain(self, domain_start: float = 0.0) -> Interval:
         r"""Returns a resolved domain for the time series, given a domain start value.
@@ -981,9 +996,9 @@ class LazyRegularTimeSeries(RegularTimeSeries):
     def validate(self) -> None:
         r"""Validates the object, raising errors if it is invalid."""
 
-        for key in self._unicode_keys:
-            if key not in self.keys():
-                raise ValueError(f"Unicode attribute {key} does not exist.")
+        _check_unicode_keys(
+            {key: self.__dict__[key] for key in self.keys()}, self._unicode_keys
+        )
 
         super().validate()
 

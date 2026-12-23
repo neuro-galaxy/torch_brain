@@ -3,6 +3,7 @@ import logging
 import os
 import tempfile
 from dataclasses import replace
+from typing import Any
 
 import h5py
 import numpy as np
@@ -654,6 +655,58 @@ def test_save_validates(tmp_path):
         data.save(path)
     with Data.load(path) as loaded_data:
         assert len(loaded_data.spikes) == 3
+
+
+@pytest.mark.parametrize("name", ["spikes", "lfp", "units", "trials"])
+def test_validate_unicode_keys(test_filepath, name):
+    kwargs: dict[str, Any] = {
+        "label": np.array(["a", "b"]),
+        "raw_bytes": np.array([b"a", b"b"]),
+        "value": np.array([1, 2]),
+    }
+    data = Data(
+        spikes=IrregularTimeSeries([0.0, 1.0], **kwargs),
+        lfp=RegularTimeSeries(sampling_rate=2.0, **kwargs),
+        units=ArrayDict(**kwargs),
+        trials=Interval([0.0, 0.5], [0.5, 1.0], **kwargs),
+        domain=Interval(0.0, 1.0),
+    )
+    data.save(test_filepath)
+
+    with Data.load(test_filepath, lazy=True) as lazy_data:
+        obj = getattr(lazy_data, name)
+        obj.validate()
+        obj.label  # noqa: B018
+        obj.validate()  # also valid once loaded
+
+        obj._unicode_keys = ["label", "value"]
+        with pytest.raises(ValueError, match="value must contain strings"):
+            obj.validate()
+
+
+@pytest.mark.parametrize(
+    "train, valid, expected",
+    [
+        (([0.0], [6.0]), ([6.0], [10.0]), None),  # touching
+        (([4.0, 0.0], [6.0, 2.0]), ([2.0], [4.0]), None),  # unsorted
+        (([], []), ([2.0], [4.0]), None),
+        (([0.0], [6.0]), ([5.0], [10.0]), "train_domain and valid_domain overlap"),
+        (([0.0], [10.0]), ([4.0], [5.0]), "train_domain and valid_domain overlap"),
+        (([0.0], [6.0]), ([6.0], [11.0]), "valid_domain is not within the domain"),
+    ],
+)
+def test_validate_split_domains_warns(caplog, train, valid, expected):
+    data = Data(domain=Interval(0.0, 10.0))
+    data.train_domain = Interval(*(np.array(x, dtype=float) for x in train))
+    data.valid_domain = Interval(*(np.array(x, dtype=float) for x in valid))
+
+    with caplog.at_level(logging.WARNING):
+        data.validate()
+    if expected is None:
+        assert caplog.text == ""
+    else:
+        assert len(caplog.records) == 1
+        assert expected in caplog.text
 
 
 def test_failed_save_keeps_existing_file(tmp_path, caplog):

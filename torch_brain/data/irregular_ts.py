@@ -21,6 +21,7 @@ from .utils import (
     _check_hdf5_object,
     _check_lazy_element_shapes,
     _check_timekeys,
+    _check_unicode_keys,
     _validate_select_by_mask_input,
 )
 
@@ -825,9 +826,9 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
         Resolves any pending slice, and loads timestamps.
         """
 
-        for key in self._unicode_keys:
-            if key not in self.keys():
-                raise ValueError(f"Unicode attribute {key} does not exist.")
+        _check_unicode_keys(
+            {key: self.__dict__[key] for key in self.keys()}, self._unicode_keys
+        )
 
         # Check shapes before potentially loading timestamps
         self._check_shapes()

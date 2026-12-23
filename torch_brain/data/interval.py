@@ -15,6 +15,7 @@ from .utils import (
     _check_hdf5_object,
     _check_lazy_element_shapes,
     _check_timekeys,
+    _check_unicode_keys,
     _validate_select_by_mask_input,
 )
 
@@ -1018,6 +1019,27 @@ def _get_domain_gaps(
     return gap_starts, gap_ends
 
 
+def _has_overlap(intervals: Interval, other: Interval) -> bool:
+    r"""Returns :obj:`True` if any of the intervals overlap with any of the other ones, by
+    more than :obj:`_DOMAIN_TOLERANCE`. 
+    
+    Does not require intervals to be sorted.
+
+    Args:
+        intervals: The first set of intervals.
+        other: The second set of intervals.
+    """
+    # the number of other intervals that start before each interval ends, but do not end
+    # before it starts
+    num_started = np.searchsorted(
+        np.sort(other.start), intervals.end - _DOMAIN_TOLERANCE, side="left"
+    )
+    num_ended = np.searchsorted(
+        np.sort(other.end), intervals.start + _DOMAIN_TOLERANCE, side="right"
+    )
+    return bool((num_started > num_ended).any())
+
+
 def _is_within_domain(
     intervals: Interval, domain: Interval, tolerance: float = _DOMAIN_TOLERANCE
 ) -> bool:
@@ -1296,9 +1318,9 @@ class LazyInterval(Interval):
         Resolves any pending slice, and loads start and end.
         """
 
-        for key in self._unicode_keys:
-            if key not in self.keys():
-                raise ValueError(f"Unicode attribute {key} does not exist.")
+        _check_unicode_keys(
+            {key: self.__dict__[key] for key in self.keys()}, self._unicode_keys
+        )
 
         # Check shapes before potentially loading start and end
         self._check_shapes()
