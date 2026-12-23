@@ -1612,6 +1612,26 @@ def test_validate_timekeys():
     with pytest.raises(ValueError, match="'start' must be a time attribute"):
         data.validate()
 
-    data = Interval(0.0, 1.0, cue=np.array(["a"]), timekeys=["cue"])
-    with pytest.raises(ValueError, match="cue must be numeric"):
+
+@pytest.mark.parametrize("key", ["start", "end", "cue"])
+@pytest.mark.parametrize("dtype", [np.float32, np.int64, "U"])
+def test_validate_timekeys_float64(key, dtype):
+    data = Interval(0.0, 1.0, cue=np.array([0.5]), timekeys=["cue"])
+    # bypass checks or conversion for timekey attribute
+    data.__dict__[key] = data.__dict__[key].astype(dtype)
+    with pytest.raises(ValueError, match=f"{key} must be float64"):
         data.validate()
+
+
+def test_validate_timekeys_float64_lazy(test_filepath):
+    data = Interval(0.0, 1.0, cue=np.array([0.5]), timekeys=["cue"])
+    data.__dict__["cue"] = data.__dict__["cue"].astype(np.float32)
+    with h5py.File(test_filepath, "w") as f:
+        data.to_hdf5(f)
+
+    with h5py.File(test_filepath, "r") as f:
+        lazy_data = LazyInterval.from_hdf5(f)
+        with pytest.raises(ValueError, match="cue must be float64"):
+            lazy_data.validate()
+        # checked without loading the attribute
+        assert isinstance(lazy_data.__dict__["cue"], h5py.Dataset)

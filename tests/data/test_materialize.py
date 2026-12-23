@@ -50,8 +50,8 @@ def test_materialize(test_filepath):
             brain_region=np.array(["M1", "M1", "PMd"]),
         ),
         trials=Interval(
-            start=np.array([0, 1, 2]),
-            end=np.array([1, 2, 3]),
+            start=np.array([0.0, 1.0, 2.0]),
+            end=np.array([1.0, 2.0, 3.0]),
             go_cue_time=np.array([0.5, 1.5, 2.5]),
             drifting_gratings_dir=np.array([0, 45, 90]),
         ),

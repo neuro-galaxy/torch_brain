@@ -1175,11 +1175,11 @@ def test_validate_finite_sampling_rate():
         ((10, 15), "pending slice has 5 samples"),
     ],
 )
-def test_validate_lazy_pending_slice(tmp_path, pending_slice, match):
-    with h5py.File(tmp_path / "data.h5", "w") as f:
+def test_validate_lazy_pending_slice(test_filepath, pending_slice, match):
+    with h5py.File(test_filepath, "w") as f:
         RegularTimeSeries(raw=np.zeros(100), sampling_rate=10.0).to_hdf5(f)
 
-    with h5py.File(tmp_path / "data.h5", "r") as f:
+    with h5py.File(test_filepath, "r") as f:
         data = LazyRegularTimeSeries.from_hdf5(f).slice(1.0, 2.0)
         data.validate()
         data._lazy_ops["slice"] = pending_slice

@@ -663,6 +663,19 @@ def test_validate_requires_timestamps_timekey():
         data.validate()
 
 
+@pytest.mark.parametrize("key", ["timestamps", "cue"])
+@pytest.mark.parametrize("dtype", [np.float32, np.int64])
+def test_validate_timekeys_float64(key, dtype):
+    data = IrregularTimeSeries(
+        np.array([0.0, 1.0]), cue=np.array([0.5, 1.5]), timekeys=["cue"]
+    )
+    data.validate()
+    # bypass checks or conversion for timekey attribute
+    data.__dict__[key] = data.__dict__[key].astype(dtype)
+    with pytest.raises(ValueError, match=f"{key} must be float64"):
+        data.validate()
+
+
 @pytest.mark.parametrize("op", [None, "mask", "slice", "mask_and_slice"])
 @pytest.mark.parametrize(
     "corruption, match",
@@ -673,14 +686,14 @@ def test_validate_requires_timestamps_timekey():
         ("too_short", "does not cover all timestamps"),
     ],
 )
-def test_validate_timestamp_indices_1s_values(tmp_path, corruption, match, op):
+def test_validate_timestamp_indices_1s_values(test_filepath, corruption, match, op):
     data = IrregularTimeSeries(
         timestamps=0.1 + np.arange(20) / 2, domain=Interval(0.1, 10.1)
     )
-    with h5py.File(tmp_path / "data.h5", "w") as f:
+    with h5py.File(test_filepath, "w") as f:
         data.to_hdf5(f)
 
-    with h5py.File(tmp_path / "data.h5", "r") as f:
+    with h5py.File(test_filepath, "r") as f:
         lazy_data = LazyIrregularTimeSeries.from_hdf5(f)
         if corruption == "zeros":
             lazy_data._timestamp_indices_1s[:] = 0

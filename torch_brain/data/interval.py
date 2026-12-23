@@ -674,7 +674,10 @@ class Interval(ArrayDict):
         )
 
     def validate(self) -> None:
-        r"""Validates the object, raising errors if it is invalid."""
+        r"""Validates the object, raising errors if it is invalid.
+
+        .. note:: This covers common problems, but cannot catch every possible issue.
+        """
 
         _check_timekeys(
             {key: self.__dict__[key] for key in self.keys()},
@@ -1326,6 +1329,8 @@ class LazyInterval(Interval):
 
     def validate(self) -> None:
         r"""Validates the object, raising errors if it is invalid.
+
+        .. note:: This covers common problems, but cannot catch every possible issue.
 
         Resolves any pending slice, and loads start and end.
         """

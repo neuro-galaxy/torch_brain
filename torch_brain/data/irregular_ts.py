@@ -368,7 +368,10 @@ class IrregularTimeSeries(ArrayDict):
         return out
 
     def validate(self) -> None:
-        r"""Validates the time series, raising errors if the object is invalid."""
+        r"""Validates the time series, raising errors if the object is invalid.
+
+        .. note:: This covers common problems, but cannot catch every possible issue.
+        """
 
         self._check_domain()
         self._check_timestamps()
@@ -833,6 +836,8 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
 
     def validate(self) -> None:
         r"""Validates the object, raising errors if it is invalid.
+
+        .. note:: This covers common problems, but cannot catch every possible issue.
 
         Resolves any pending slice, and loads timestamps.
         """

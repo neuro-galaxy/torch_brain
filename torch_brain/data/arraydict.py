@@ -160,7 +160,10 @@ class ArrayDict:
         _check_element_shapes({key: self.__dict__[key].shape for key in self.keys()})
 
     def validate(self) -> None:
-        r"""Validates the object, raising errors if it is invalid."""
+        r"""Validates the object, raising errors if it is invalid.
+
+        .. note:: This covers common problems, but cannot catch every possible issue.
+        """
 
         self._check_shapes()
 
@@ -465,7 +468,10 @@ class LazyArrayDict(ArrayDict):
         )
 
     def validate(self) -> None:
-        r"""Validates the object, raising errors if it is invalid."""
+        r"""Validates the object, raising errors if it is invalid.
+
+        .. note:: This covers common problems, but cannot catch every possible issue.
+        """
 
         _check_unicode_keys(
             {key: self.__dict__[key] for key in self.keys()}, self._unicode_keys

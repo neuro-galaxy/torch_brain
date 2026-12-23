@@ -135,7 +135,7 @@ def _check_timekeys(
     timekeys: Sequence[str],
     required: Sequence[str],
 ) -> None:
-    r"""Checks that all time keys exist and are numeric, and that none are missing.
+    r"""Checks that all time keys exist and are float64, and that none are missing.
 
     Args:
         arrays: A dictionary mapping element names to loaded or file-backed arrays.
@@ -150,8 +150,8 @@ def _check_timekeys(
         if key not in arrays:
             raise ValueError(f"Time attribute {key} does not exist.")
         dtype = arrays[key].dtype
-        if dtype.kind not in "iuf":  # signed and unsigned integers, and floats
-            raise ValueError(f"Time attribute {key} must be numeric, but is {dtype}.")
+        if dtype != np.float64:
+            raise ValueError(f"Time attribute {key} must be float64, but is {dtype}.")
 
 
 def _check_lazy_element_shapes(

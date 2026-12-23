@@ -3,6 +3,7 @@ import logging
 import os
 import tempfile
 from dataclasses import replace
+from pathlib import Path
 from typing import Any
 
 import h5py
@@ -642,8 +643,8 @@ def test_validate_after_data_slice(test_filepath, caplog, lazy, reset_origin):
     assert caplog.text == ""
 
 
-def test_save_validates(tmp_path):
-    path = tmp_path / "data.h5"
+def test_save_validates(test_filepath):
+    os.remove(test_filepath)  # the fixture creates an empty file
     data = Data(
         spikes=IrregularTimeSeries([0.0, 1.0, 2.0]),
         domain=Interval(0.0, 2.0),
@@ -651,14 +652,14 @@ def test_save_validates(tmp_path):
     data_invalid = copy.deepcopy(data)
     data_invalid.spikes.domain = Interval(0.0, 1.0)
     with pytest.raises(ValueError, match="1 out of 3 timestamps are outside"):
-        data_invalid.save(path)
-    assert not path.exists()
+        data_invalid.save(test_filepath)
+    assert not os.path.exists(test_filepath)
 
     # an existing file is not overwritten by invalid data
-    data.save(path)
+    data.save(test_filepath)
     with pytest.raises(ValueError, match="1 out of 3 timestamps are outside"):
-        data_invalid.save(path)
-    with Data.load(path) as loaded_data:
+        data_invalid.save(test_filepath)
+    with Data.load(test_filepath) as loaded_data:
         assert len(loaded_data.spikes) == 3
 
 
@@ -714,8 +715,8 @@ def test_validate_split_domains_warns(caplog, train, valid, expected):
         assert expected in caplog.text
 
 
-def test_failed_save_keeps_existing_file(tmp_path, caplog):
-    path = tmp_path / "data.h5"
+def test_failed_save_keeps_existing_file(test_filepath, caplog):
+    path = Path(test_filepath).resolve()
     Data(units=ArrayDict(id=["a", "b"])).save(path)
 
     # valid, but cannot be stored in an HDF5 file
@@ -723,13 +724,14 @@ def test_failed_save_keeps_existing_file(tmp_path, caplog):
         Data(units=ArrayDict(id=["é"])).save(path)
     assert f"Saving failed. No data was written to {path}" in caplog.text
 
-    assert list(tmp_path.iterdir()) == [path]  # no temporary files are left behind
+    # no temporary files are left behind (their names start with the file's name)
+    assert list(path.parent.glob(f"{path.name}*")) == [path]
     with Data.load(path) as data:
         np.testing.assert_array_equal(data.units.id, ["a", "b"])
 
     # successfully overwriting the file still works
     Data(units=ArrayDict(id=["c"])).save(path)
-    assert list(tmp_path.iterdir()) == [path]
+    assert list(path.parent.glob(f"{path.name}*")) == [path]
     with Data.load(path) as data:
         np.testing.assert_array_equal(data.units.id, ["c"])
 

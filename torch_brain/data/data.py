@@ -895,6 +895,8 @@ class Data:
     def validate(self) -> None:
         r"""Validates the data object, raising error if it is invalid.
 
+        .. note:: This covers common problems, but cannot catch every possible issue.
+
         Any pending slices of lazy Interval and IrregularTimeSeries objects are
         resolved, and certain components are materialized in the process:
         - start and end for Interval objects
