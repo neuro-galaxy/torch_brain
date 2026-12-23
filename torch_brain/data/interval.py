@@ -973,7 +973,7 @@ class LazyInterval(Interval):
                 # store it
                 self.__dict__[name] = out
 
-            self._delazify_if_fully_loaded()
+                self._delazify_if_fully_loaded()
 
             return out
         return super().__getattribute__(name)

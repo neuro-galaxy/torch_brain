@@ -85,6 +85,16 @@ class ArrayDict:
                     f"is {first_dim}."
                 )
         super().__setattr__(name, value)
+        if not name.startswith("_"):
+            self._delazify_if_fully_loaded()
+
+    def __delattr__(self, name):
+        super().__delattr__(name)
+        if not name.startswith("_"):
+            self._delazify_if_fully_loaded()
+
+    def _delazify_if_fully_loaded(self) -> None:
+        """No-op, overridden by the lazy subclasses."""
 
     if TYPE_CHECKING:
 
@@ -396,7 +406,7 @@ class LazyArrayDict(ArrayDict):
                 # store it, now the array is loaded
                 self.__dict__[name] = out
 
-            self._delazify_if_fully_loaded()
+                self._delazify_if_fully_loaded()
             return out
 
         return super().__getattribute__(name)
