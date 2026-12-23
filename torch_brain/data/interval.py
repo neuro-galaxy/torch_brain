@@ -945,6 +945,12 @@ class LazyInterval(Interval):
         # otherwise nothing was loaded, return the first dim of the h5py dataset
         return self.__dict__["start"].shape[0]
 
+    def _delazify_if_fully_loaded(self) -> None:
+        """Convert ``self`` to :obj:`Interval` in place if all attributes are loaded."""
+        if all(isinstance(self.__dict__[key], np.ndarray) for key in self.keys()):
+            self.__class__ = Interval
+            del self._lazy_ops, self._unicode_keys
+
     def __getattribute__(self, name):
         # intercept attribute calls
         # O(1) equivalent of `name in self.keys()`
@@ -967,13 +973,7 @@ class LazyInterval(Interval):
                 # store it
                 self.__dict__[name] = out
 
-            # If all attributes are loaded, we can remove the lazy flag
-            all_loaded = all(
-                isinstance(self.__dict__[key], np.ndarray) for key in self.keys()
-            )
-            if all_loaded:
-                self.__class__ = Interval
-                del self._lazy_ops, self._unicode_keys
+            self._delazify_if_fully_loaded()
 
             return out
         return super().__getattribute__(name)
@@ -1073,7 +1073,7 @@ class LazyInterval(Interval):
         out._timekeys = self._timekeys
 
         shift = start if reset_origin else 0.0
-        check_all_loaded = False
+        check_if_fully_loaded = False
         start_loaded = not isinstance(self.__dict__["start"], h5py.Dataset)
         end_loaded = not isinstance(self.__dict__["end"], h5py.Dataset)
         if not (start_loaded or end_loaded):
@@ -1102,8 +1102,8 @@ class LazyInterval(Interval):
             out.__dict__["start"] = start_arr[idx_l:idx_r] - shift
             out.__dict__["end"] = end_arr[idx_l:idx_r] - shift
             out._lazy_ops = lazy_ops.narrow_index(int(idx_l), int(idx_r), shift)
-            # Since we loaded start/end, that could have changed self to a non-lazy Interval.
-            check_all_loaded = True
+            # Since we loaded start/end, the lazy Interval may now be fully loaded.
+            check_if_fully_loaded = True
 
         for key in self.keys():
             if key not in ("start", "end"):
@@ -1114,7 +1114,7 @@ class LazyInterval(Interval):
                     if idx_l is None:
                         out._resolve_unresolved_slice()
                         assert isinstance(out._lazy_ops, _LazyOps)
-                        check_all_loaded = True
+                        check_if_fully_loaded = True
                         idx_l, idx_r = out._lazy_ops.start_end_idx
                         # loaded arrays in self are already masked
                         if self._lazy_ops.mask is not None:
@@ -1125,8 +1125,8 @@ class LazyInterval(Interval):
                     if reset_origin and key in self._timekeys:
                         out.__dict__[key] = out.__dict__[key] - start
 
-        if check_all_loaded:
-            out.start  # noqa: B018  # TO DO: eventually change to an all_loaded check
+        if check_if_fully_loaded:
+            out._delazify_if_fully_loaded()
 
         return out
 

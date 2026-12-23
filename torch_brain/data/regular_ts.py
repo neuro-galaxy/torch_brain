@@ -780,6 +780,12 @@ class LazyRegularTimeSeries(RegularTimeSeries):
             # otherwise nothing was loaded, return the first dim of the h5py dataset
             return self.__dict__[self.keys()[0]].shape[0]
 
+    def _delazify_if_fully_loaded(self) -> None:
+        """Convert ``self`` to :obj:`RegularTimeSeries` in place if all attributes are loaded."""
+        if all(isinstance(self.__dict__[key], np.ndarray) for key in self.keys()):
+            self.__class__ = RegularTimeSeries
+            del self._lazy_ops, self._unicode_keys
+
     def __getattribute__(self, name):
         # intercept attribute calls
         # O(1) equivalent of `name in self.keys()`
@@ -804,13 +810,7 @@ class LazyRegularTimeSeries(RegularTimeSeries):
                 # store it
                 self.__dict__[name] = out
 
-            # If all attributes are loaded, we can remove the lazy flag
-            all_loaded = all(
-                isinstance(self.__dict__[key], np.ndarray) for key in self.keys()
-            )
-            if all_loaded:
-                self.__class__ = RegularTimeSeries
-                del self._lazy_ops, self._unicode_keys
+            self._delazify_if_fully_loaded()
 
             return out
         return super().__getattribute__(name)

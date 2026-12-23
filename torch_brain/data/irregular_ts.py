@@ -496,6 +496,14 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
             # otherwise nothing was loaded, return the first dim of the h5py dataset
             return self.__dict__["timestamps"].shape[0]
 
+    def _delazify_if_fully_loaded(self) -> None:
+        """Convert ``self`` to :obj:`IrregularTimeSeries` in place if all attributes are loaded."""
+        if all(isinstance(self.__dict__[key], np.ndarray) for key in self.keys()):
+            self.__class__ = IrregularTimeSeries
+            del self._lazy_ops, self._unicode_keys
+            if hasattr(self, "_timestamp_indices_1s"):
+                del self._timestamp_indices_1s, self._timestamp_indices_1s_t0
+
     def __getattribute__(self, name):
         # intercept attribute calls
         # O(1) equivalent of `name in self.keys()`
@@ -521,17 +529,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
                 # store it in memory now that it is loaded
                 self.__dict__[name] = out
 
-            # if all attributes are loaded, we can remove the lazy flag
-            all_loaded = all(
-                isinstance(self.__dict__[key], np.ndarray) for key in self.keys()
-            )
-            if all_loaded:
-                # simply change classes
-                self.__class__ = IrregularTimeSeries
-                # delete unnecessary attributes
-                del self._lazy_ops, self._unicode_keys
-                if hasattr(self, "_timestamp_indices_1s"):
-                    del self._timestamp_indices_1s, self._timestamp_indices_1s_t0
+            self._delazify_if_fully_loaded()
 
             return out
         return super().__getattribute__(name)
@@ -626,7 +624,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
             out._domain._shift(start)
 
         shift = start if reset_origin else 0.0
-        check_all_loaded = False
+        check_if_fully_loaded = False
         if isinstance(self.__dict__["timestamps"], h5py.Dataset):
             # lazy loading, we will only resolve timestamps if an attribute is accessed
             out._lazy_ops = self._lazy_ops.narrow_time(start, end, shift)
@@ -655,7 +653,7 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
                         # a loaded array needs slicing, so resolve the slice now
                         out._resolve_unresolved_slice()
                         assert isinstance(out._lazy_ops, _LazyOps)
-                        check_all_loaded = True
+                        check_if_fully_loaded = True
                         idx_l, idx_r = out._lazy_ops.start_end_idx
                         # loaded arrays in self are already masked
                         if self._lazy_ops.mask is not None:
@@ -666,8 +664,8 @@ class LazyIrregularTimeSeries(IrregularTimeSeries):
                     if reset_origin and key in self._timekeys:
                         out.__dict__[key] = out.__dict__[key] - start
 
-        if check_all_loaded:
-            out.timestamps  # noqa: B018  # TO DO: eventually change to an all_loaded check
+        if check_if_fully_loaded:
+            out._delazify_if_fully_loaded()
 
         return out
 

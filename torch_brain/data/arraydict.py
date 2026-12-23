@@ -366,6 +366,12 @@ class LazyArrayDict(ArrayDict):
             # otherwise nothing was loaded, return the first dim of the h5py dataset
             return self.__dict__[self.keys()[0]].shape[0]
 
+    def _delazify_if_fully_loaded(self) -> None:
+        """Convert ``self`` to :obj:`ArrayDict` in place if all attributes are loaded."""
+        if all(isinstance(self.__dict__[key], np.ndarray) for key in self.keys()):
+            self.__class__ = ArrayDict
+            del self._lazy_ops, self._unicode_keys
+
     def __getattribute__(self, name):
         # intercept attribute calls. this is where data that is not loaded is loaded
         # and when any lazy operations are applied
@@ -390,14 +396,7 @@ class LazyArrayDict(ArrayDict):
                 # store it, now the array is loaded
                 self.__dict__[name] = out
 
-            # if all attributes are loaded, we can remove the lazy flag
-            all_loaded = all(
-                isinstance(self.__dict__[key], np.ndarray) for key in self.keys()
-            )
-            if all_loaded:
-                self.__class__ = ArrayDict
-                # delete special private attributes
-                del self._lazy_ops, self._unicode_keys
+            self._delazify_if_fully_loaded()
             return out
 
         return super().__getattribute__(name)
