@@ -1,3 +1,5 @@
+import operator
+
 import numpy as np
 
 from torch_brain.data import IrregularTimeSeries
@@ -8,12 +10,16 @@ def bin_spikes(
     num_units: int,
     bin_size: float,
     max_spikes: int | None = None,
+    num_bins: int | None = None,
     right: bool = True,
     eps: float = 1e-3,
     dtype: np.dtype = np.int32,
-    num_bins: int | None = None,
 ) -> np.ndarray:
-    r"""Bins spikes into time bins of size ``bin_size``.
+    r"""Bins spikes into time bins of size `bin_size`. If the total time spanned by
+    the spikes is not a multiple of `bin_size`, the spikes are truncated to the nearest
+    multiple of `bin_size`. If `right` is True, the spikes are truncated from the left
+    end of the time series, otherwise they are truncated from the right end. If
+    `num_bins` is given, that many bins are returned instead.
 
     Notes:
         - The number of units cannot be inferred from a subset of spikes,
@@ -29,83 +35,96 @@ def bin_spikes(
         bin_size: Size of the time bins in seconds.
         max_spikes: Maximum number of spikes to include per unit per
             bin. If ``None``, no clipping is applied.
-        right: Align bins to the end of the spike domain if ``True``, or
-            to the start if ``False``.
+        num_bins: Number of time bins to return. Bins line up with the domain end if
+            ``right`` is ``True``, otherwise at the domain start. The other side is
+            truncated or padded with zeros. Bins only partly inside the domain are
+            kept, and a spike exactly at the domain end goes in the last bin that
+            overlaps the domain. If ``None``, return only the full bins that fit in
+            the domain.
+        right: Decide which side gets truncated when duration is not
+            a multiple of ``bin_size``. If ``True``, excess spikes are truncated from the left edge.
         eps: Small numerical margin used when inferring the number of bins.
         dtype: Data type of the output binned array. (default ``np.int32``)
-        num_bins: Positive number of bins to return, padding or truncating as needed.
-            If ``None``, infer the number of full bins from the spike domain.
-            A fixed window ending at the domain end includes spikes there.
 
     Returns:
         Binned spike counts with shape ``(T, N)``, where ``T`` is the number of
         time bins and ``N`` is ``num_units``.
     """
     if num_bins is not None:
+        # An np.int8 could overflow below. Unlike int(), this rejects floats.
+        num_bins = operator.index(num_bins)
+
         if num_bins <= 0:
             raise ValueError("num_bins must be greater than 0")
         if len(spikes) == 0:
             return np.zeros((num_bins, num_units), dtype=dtype)
 
+        duration = spikes.domain.end[-1] - spikes.domain.start[0]
+
+        # NumPy 1 would otherwise keep float32 timestamps as float32, which is too coarse
+        ts = spikes.timestamps.astype(np.float64) - spikes.domain.start[0]
+
+        # NumPy 2 would otherwise round `domain_bins * bin_size` to float32
+        bin_size = float(bin_size)
+
+        # Slicing float32 timestamps can leave a spike just outside the domain.
+        # Count it if it is close (5% of a bin, at most 1 ms) and ignore the rest.
+        margin = min(1e-3, 0.05 * bin_size)
+        keep = (ts >= -margin) & (ts <= duration + margin)
+
+        # Bin the whole domain first, so that `num_bins` only decides which bins to
+        # return. By default, a single spike has a zero-length domain but still needs
+        # one bin. The 1e-9 absorbs floating-point roundoff, so that a spike on an edge
+        # goes in the later bin (0.3 / 0.1 is just below 3) and no extra bin is added.
+        domain_bins = max(1, int(np.ceil((duration - 1e-9) / bin_size)))
+        first_edge = duration - domain_bins * bin_size if right else 0
+        bin_index = np.floor((ts - first_edge + 1e-9) / bin_size).astype(np.int64)
+
+        # Put spikes at the domain end, or just outside the domain, in the nearest bin
+        bin_index = np.clip(bin_index, 0, domain_bins - 1)
+        if right:
+            # Line up the last bins instead of the first
+            bin_index += num_bins - domain_bins
+        keep &= (bin_index >= 0) & (bin_index < num_bins)
+
+        flat_index = bin_index[keep] * num_units + spikes.unit_index[keep]
+        binned_spikes = np.bincount(flat_index, minlength=num_bins * num_units)
+        if max_spikes is not None:
+            # Clip before the cast, which could overflow
+            binned_spikes = np.minimum(binned_spikes, max_spikes)
+        return binned_spikes.reshape(num_bins, num_units).astype(dtype)
+
     start = spikes.domain.start[0]
     end = spikes.domain.end[-1]
-    duration = end - start
-    fixed_bins = num_bins is not None
 
-    if num_bins is None:
-        discard = duration - np.floor(duration / bin_size + eps) * bin_size
-        if discard > 0:
-            if right:
-                start += discard
-            else:
-                end -= discard
-            spikes = spikes.slice(start, end)
-
-        num_bins = int(round((end - start) / bin_size))
-        rate = 1 / bin_size
-        timestamps = spikes.timestamps - spikes.domain.start[0]
-        bin_index = np.floor(timestamps * rate).astype(np.int64)
-        flat_index = bin_index * num_units + spikes.unit_index
-    else:
-        if isinstance(num_bins, np.integer):
-            num_bins = int(num_bins)
-
-        offsets = np.arange(num_bins + 1) * bin_size
-        origin = end if right else start
-
-        # 3 * 0.1 comes out slightly above 0.3
-        round_edges = round(origin, 9) == origin and round(bin_size, 9) == bin_size
-
+    # Compute how much time must be discarded so that the duration
+    # is an exact multiple of `bin_size`. The epsilon stabilizes
+    # the floor operation under floating-point roundoff.
+    discard = (end - start) - np.floor(((end - start) / bin_size) + eps) * bin_size
+    # In theory, `discard` should always be non-negative.
+    # Floating-point roundoff may make it slightly negative,
+    # in that case, we avoid reslicing to prevent dropping the last spike.
+    if discard > 0:
         if right:
-            # Work backwards so padding doesn't move the last bin
-            offsets = offsets[::-1]
-            bin_edges = end - offsets
-            if round_edges:
-                bin_edges = np.minimum(bin_edges, bin_edges.round(9))
-            bin_edges[offsets == duration] = start
+            start += discard
         else:
-            bin_edges = start + offsets
-            if round_edges:
-                bin_edges = bin_edges.round(9)
+            end -= discard
+        # reslice
+        spikes = spikes.slice(start, end)
 
-        timestamps = spikes.timestamps
-        if bin_edges[-1] == end:
-            # Slicing can shift the last spike just past the end
-            precision = np.finfo(np.result_type(timestamps, np.float32)).eps
-            bin_edges[-1] += precision * max(1, abs(end))
+    num_bins = round((end - start) / bin_size)
 
-        bin_index = np.searchsorted(bin_edges, timestamps, side="right") - 1
-        valid = (bin_index >= 0) & (bin_index < num_bins)
-        flat_index = np.ravel_multi_index(
-            (bin_index[valid], spikes.unit_index[valid]), (num_bins, num_units)
-        )
+    rate = 1 / bin_size  # avoid precision issues
+    # Handle timestamps when the domain start is non-zero
+    ts = spikes.timestamps - spikes.domain.start[0]
+    # int64 cast avoids overflow when num_bins * num_units is large.
+    bin_index = np.floor(ts * rate).astype(np.int64)
+    flat_index = bin_index * num_units + spikes.unit_index
+    # minlength ensures trailing zero-count cells are not truncated before the reshape.
+    flat_binned_spikes = np.bincount(flat_index, minlength=num_bins * num_units)
+    binned_spikes = flat_binned_spikes.reshape(num_bins, num_units).astype(dtype)
 
-    counts = np.bincount(flat_index, minlength=num_bins * num_units)
-    counts = counts.reshape(num_bins, num_units)
+    if max_spikes is not None:
+        np.clip(binned_spikes, None, max_spikes, out=binned_spikes)
 
-    if not fixed_bins:
-        counts = counts.astype(dtype)  # Keep the original cast before clipping
-    if max_spikes is not None and (not fixed_bins or max_spikes < len(spikes)):
-        np.clip(counts, None, max_spikes, out=counts)
-
-    return counts.astype(dtype, copy=False)
+    return binned_spikes
