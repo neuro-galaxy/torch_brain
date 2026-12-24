@@ -9,7 +9,6 @@ on:
       - scripts/benchmarks/**
       - .github/workflows/benchmarks-utils.yml
 
-# Fork PRs only get a read-only token, so benchmarks-comment.yml posts the report
 permissions:
   contents: read
 
@@ -43,7 +42,6 @@ jobs:
         run: |
           python scripts/benchmarks/compare.py --suite utils --markdown benchmark-report.md HEAD^1 HEAD
 
-      # benchmarks-comment.yml needs the PR number: `workflow_run` events omit it for fork PRs
       - name: Collect benchmark report
         if: ${{ !cancelled() && hashFiles('benchmark-report.md') != '' }}
         env:
@@ -51,6 +49,7 @@ jobs:
         run: |
           mkdir -p benchmark-report
           mv benchmark-report.md benchmark-report/benchmark-report.md
+          # For benchmarks-comment.yml: `workflow_run.pull_requests` is empty for fork PRs
           echo "$PR_NUMBER" > benchmark-report/pr-number.txt
 
       - name: Upload benchmark report
