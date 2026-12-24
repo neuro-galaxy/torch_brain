@@ -1,0 +1,101 @@
+name: Benchmarks comment
+
+# IMPORTANT: never check out or run PR code here, this workflow has a write token.
+# The downloaded artifact is built by PR code, so treat its contents as untrusted.
+on:
+  workflow_run:
+    workflows: ["Benchmarks (data)", "Benchmarks (utils)"]
+    types: [completed]
+
+permissions:
+  actions: read
+  pull-requests: write
+
+jobs:
+  comment:
+    runs-on: ubuntu-latest
+    if: ${{ github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'cancelled' }}
+    env:
+      SUITE: ${{ github.event.workflow_run.name == 'Benchmarks (data)' && 'data' || 'utils' }}
+    steps:
+      - name: Download benchmark report
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: benchmark-report-${{ env.SUITE }}-${{ github.event.workflow_run.run_attempt }}
+          path: benchmark-report
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Upsert PR benchmark comment
+        if: ${{ hashFiles('benchmark-report/benchmark-report.md') != '' }}
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require("fs");
+            const suite = process.env.SUITE;
+            const marker = `<!-- benchmark-ci-report:${suite} -->`;
+            const report = fs.readFileSync("benchmark-report/benchmark-report.md", "utf8");
+            const issue_number = Number(
+              fs.readFileSync("benchmark-report/pr-number.txt", "utf8")
+            );
+            const { owner, repo } = context.repo;
+
+            const { data: pull } = await github.rest.pulls.get({
+              owner,
+              repo,
+              pull_number: issue_number,
+            });
+
+            // Skips outdated runs, and stops a PR from commenting on another PR
+            const benchmarkedSha = context.payload.workflow_run.head_sha;
+            if (pull.head.sha !== benchmarkedSha) {
+              core.notice(
+                `Not commenting: PR #${issue_number} is at ${pull.head.sha}, ` +
+                  `but the benchmark ran on ${benchmarkedSha}.`
+              );
+              return;
+            }
+
+            // Not `pull.base.ref`: the PR may have been retargeted since the benchmark ran
+            const baseRef = fs.readFileSync("benchmark-report/base-ref.txt", "utf8").trim();
+            const body = `${marker}
+            ## Benchmark comparison vs ${baseRef} (torch_brain.${suite})
+
+            Baseline: \`${baseRef}\` tip · Target: this PR merged into \`${baseRef}\`
+
+            ${report}
+            `;
+
+            const comments = await github.paginate(
+              github.rest.issues.listComments,
+              {
+                owner,
+                repo,
+                issue_number,
+                per_page: 100,
+              }
+            );
+
+            const existing = comments.find(
+              (comment) =>
+                comment.user.type === "Bot" &&
+                comment.body &&
+                comment.body.includes(marker)
+            );
+
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner,
+                repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner,
+                repo,
+                issue_number,
+                body,
+              });
+            }
