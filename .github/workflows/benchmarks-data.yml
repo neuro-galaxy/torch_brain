@@ -46,16 +46,18 @@ jobs:
         if: ${{ !cancelled() && hashFiles('benchmark-report.md') != '' }}
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
         run: |
           mkdir -p benchmark-report
           mv benchmark-report.md benchmark-report/benchmark-report.md
           # For benchmarks-comment.yml: `workflow_run.pull_requests` is empty for fork PRs
           echo "$PR_NUMBER" > benchmark-report/pr-number.txt
+          echo "$BASE_REF" > benchmark-report/base-ref.txt
 
       - name: Upload benchmark report
         if: ${{ !cancelled() && hashFiles('benchmark-report/benchmark-report.md') != '' }}
         uses: actions/upload-artifact@v7
         with:
-          name: benchmark-report-data
+          name: benchmark-report-data-${{ github.run_attempt }}
           path: benchmark-report/
           retention-days: 7
