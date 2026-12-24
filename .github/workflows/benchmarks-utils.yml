@@ -9,9 +9,7 @@ on:
       - scripts/benchmarks/**
       - .github/workflows/benchmarks-utils.yml
 
-# This workflow runs PR code, so it only ever gets a read-only token. The benchmark
-# report is posted to the PR by .github/workflows/benchmarks-utils-comment.yml,
-# which runs on `workflow_run` and never executes PR code.
+# Fork PRs only get a read-only token, so benchmarks-comment.yml posts the report
 permissions:
   contents: read
 
@@ -45,8 +43,7 @@ jobs:
         run: |
           python scripts/benchmarks/compare.py --suite utils --markdown benchmark-report.md HEAD^1 HEAD
 
-      # The PR number is written into the artifact: reading it back from
-      # github.event.workflow_run.pull_requests is unreliable for fork PRs.
+      # benchmarks-comment.yml needs the PR number: `workflow_run` events omit it for fork PRs
       - name: Collect benchmark report
         if: ${{ !cancelled() && hashFiles('benchmark-report.md') != '' }}
         env:
