@@ -18,9 +18,7 @@ jobs:
     env:
       SUITE: ${{ github.event.workflow_run.name == 'Benchmarks (data)' && 'data' || 'utils' }}
     steps:
-      # There is no artifact if the benchmark failed before writing a report
       - name: Download benchmark report
-        continue-on-error: true
         uses: actions/download-artifact@v8
         with:
           name: benchmark-report-${{ env.SUITE }}
@@ -29,7 +27,6 @@ jobs:
           github-token: ${{ github.token }}
 
       - name: Upsert PR benchmark comment
-        if: ${{ hashFiles('benchmark-report/benchmark-report.md') != '' }}
         uses: actions/github-script@v7
         with:
           script: |
