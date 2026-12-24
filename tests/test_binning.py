@@ -7,14 +7,14 @@ from torch_brain.utils.binning import bin_spikes
 
 
 class TestBinSpikes:
-    def test_num_bins_pads_or_truncates(
-        self, disjoint_domain_spikes_data: Data
-    ) -> None:
+    def test_num_bins_pads_or_truncates(self, disjoint_domain_spikes_data):
         spikes = disjoint_domain_spikes_data.spikes
         # The middle bin [13, 16) falls in the gap between recordings.
         counts = [[1, 1], [0, 0], [1, 1]]
         for num_bins, right, expected in [
             (None, True, counts),
+            (3, True, counts),
+            (3, False, counts),
             (2, True, counts[-2:]),
             (2, False, counts[:2]),
             (4, True, [[0, 0]] + counts),
@@ -25,9 +25,7 @@ class TestBinSpikes:
 
     @pytest.mark.parametrize("num_bins", [0, -1])
     @pytest.mark.parametrize("empty", [False, True])
-    def test_num_bins_must_be_positive(
-        self, simple_spikes_data: Data, num_bins: int, empty: bool
-    ) -> None:
+    def test_num_bins_must_be_positive(self, simple_spikes_data, num_bins, empty):
         spikes = simple_spikes_data.spikes
         if empty:
             spikes = spikes.slice(4.0, 5.0)
@@ -36,41 +34,125 @@ class TestBinSpikes:
         with pytest.raises(ValueError, match="num_bins"):
             bin_spikes(spikes, 2, 1.0, num_bins=num_bins)
 
-    def test_num_bins_with_no_spikes(self, simple_spikes_data: Data) -> None:
+    def test_num_bins_must_be_an_integer(self, simple_spikes_data):
+        spikes = simple_spikes_data.spikes
+        with pytest.raises(TypeError):
+            bin_spikes(spikes, 2, 0.1, num_bins=0.3 / 0.1)
+
+        # np.int8 would overflow at num_bins * num_units
+        binned = bin_spikes(spikes, 2, 1.0, num_bins=np.int8(127))
+        expected = bin_spikes(spikes, 2, 1.0, num_bins=127)
+        np.testing.assert_array_equal(binned, expected)
+
+    def test_num_bins_with_no_spikes(self, simple_spikes_data):
         spikes = simple_spikes_data.spikes.slice(4.0, 5.0)
         assert len(spikes) == 0
 
-        binned = bin_spikes(spikes, 2, 1.0, num_bins=3, dtype=np.dtype(np.int16))
+        binned = bin_spikes(spikes, 2, 1.0, num_bins=3, dtype=np.int16)
         np.testing.assert_array_equal(binned, np.zeros((3, 2)))
         assert binned.dtype == np.int16
 
-    def test_num_bins_decimal_edges(self) -> None:
+    def test_num_bins_clips_before_cast(self):
+        spikes = IrregularTimeSeries(
+            timestamps=[0.5] * 200, unit_index=[0] * 200, domain=Interval(0, 1)
+        )
+        # 200 would wrap to -56 in np.int8
+        binned = bin_spikes(spikes, 1, 1.0, max_spikes=3, num_bins=1, dtype=np.int8)
+        np.testing.assert_array_equal(binned, [[3]])
+        assert binned.dtype == np.int8
+
+    @pytest.mark.parametrize("right, expected", [(True, [1, 1, 1]), (False, [2, 0, 1])])
+    def test_num_bins_keeps_partial_bins(self, right, expected):
+        spikes = IrregularTimeSeries(
+            timestamps=[0.2, 0.7, 2.2], unit_index=[0] * 3, domain=Interval(0, 2.5)
+        )
+        binned = bin_spikes(spikes, 1, 1.0, num_bins=3, right=right)
+        np.testing.assert_array_equal(binned[:, 0], expected)
+
+    @pytest.mark.parametrize("right", [True, False])
+    @pytest.mark.parametrize("first, rate", [(0, 3), (3, 10), (300_000, 30)])
+    def test_num_bins_spikes_on_edges(self, first, rate, right):
+        edges = np.arange(first, first + 11) / rate
+        spikes = IrregularTimeSeries(
+            timestamps=edges[:-1],
+            unit_index=[0] * 10,
+            domain=Interval(edges[0], edges[-1]),
+        )
+        binned = bin_spikes(spikes, 1, 1 / rate, num_bins=10, right=right)
+        np.testing.assert_array_equal(binned[:, 0], [1] * 10)
+
+    @pytest.mark.parametrize("right", [True, False])
+    def test_num_bins_float32_spike_on_edge(self, right):
+        # In float32, 100 - 99.9 is just below 0.1
+        spikes = IrregularTimeSeries(
+            timestamps=np.array([100.0], dtype=np.float32),
+            unit_index=[0],
+            domain=Interval(99.9, 100.1),
+        )
+        binned = bin_spikes(spikes, 1, 0.1, num_bins=2, right=right)
+        np.testing.assert_array_equal(binned, [[0], [1]])
+
+    @pytest.mark.parametrize("right", [True, False])
+    def test_num_bins_spike_just_before_edge(self, right):
+        spikes = IrregularTimeSeries(
+            timestamps=[0.02 - 1e-6], unit_index=[0], domain=Interval(0, 0.04)
+        )
+        binned = bin_spikes(spikes, 1, 0.02, num_bins=2, right=right)
+        np.testing.assert_array_equal(binned, [[1], [0]])
+
+    @pytest.mark.parametrize("right, expected", [(True, [0, 0, 2]), (False, [2, 0, 0])])
+    @pytest.mark.parametrize("timestamps", [[0.0, 1.0], [1.0, 1.0]])
+    def test_padding_keeps_spike_at_domain_end(self, timestamps, right, expected):
+        # By default, the domain ends at the last spike
+        spikes = IrregularTimeSeries(timestamps=timestamps, unit_index=[0, 0])
+        binned = bin_spikes(spikes, 1, 1.0, num_bins=3, right=right)
+        np.testing.assert_array_equal(binned[:, 0], expected)
+
+    def test_num_bins_domain_end_roundoff(self):
+        # (0.4 - 0.1) / 0.1 is just above 3, but the domain only has three bins
+        spikes = IrregularTimeSeries(timestamps=[0.1, 0.4], unit_index=[0, 0])
+        binned = bin_spikes(spikes, 1, 0.1, num_bins=4, right=False)
+        np.testing.assert_array_equal(binned[:, 0], [1, 0, 1, 0])
+
+    @pytest.mark.parametrize("right, expected", [(True, [0, 1]), (False, [1, 0])])
+    @pytest.mark.parametrize("bin_size, gap", [(1.0, 0.01), (0.001, 0.0001)])
+    def test_num_bins_ignores_spikes_outside_domain(
+        self, bin_size, gap, right, expected
+    ):
+        spikes = IrregularTimeSeries(
+            timestamps=[-gap, 0.75 * bin_size, 1.5 * bin_size + gap],
+            unit_index=[0] * 3,
+            domain=Interval(0, 1.5 * bin_size),
+        )
+        binned = bin_spikes(spikes, 1, bin_size, num_bins=2, right=right)
+        np.testing.assert_array_equal(binned[:, 0], expected)
+
+    @pytest.mark.parametrize("right", [True, False])
+    @pytest.mark.parametrize(
+        "timestamps, start, end, expected",
+        [
+            # The first spike ends up just before the domain
+            ([10.0, 10.75], 9.8, 11.0, [1, 0, 1]),
+            # The last spike ends up just after the domain
+            ([10.0, 10.8], 10.2, 11.0, [0, 0, 1]),
+            ([4000.0, 4000.8], 4000.2, 4001.0, [0, 0, 1]),
+        ],
+    )
+    def test_num_bins_after_float32_slice(
+        self, timestamps, start, end, expected, right
+    ):
+        spikes = IrregularTimeSeries(
+            timestamps=np.array(timestamps, dtype=np.float32), unit_index=[0, 0]
+        )
+        binned = bin_spikes(spikes.slice(start, end), 1, 0.25, num_bins=3, right=right)
+        np.testing.assert_array_equal(binned[:, 0], expected)
+
+    def test_num_bins_float32_bin_size(self):
         spikes = IrregularTimeSeries(
             timestamps=np.arange(10) / 10, unit_index=[0] * 10, domain=Interval(0, 1)
         )
-        for right in (True, False):
-            binned = bin_spikes(spikes, 1, 0.1, right=right, num_bins=10)
-            np.testing.assert_array_equal(binned[:, 0], [1] * 10)
-
-    def test_num_bins_nonzero_start(self) -> None:
-        spikes = IrregularTimeSeries(
-            timestamps=[0.3], unit_index=[0], domain=Interval(0.3, 0.4)
-        )
-        np.testing.assert_array_equal(bin_spikes(spikes, 1, 0.1, num_bins=1), [[1]])
-
-    def test_padding_keeps_spikes_in_last_bin(self) -> None:
-        spikes = IrregularTimeSeries(timestamps=[0.9, 1.0], unit_index=[0, 0])
-        # Both spikes fall in the last 100 ms, including the inferred end at 1 s.
-        for n in (1, 20):
-            binned = bin_spikes(spikes, 1, 0.1, num_bins=n)
-            np.testing.assert_array_equal(binned[:, 0], [0] * (n - 1) + [2])
-
-    def test_num_bins_after_slice(self) -> None:
-        spikes = IrregularTimeSeries(
-            timestamps=np.array([0.0, 0.8], dtype=np.float32), unit_index=[0, 0]
-        )
-        binned = bin_spikes(spikes.slice(0.2, 1.0), 1, 1.0, num_bins=1)
-        np.testing.assert_array_equal(binned, [[1]])
+        binned = bin_spikes(spikes, 1, np.float32(0.1), num_bins=10)
+        np.testing.assert_array_equal(binned[:, 0], np.ones(10))
 
     def test_bin_data(self):
         spikes = IrregularTimeSeries(
