@@ -76,8 +76,7 @@ include = ["torch_brain*"]
 brainsets = "torch_brain.pipeline._cli:cli"
 
 [tool.coverage.run]
-# For the brainsets pipeline runner tests, which run the runner in a subprocess.
-# This lets coverage measure the runner process and its Ray workers.
+# Allow coverage measurements from brainsets pipeline runners
 patch = ["subprocess"]
 
 [tool.ruff]
