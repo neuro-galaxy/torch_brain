@@ -1,3 +1,4 @@
+import os
 import sys
 import traceback
 from abc import ABC, abstractmethod
@@ -189,16 +190,20 @@ class BrainsetPipeline(ABC):
 def _redirect_stdio(log_out_path, log_err_path):
     """Context manager to redirect stdout/stderr to files.
     This is useful when running pipelines in parallel."""
-    stdout_prev = sys.stdout
-    stderr_prev = sys.stderr
-    with (
-        open(log_out_path, "w", encoding="utf-8") as log_out,
-        open(log_err_path, "w", encoding="utf-8") as log_err,
-    ):
-        sys.stdout = log_out
-        sys.stderr = log_err
+    # Redirect the file descriptors rather than sys.stdout/stderr, to also capture
+    # subprocesses and logging handlers
+    stdout_prev, stderr_prev = os.dup(1), os.dup(2)
+    with open(log_out_path, "w") as log_out, open(log_err_path, "w") as log_err:
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os.dup2(log_out.fileno(), 1)
+        os.dup2(log_err.fileno(), 2)
         try:
             yield
         finally:
-            sys.stdout = stdout_prev
-            sys.stderr = stderr_prev
+            sys.stdout.flush()
+            sys.stderr.flush()
+            os.dup2(stdout_prev, 1)
+            os.dup2(stderr_prev, 2)
+            os.close(stdout_prev)
+            os.close(stderr_prev)
