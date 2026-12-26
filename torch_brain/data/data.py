@@ -530,8 +530,8 @@ class Data:
         If no file extension is provided, the default extension ".h5" is added.
 
         The save is *atomic*: data is first written to a temporary file in the same
-        directory, which then replaces ``path``. If the save fails, any existing file
-        at ``path`` is left untouched.
+        directory and then renamed to ``path``. If the save fails, any existing file at
+        ``path`` is left untouched.
 
         Args:
             path: Destination file path
