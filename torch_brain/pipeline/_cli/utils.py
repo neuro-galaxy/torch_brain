@@ -16,7 +16,7 @@ def expand_path(path: str | Path) -> Path:
 
 def get_available_brainsets():
     ret = [d.name for d in PIPELINES_PATH.iterdir() if d.is_dir()]
-    ret = [name for name in ret if not name.startswith((".", "_"))]
+    ret = sorted([name for name in ret if not name.startswith((".", "_"))])
     return ret
 
 
