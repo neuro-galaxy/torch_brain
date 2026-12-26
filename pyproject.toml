@@ -26,7 +26,6 @@ dependencies = [
     "pyyaml>=6.0",
     "uv",
     "prompt_toolkit",
-    "ray>=2.30.0",
     "tomli; python_version < \"3.11\"", # tomllib was not part of stddlib before 3.11
 ]
 

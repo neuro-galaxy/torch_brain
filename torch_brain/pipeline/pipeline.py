@@ -2,12 +2,12 @@ import sys
 import traceback
 from abc import ABC, abstractmethod
 from argparse import ArgumentParser, Namespace
+from collections.abc import MutableMapping
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, NamedTuple
 
 import pandas as pd
-import ray.actor
 from rich.console import Console
 
 
@@ -88,7 +88,7 @@ class BrainsetPipeline(ABC):
         raw_dir: Path,
         processed_dir: Path,
         args: Namespace | None,
-        tracker_handle: ray.actor.ActorHandle | None = None,
+        tracker_handle: MutableMapping[Any, str] | None = None,
         download_only: bool = False,
     ):
         self.raw_dir = raw_dir
@@ -157,7 +157,7 @@ class BrainsetPipeline(ABC):
         from .runner import get_style
 
         if self._tracker_handle is not None:
-            self._tracker_handle.update_status.remote(self._asset_id, status)
+            self._tracker_handle[self._asset_id] = status
 
         Console().print(f"[bold][Status][/] [{get_style(status)}]{status}[/]")
 

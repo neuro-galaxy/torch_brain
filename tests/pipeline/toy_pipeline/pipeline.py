@@ -6,6 +6,7 @@ file under ``<raw_dir>/_events/``, so tests can see what ran in which process.
 
 import json
 import os
+import signal
 import time
 from argparse import ArgumentParser
 
@@ -16,6 +17,7 @@ from torch_brain.pipeline import BrainsetPipeline
 parser = ArgumentParser()
 parser.add_argument("--n", type=int, default=3)
 parser.add_argument("--fail", nargs="*", default=[])  # ids whose process() raises
+parser.add_argument("--kill", nargs="*", default=[])  # ids that kill their worker
 
 
 def record(raw_dir, stage, id=None):
@@ -45,6 +47,8 @@ class Pipeline(BrainsetPipeline):
         id = path.stem
         record(self.raw_dir, "process", id)
         print(f"hello from {id}")
+        if id in self.args.kill:
+            os.kill(os.getpid(), signal.SIGKILL)
         if id in self.args.fail:
             raise RuntimeError(f"boom {id}")
         (self.processed_dir / f"{id}.h5").write_text("ok")
