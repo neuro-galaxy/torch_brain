@@ -1,15 +1,16 @@
-import logging
+import multiprocessing as mp
 import os
+import queue
+import signal
 import sys
-import time
+import threading
 from argparse import ArgumentParser
 from collections import defaultdict
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, wait
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
-import ray
-from ray.util.actor_pool import ActorPool
 from rich.console import Console
 from rich.live import Live
 
@@ -23,21 +24,6 @@ def import_pipeline_cls_from_file(pipeline_filepath: Path) -> type[BrainsetPipel
     pipeline_module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(pipeline_module)
     return pipeline_module.Pipeline
-
-
-@ray.remote
-class StatusTracker:
-    def __init__(self):
-        self.statuses: dict[Any, str] = {}
-
-    def update_status(self, id: Any, status: str):
-        self.statuses[id] = status
-
-    def get_all_statuses(self):
-        return self.statuses
-
-    def exit(self):
-        ray.actor.exit_actor()
 
 
 def get_style(status: str) -> str:
@@ -72,54 +58,93 @@ def generate_status_table(status_dict: dict[Any, str]) -> str:
     return ans
 
 
-@ray.remote(max_calls=1)
-def run_pool_in_background(actor_pool: ActorPool, work_items: list[Any]):
-    results_generator = actor_pool.map_unordered(
-        lambda actor, task: actor._run_item_on_parallel_worker.remote(task),
-        work_items,
-    )
-
-    # For the actors to start working, we need to request results by
-    # iterating over the results_generator.
-    for _ in results_generator:
-        pass
+def _init_worker(pipeline_file, manifest, statuses, kwargs):
+    # Die on Ctrl-C right away, rather than report it as a failed item
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
+    global _pipeline, _items
+    _pipeline = import_pipeline_cls_from_file(pipeline_file)(**kwargs)
+    _pipeline._statuses = statuses
+    _items = list(manifest.itertuples())
 
 
-def spin_on_tracker(tracker, manifest):
-    """
-    Spins until all manifest items are DONE or FAILED, updating and displaying progress/status
-    in the terminal.
+def _run_item(i):
+    _pipeline._run_item_on_parallel_worker(_items[i])
+
+
+def run_parallel(
+    pipeline_file: Path, manifest: pd.DataFrame, cores: int, **kwargs
+) -> bool:
+    """Run all manifest items on ``cores`` worker processes, showing live progress.
+
+    Args:
+        pipeline_file: Path to the ``pipeline.py`` file.
+        manifest: Manifest returned by the pipeline's ``get_manifest()``.
+        cores: Number of worker processes.
+        **kwargs: Passed to the pipeline's constructor in each worker.
 
     Returns:
-        bool: True if all manifest items were processed successfully (all status are DONE),
-              False if any manifest items failed (any status is FAILED).
+        ``True`` if all items succeeded, ``False`` if any failed.
     """
+    # Workers inherit this. Else each one starts a thread per CPU core
+    os.environ.setdefault("OMP_NUM_THREADS", "1")
+    # Clean up on `kill` like on Ctrl-C. Else the workers would outlive us
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+    ctx = mp.get_context("spawn")
     console = Console()
-    with Live(
-        generate_status_table({}),
-        console=console,
-        refresh_per_second=10,
-    ) as live:
-        all_fin = False
-        while not all_fin:  # Spin loop
-            # Get status and update TUI
-            status_dict = ray.get(tracker.get_all_statuses.remote())
-            live.update(generate_status_table(status_dict))
+    stop = threading.Event()
+    work = queue.SimpleQueue()
+    for item in enumerate(manifest.index):
+        work.put(item)
 
-            # Check for completion
-            if len(status_dict) == len(manifest):
-                all_fin = all(s in ["DONE", "FAILED"] for s in status_dict.values())
+    def drain_work():
+        # One process per thread, so that a worker dying (e.g. OOM) only fails
+        # the item it was running.
+        while not (stop.is_set() or work.empty()):
+            with ProcessPoolExecutor(1, ctx, _init_worker, init_args) as pool:
+                while not stop.is_set():
+                    try:
+                        i, id = work.get_nowait()
+                    except queue.Empty:
+                        return
+                    try:
+                        pool.submit(_run_item, i).result()
+                    except BaseException as e:  # includes a worker's SystemExit
+                        if stop.is_set():
+                            return
+                        statuses[id] = "FAILED"
+                        console.print(f"{id}: {e!r}", markup=False)
+                        break
 
-            # Sleep to prevent loop from spinning too fast
-            time.sleep(0.1)
+    with ctx.Manager() as manager:
+        statuses = manager.dict()
+        init_args = (pipeline_file, manifest, statuses, kwargs)
+        with (
+            ThreadPoolExecutor(cores) as threads,
+            Live(console=console, refresh_per_second=10) as live,
+        ):
+            pending = set()
+            try:
+                for _ in range(cores):
+                    pending.add(threads.submit(drain_work))
+                while pending:
+                    done, pending = wait(pending, timeout=0.1)
+                    for future in done:
+                        future.result()  # raises if the thread did
+                    final = statuses.copy()
+                    live.update(generate_status_table(final))
+            except BaseException:
+                stop.set()
+                while wait(pending, timeout=0.1).not_done:
+                    for process in mp.active_children():
+                        process.kill()
+                raise
 
-    if all(s == "DONE" for s in status_dict.values()):
-        console.print("\n[bold green]All manifest items processed[/]")
-        return True
-    else:
-        num_failed = sum(s == "FAILED" for s in status_dict.values())
+    num_failed = len(manifest) - sum(s == "DONE" for s in final.values())
+    if num_failed:
         console.print(f"\n[bold red]{num_failed} manifest items failed[/]")
         return False
+    console.print("\n[bold green]All manifest items processed[/]")
+    return True
 
 
 def run():
@@ -158,43 +183,15 @@ def run():
     processed_dir = args.processed_dir / pipeline_cls.brainset_id
     processed_dir.mkdir(parents=True, exist_ok=True)
     if args.single is None:
-        # Parallel run
-
-        # 1. Start ray
-        os.environ["RAY_ACCEL_ENV_VAR_OVERRIDE_ON_ZERO"] = "0"  # to avoid a warning
-        ray.init(
-            "local",
-            num_cpus=args.cores,
-            log_to_driver=False,
-            configure_logging=True,
-            logging_level=logging.WARNING,
+        success = run_parallel(
+            args.pipeline_file,
+            manifest,
+            args.cores,
+            raw_dir=raw_dir,
+            processed_dir=processed_dir,
+            args=pipeline_args,
+            download_only=args.download_only,
         )
-
-        # 2. Start tracker and actors
-        tracker = StatusTracker.remote()
-        actor_cls = ray.remote(pipeline_cls)
-        actor_pool = ActorPool(
-            [
-                actor_cls.remote(
-                    tracker_handle=tracker,
-                    raw_dir=raw_dir,
-                    processed_dir=processed_dir,
-                    args=pipeline_args,
-                    download_only=args.download_only,
-                )
-                for _ in range(args.cores)
-            ]
-        )
-        pool_done = run_pool_in_background.remote(
-            actor_pool, list(manifest.itertuples())
-        )
-
-        success = spin_on_tracker(tracker, manifest)
-        ray.get(pool_done)
-        try:
-            ray.get(tracker.exit.remote())
-        except ray.exceptions.RayActorError:
-            pass
         if not success:
             sys.exit(1)
     else:

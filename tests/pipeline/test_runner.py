@@ -17,6 +17,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+import pytest
 import yaml
 
 BRAINSETS = Path(sysconfig.get_path("scripts")) / "brainsets"
@@ -165,7 +166,7 @@ class TestSingle:
 
 
 class TestParallel:
-    """Runs of the whole manifest in parallel on a local Ray cluster."""
+    """Runs of the whole manifest in parallel."""
 
     def test_success(self, tmp_path):
         r = run_prepare(tmp_path, "-c", "2")
@@ -178,11 +179,13 @@ class TestParallel:
         assert "Summary: 3 DONE" in r.stdout
         assert "All manifest items processed" in r.stdout
 
-        # Each item's prints go to its own log file, not the console
+        # Each item's output goes to its own log file, not the console
         for id in ["item0", "item1", "item2"]:
             assert f"hello from {id}" in r.log(id, "out")
-            assert f"hello from {id}" not in r.stdout
-            assert f"hello from {id}" not in r.stderr
+            assert f"subprocess of {id}" in r.log(id, "out")
+            assert f"log from {id}" in r.log(id, "err")
+            assert f"from {id}" not in r.stdout + r.stderr
+            assert f"subprocess of {id}" not in r.stdout + r.stderr
 
         # Items run in more than one worker process, none of them the main one
         (manifest,) = r.events("manifest")
@@ -195,3 +198,20 @@ class TestParallel:
         assert r.returncode == 1
         assert r.processed() == ["item0", "item2"]
         assert "RuntimeError: boom item1" in r.log("item1", "err")
+
+    def test_killed_worker(self, tmp_path):
+        # e.g. by the OOM killer. Only the item it was running should fail.
+        # One worker, so that the remaining items need a replacement for it.
+        r = run_prepare(tmp_path, "-c", "1", "--kill", "item1")
+        assert r.returncode == 1
+        assert r.processed() == ["item0", "item2"]
+        assert "1 manifest items failed" in r.stdout
+
+    @pytest.mark.parametrize("signal_name", ["SIGINT", "SIGTERM"])
+    def test_interrupt(self, tmp_path, signal_name):
+        # Should stop the running item and not start the remaining ones
+        r = run_prepare(tmp_path, "-c", "1", "--signal-runner", signal_name)
+        assert r.returncode != 0
+        assert "KeyboardInterrupt" in r.stderr
+        assert r.downloaded() == ["item0"]
+        assert r.processed() == []

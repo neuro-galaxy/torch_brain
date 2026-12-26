@@ -1,6 +1,6 @@
 # /// brainset-pipeline
 # python-version = "3.11"
-# dependencies = ["scipy==1.10.1"]
+# dependencies = ["scipy==1.10.1", "requests"]
 # ///
 
 import logging

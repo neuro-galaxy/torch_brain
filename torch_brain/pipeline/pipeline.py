@@ -1,13 +1,14 @@
+import os
 import sys
 import traceback
 from abc import ABC, abstractmethod
 from argparse import ArgumentParser, Namespace
+from collections.abc import MutableMapping
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, NamedTuple
 
 import pandas as pd
-import ray.actor
 from rich.console import Console
 
 
@@ -82,19 +83,20 @@ class BrainsetPipeline(ABC):
     """Identifier for the current asset being processed. Set automatically in
     :meth:`run_item()`.
     """
+    _statuses: MutableMapping[Any, str] | None = None
+    """Status of each asset, shared with the runner. Set by the runner in parallel runs.
+    """
 
     def __init__(
         self,
         raw_dir: Path,
         processed_dir: Path,
         args: Namespace | None,
-        tracker_handle: ray.actor.ActorHandle | None = None,
         download_only: bool = False,
     ):
         self.raw_dir = raw_dir
         self.processed_dir = processed_dir
         self.args = args
-        self._tracker_handle = tracker_handle
         self._download_only = download_only
 
     @classmethod
@@ -156,8 +158,8 @@ class BrainsetPipeline(ABC):
         """
         from .runner import get_style
 
-        if self._tracker_handle is not None:
-            self._tracker_handle.update_status.remote(self._asset_id, status)
+        if self._statuses is not None:
+            self._statuses[self._asset_id] = status
 
         Console().print(f"[bold][Status][/] [{get_style(status)}]{status}[/]")
 
@@ -189,16 +191,20 @@ class BrainsetPipeline(ABC):
 def _redirect_stdio(log_out_path, log_err_path):
     """Context manager to redirect stdout/stderr to files.
     This is useful when running pipelines in parallel."""
-    stdout_prev = sys.stdout
-    stderr_prev = sys.stderr
-    with (
-        open(log_out_path, "w", encoding="utf-8") as log_out,
-        open(log_err_path, "w", encoding="utf-8") as log_err,
-    ):
-        sys.stdout = log_out
-        sys.stderr = log_err
+    # Redirect the file descriptors rather than sys.stdout/stderr, to also capture
+    # subprocesses and logging handlers
+    stdout_prev, stderr_prev = os.dup(1), os.dup(2)
+    with open(log_out_path, "w") as log_out, open(log_err_path, "w") as log_err:
+        sys.stdout.flush()
+        sys.stderr.flush()
+        os.dup2(log_out.fileno(), 1)
+        os.dup2(log_err.fileno(), 2)
         try:
             yield
         finally:
-            sys.stdout = stdout_prev
-            sys.stderr = stderr_prev
+            sys.stdout.flush()
+            sys.stderr.flush()
+            os.dup2(stdout_prev, 1)
+            os.dup2(stderr_prev, 2)
+            os.close(stdout_prev)
+            os.close(stderr_prev)
