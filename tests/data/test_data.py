@@ -904,7 +904,7 @@ class TestAtomicSave:
         Data(x=1).save(path)
         path.chmod(0o444)
         if os.access(path, os.W_OK):
-            pytest.skip("Process can write to read-only files")
+            pytest.skip("Process can write to read-only files")  # ty: ignore[invalid-argument-type, too-many-positional-arguments]
         original_bytes = path.read_bytes()
 
         with pytest.raises(PermissionError):
