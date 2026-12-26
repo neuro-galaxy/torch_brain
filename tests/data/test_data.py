@@ -840,8 +840,8 @@ class TestAtomicSave:
         old, new = np.full(1000, 1.0), np.full(1000, 2.0)
         Data(units=ArrayDict(x=old)).save(path)
 
-        # Save from another process: HDF5 refuses to truncate a file that is already
-        # open in the same process, which would hide the problem
+        # Mimics a training run (this process) reading a file while a pipeline (another
+        # process) overwrites it
         save_new = (
             "import sys, numpy as np\n"
             "from torch_brain.data import ArrayDict, Data\n"
