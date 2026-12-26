@@ -912,6 +912,25 @@ class TestAtomicSave:
 
         assert path.read_bytes() == original_bytes
 
+    @pytest.mark.skipif(os.name != "posix", reason="Requires POSIX permissions")
+    def test_non_atomic_save_in_read_only_directory(self, tmp_path):
+        path = tmp_path / "data.h5"
+        Data(x=1).save(path)
+        tmp_path.chmod(0o555)
+        try:
+            if os.access(tmp_path, os.W_OK):
+                pytest.skip("Process can write to read-only directories")  # ty: ignore[invalid-argument-type, too-many-positional-arguments]
+
+            # An atomic save needs to create a temporary file in the directory
+            with pytest.raises(PermissionError):
+                Data(x=2).save(path)
+            assert Data.load(path, lazy=False).x == 1
+
+            Data(x=2).save(path, atomic=False)
+            assert Data.load(path, lazy=False).x == 2
+        finally:
+            tmp_path.chmod(0o755)
+
 
 def test_attribute_error_in_getattribute_reports_inner_name():
     # regression test for #375: an AttributeError raised while getting an existing

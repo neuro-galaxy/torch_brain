@@ -524,17 +524,18 @@ class Data:
         if strict:
             raise RuntimeError("No file handle is open")
 
-    def save(self, path: Path | str):
+    def save(self, path: Path | str, *, atomic: bool = True):
         r"""Saves the data object to an HDF5 file (``.h5`` format) at the given path.
 
         If no file extension is provided, the default extension ".h5" is added.
 
-        The save is *atomic*: data is first written to a temporary file in the same
-        directory and then renamed to ``path``. If the save fails, any existing file at
-        ``path`` is left untouched.
-
         Args:
             path: Destination file path
+            atomic: If :obj:`True`, data is first written to a temporary file in the
+                same directory and then renamed to ``path``, so a failed save leaves
+                any existing file untouched. If :obj:`False`, data is written directly
+                to ``path``, and a failed save can destroy any existing file.
+                Defaults to :obj:`True`.
 
         Example
 
@@ -552,6 +553,11 @@ class Data:
             logger.warning(
                 f"No file extension provided for saving data. Using: {path}."
             )
+
+        if not atomic:
+            with h5py.File(path, "w") as f:
+                self.to_hdf5(f)
+            return
 
         # Resolve symlinks, otherwise os.replace would replace the link and not its target
         if path.is_symlink():
