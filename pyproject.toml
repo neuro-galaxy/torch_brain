@@ -38,7 +38,7 @@ dev = [
     "pre-commit>=3.5.0",
     "flake8",
     "tqdm",
-    "pytest-cov",
+    "pytest-cov>=7",
     "scikit-learn>=1.6.1",
     "mne~=1.11.0",
     "boto3~=1.41.0",
@@ -74,6 +74,10 @@ include = ["torch_brain*"]
 
 [project.scripts]
 brainsets = "torch_brain.pipeline._cli:cli"
+
+[tool.coverage.run]
+# Allow coverage measurements from brainsets pipeline runners
+patch = ["subprocess"]
 
 [tool.ruff]
 target-version = "py310"
