@@ -18,6 +18,7 @@ parser = ArgumentParser()
 parser.add_argument("--n", type=int, default=3)
 parser.add_argument("--fail", nargs="*", default=[])  # ids whose process() raises
 parser.add_argument("--kill", nargs="*", default=[])  # ids that kill their worker
+parser.add_argument("--interrupt", nargs="*", default=[])  # ids that Ctrl-C the runner
 
 
 def record(raw_dir, stage, id=None):
@@ -49,6 +50,9 @@ class Pipeline(BrainsetPipeline):
         print(f"hello from {id}")
         if id in self.args.kill:
             os.kill(os.getpid(), signal.SIGKILL)
+        if id in self.args.interrupt:
+            os.kill(os.getppid(), signal.SIGINT)
+            time.sleep(60)  # the runner should terminate us before this ends
         if id in self.args.fail:
             raise RuntimeError(f"boom {id}")
         (self.processed_dir / f"{id}.h5").write_text("ok")
