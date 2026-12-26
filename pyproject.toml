@@ -38,7 +38,7 @@ dev = [
     "pre-commit>=3.5.0",
     "flake8",
     "tqdm",
-    "pytest-cov",
+    "pytest-cov>=7",
     "scikit-learn>=1.6.1",
     "mne~=1.11.0",
     "boto3~=1.41.0",
