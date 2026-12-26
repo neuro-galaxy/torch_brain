@@ -1,6 +1,8 @@
 import copy
 import logging
 import os
+import subprocess
+import sys
 import tempfile
 
 import h5py
@@ -819,18 +821,43 @@ def test_data_save_load_random_extension(tmp_path):
     saved_data.close()
 
 
-def test_data_failed_save_keeps_existing_file(tmp_path):
-    path = tmp_path / "data.h5"
-    Data(x=np.arange(3)).save(path)
-    original_bytes = path.read_bytes()
+class TestAtomicSave:
+    def test_failed_save_keeps_existing_file(self, tmp_path):
+        path = tmp_path / "data.h5"
+        Data(x=np.arange(3)).save(path)
+        original_bytes = path.read_bytes()
 
-    # object arrays have no HDF5 equivalent, so this fails after `x` is written
-    unsaveable = Data(x=np.arange(5), y=np.array([object()]))
-    with pytest.raises(TypeError, match="no native HDF5 equivalent"):
-        unsaveable.save(path)
+        # object arrays have no HDF5 equivalent, so this fails after `x` is written
+        unsaveable = Data(x=np.arange(5), y=np.array([object()]))
+        with pytest.raises(TypeError, match="no native HDF5 equivalent"):
+            unsaveable.save(path)
 
-    assert path.read_bytes() == original_bytes
-    assert list(tmp_path.iterdir()) == [path]  # no leftover temporary file
+        assert path.read_bytes() == original_bytes
+        assert list(tmp_path.iterdir()) == [path]  # no leftover temporary file
+
+    def test_open_reader_keeps_seeing_old_data(self, tmp_path):
+        path = tmp_path / "data.h5"
+        old, new = np.full(1000, 1.0), np.full(1000, 2.0)
+        Data(units=ArrayDict(x=old)).save(path)
+
+        # Save from another process: HDF5 refuses to truncate a file that is already
+        # open in the same process, which would hide the problem
+        save_new = (
+            "import sys, numpy as np\n"
+            "from torch_brain.data import ArrayDict, Data\n"
+            "Data(units=ArrayDict(x=np.full(1000, 2.0))).save(sys.argv[1])\n"
+        )
+        with Data.load(path) as reader:
+            result = subprocess.run(
+                [sys.executable, "-c", save_new, str(path)],
+                capture_output=True,
+                text=True,
+            )
+            np.testing.assert_array_equal(reader.units.x, old)
+
+        assert result.returncode == 0, result.stderr
+        with Data.load(path) as reloaded:
+            np.testing.assert_array_equal(reloaded.units.x, new)
 
 
 def test_attribute_error_in_getattribute_reports_inner_name():
