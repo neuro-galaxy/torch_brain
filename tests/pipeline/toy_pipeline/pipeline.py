@@ -5,8 +5,10 @@ file under ``<raw_dir>/_events/``, so tests can see what ran in which process.
 """
 
 import json
+import logging
 import os
 import signal
+import subprocess
 import time
 from argparse import ArgumentParser
 
@@ -14,11 +16,15 @@ import pandas as pd
 
 from torch_brain.pipeline import BrainsetPipeline
 
+logging.basicConfig(level=logging.INFO)
+
 parser = ArgumentParser()
 parser.add_argument("--n", type=int, default=3)
 parser.add_argument("--fail", nargs="*", default=[])  # ids whose process() raises
 parser.add_argument("--kill", nargs="*", default=[])  # ids that kill their worker
-parser.add_argument("--interrupt", nargs="*", default=[])  # ids that Ctrl-C the runner
+parser.add_argument(
+    "--signal-runner"
+)  # signal that items send to the runner, e.g. SIGINT
 
 
 def record(raw_dir, stage, id=None):
@@ -48,11 +54,13 @@ class Pipeline(BrainsetPipeline):
         id = path.stem
         record(self.raw_dir, "process", id)
         print(f"hello from {id}")
+        logging.info(f"log from {id}")
+        subprocess.run(["echo", f"subprocess of {id}"], check=True)
         if id in self.args.kill:
             os.kill(os.getpid(), signal.SIGKILL)
-        if id in self.args.interrupt:
-            os.kill(os.getppid(), signal.SIGINT)
-            time.sleep(60)  # the runner should terminate us before this ends
+        if self.args.signal_runner:
+            os.kill(os.getppid(), signal.Signals[self.args.signal_runner])
+            time.sleep(60)  # the runner should kill us before this ends
         if id in self.args.fail:
             raise RuntimeError(f"boom {id}")
         (self.processed_dir / f"{id}.h5").write_text("ok")
