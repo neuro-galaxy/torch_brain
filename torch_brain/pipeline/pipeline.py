@@ -83,19 +83,20 @@ class BrainsetPipeline(ABC):
     """Identifier for the current asset being processed. Set automatically in
     :meth:`run_item()`.
     """
+    _statuses: MutableMapping[Any, str] | None = None
+    """Status of each asset, shared with the runner. Set by the runner in parallel runs.
+    """
 
     def __init__(
         self,
         raw_dir: Path,
         processed_dir: Path,
         args: Namespace | None,
-        tracker_handle: MutableMapping[Any, str] | None = None,
         download_only: bool = False,
     ):
         self.raw_dir = raw_dir
         self.processed_dir = processed_dir
         self.args = args
-        self._tracker_handle = tracker_handle
         self._download_only = download_only
 
     @classmethod
@@ -157,8 +158,8 @@ class BrainsetPipeline(ABC):
         """
         from .runner import get_style
 
-        if self._tracker_handle is not None:
-            self._tracker_handle[self._asset_id] = status
+        if self._statuses is not None:
+            self._statuses[self._asset_id] = status
 
         Console().print(f"[bold][Status][/] [{get_style(status)}]{status}[/]")
 

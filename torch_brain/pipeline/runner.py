@@ -58,11 +58,12 @@ def generate_status_table(status_dict: dict[Any, str]) -> str:
     return ans
 
 
-def _init_worker(pipeline_file, manifest, kwargs):
+def _init_worker(pipeline_file, manifest, statuses, kwargs):
     # Die on Ctrl-C right away, rather than report it as a failed item
     signal.signal(signal.SIGINT, signal.SIG_DFL)
     global _pipeline, _items
     _pipeline = import_pipeline_cls_from_file(pipeline_file)(**kwargs)
+    _pipeline._statuses = statuses
     _items = list(manifest.itertuples())
 
 
@@ -116,7 +117,7 @@ def run_parallel(
 
     with ctx.Manager() as manager:
         statuses = manager.dict()
-        init_args = (pipeline_file, manifest, {**kwargs, "tracker_handle": statuses})
+        init_args = (pipeline_file, manifest, statuses, kwargs)
         with (
             ThreadPoolExecutor(cores) as threads,
             Live(console=console, refresh_per_second=10) as live,
