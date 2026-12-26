@@ -914,6 +914,9 @@ class TestAtomicSave:
 
     @pytest.mark.skipif(os.name != "posix", reason="Requires POSIX permissions")
     def test_non_atomic_save_in_read_only_directory(self, tmp_path):
+        # One use-case of non-atomic saves is overwriting a writable file inside a
+        # read-only directory. Atomic saves fail there, since they need to create a
+        # temporary file in the directory. This confirms both behaviors.
         path = tmp_path / "data.h5"
         Data(x=1).save(path)
         tmp_path.chmod(0o555)
@@ -921,7 +924,6 @@ class TestAtomicSave:
             if os.access(tmp_path, os.W_OK):
                 pytest.skip("Process can write to read-only directories")  # ty: ignore[invalid-argument-type, too-many-positional-arguments]
 
-            # An atomic save needs to create a temporary file in the directory
             with pytest.raises(PermissionError):
                 Data(x=2).save(path)
             assert Data.load(path, lazy=False).x == 1
