@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import copy
 import logging
+import os
 import textwrap
+import uuid
 import warnings
 from collections.abc import Callable
 from pathlib import Path
@@ -527,6 +529,14 @@ class Data:
 
         If no file extension is provided, the default extension ".h5" is added.
 
+        The save is *atomic*: data is first written to a temporary file in the same
+        directory, which then replaces ``path``. If the save fails, any existing file
+        at ``path`` is left untouched.
+
+        .. note::
+            Overwriting a file temporarily requires disk space for both the old and
+            the new copy. To write to a file directly, use :meth:`to_hdf5`.
+
         Args:
             path: Destination file path
 
@@ -547,8 +557,16 @@ class Data:
                 f"No file extension provided for saving data. Using: {path}."
             )
 
-        with h5py.File(path, "w") as f:
-            self.to_hdf5(f)
+        # Resolve symlinks, since os.replace would replace the link and not its target
+        path = path.resolve()
+        # Must not end in ".h5", otherwise Dataset would discover it as a recording
+        tmp_path = path.with_name(f"{path.name}.{uuid.uuid4().hex}.tmp")
+        try:
+            with h5py.File(tmp_path, "w") as f:
+                self.to_hdf5(f)
+            os.replace(tmp_path, path)
+        finally:
+            tmp_path.unlink(missing_ok=True)
 
     def __enter__(self):
         return self
