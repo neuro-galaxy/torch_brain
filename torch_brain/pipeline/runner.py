@@ -86,6 +86,8 @@ def run_parallel(
     """
     # Workers inherit this. Else each one starts a thread per CPU core
     os.environ.setdefault("OMP_NUM_THREADS", "1")
+    # Clean up on `kill` like on Ctrl-C. Else the workers would outlive us
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
     ctx = mp.get_context("spawn")
     console = Console()
     stop = threading.Event()
@@ -106,6 +108,8 @@ def run_parallel(
                     try:
                         pool.submit(_run_item, i).result()
                     except BaseException as e:  # includes a worker's SystemExit
+                        if stop.is_set():
+                            return
                         statuses[id] = "FAILED"
                         console.print(f"{id}: {e!r}", markup=False)
                         break
@@ -117,18 +121,22 @@ def run_parallel(
             ThreadPoolExecutor(cores) as threads,
             Live(console=console, refresh_per_second=10) as live,
         ):
-            pending = [threads.submit(drain_work) for _ in range(cores)]
+            pending = set()
             try:
+                for _ in range(cores):
+                    pending.add(threads.submit(drain_work))
                 while pending:
-                    pending = wait(pending, timeout=0.1).not_done
-                    live.update(generate_status_table(statuses.copy()))
-            except KeyboardInterrupt:
+                    done, pending = wait(pending, timeout=0.1)
+                    for future in done:
+                        future.result()  # raises if the thread did
+                    final = statuses.copy()
+                    live.update(generate_status_table(final))
+            except BaseException:
                 stop.set()
                 while wait(pending, timeout=0.1).not_done:
                     for process in mp.active_children():
-                        process.terminate()
+                        process.kill()
                 raise
-        final = statuses.copy()
 
     num_failed = len(manifest) - sum(s == "DONE" for s in final.values())
     if num_failed:
