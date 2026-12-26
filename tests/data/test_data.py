@@ -819,6 +819,20 @@ def test_data_save_load_random_extension(tmp_path):
     saved_data.close()
 
 
+def test_data_failed_save_keeps_existing_file(tmp_path):
+    path = tmp_path / "data.h5"
+    Data(x=np.arange(3)).save(path)
+    original_bytes = path.read_bytes()
+
+    # object arrays have no HDF5 equivalent, so this fails after `x` is written
+    unsaveable = Data(x=np.arange(5), y=np.array([object()]))
+    with pytest.raises(TypeError, match="no native HDF5 equivalent"):
+        unsaveable.save(path)
+
+    assert path.read_bytes() == original_bytes
+    assert list(tmp_path.iterdir()) == [path]  # no leftover temporary file
+
+
 def test_attribute_error_in_getattribute_reports_inner_name():
     # regression test for #375: an AttributeError raised while getting an existing
     # attribute should surface as-is, not as "x not found"
