@@ -872,6 +872,21 @@ class TestAtomicSave:
         assert link.is_symlink()
         assert Data.load(target, lazy=False).x == 2
 
+    def test_nonexistent_parent_raises(self, tmp_path):
+        path = tmp_path / "data.h5"
+        Data(x=1).save(path)
+
+        with pytest.raises(FileNotFoundError):
+            Data(x=2).save(tmp_path / "missing" / ".." / "data.h5")
+
+        assert Data.load(path, lazy=False).x == 1
+
+    def test_long_filename(self, tmp_path):
+        # 255 bytes is the filename limit on most filesystems
+        path = tmp_path / ("a" * 252 + ".h5")
+        Data(x=1).save(path)
+        assert Data.load(path, lazy=False).x == 1
+
     @pytest.mark.skipif(os.name != "posix", reason="Requires POSIX permissions")
     @pytest.mark.parametrize("mode", [0o600, 0o660])
     def test_overwrite_preserves_permissions(self, tmp_path, mode):
