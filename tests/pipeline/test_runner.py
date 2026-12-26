@@ -202,3 +202,11 @@ class TestParallel:
         assert r.returncode == 1
         assert r.processed() == ["item0", "item2", "item3", "item4"]
         assert "1 manifest items failed" in r.stdout
+
+    def test_keyboard_interrupt(self, tmp_path):
+        # Should stop the running item and not start the remaining ones
+        r = run_prepare(tmp_path, "-c", "1", "--interrupt", "item0")
+        assert r.returncode != 0
+        assert "KeyboardInterrupt" in r.stderr
+        assert r.downloaded() == ["item0"]
+        assert r.processed() == []
