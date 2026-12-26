@@ -531,11 +531,11 @@ class Data:
 
         Args:
             path: Destination file path
-            atomic: If :obj:`True`, data is first written to a temporary file in the
-                same directory and then renamed to ``path``, so a failed save leaves
-                any existing file untouched. If :obj:`False`, data is written directly
-                to ``path``, and a failed save can destroy any existing file.
-                Defaults to :obj:`True`.
+            atomic: If :obj:`True`, write the data to a temporary file in the
+                same directory and then rename it to ``path``. If the save fails,
+                any existing file at ``path`` is left untouched. If :obj:`False`,
+                write directly to ``path``. A failed save can then destroy the
+                existing file. Defaults to :obj:`True`.
 
         Example
 
