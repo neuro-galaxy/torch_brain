@@ -165,7 +165,7 @@ class TestSingle:
 
 
 class TestParallel:
-    """Runs of the whole manifest in parallel on a local Ray cluster."""
+    """Runs of the whole manifest in parallel."""
 
     def test_success(self, tmp_path):
         r = run_prepare(tmp_path, "-c", "2")
@@ -195,3 +195,10 @@ class TestParallel:
         assert r.returncode == 1
         assert r.processed() == ["item0", "item2"]
         assert "RuntimeError: boom item1" in r.log("item1", "err")
+
+    def test_killed_worker(self, tmp_path):
+        # e.g. by the OOM killer. Only the item it was running should fail.
+        r = run_prepare(tmp_path, "-c", "2", "--n", "5", "--kill", "item1")
+        assert r.returncode == 1
+        assert r.processed() == ["item0", "item2", "item3", "item4"]
+        assert "1 manifest items failed" in r.stdout
