@@ -533,10 +533,6 @@ class Data:
         directory, which then replaces ``path``. If the save fails, any existing file
         at ``path`` is left untouched.
 
-        .. note::
-            Overwriting a file temporarily requires disk space for both the old and
-            the new copy. To write to a file directly, use :meth:`to_hdf5`.
-
         Args:
             path: Destination file path
 
