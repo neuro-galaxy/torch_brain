@@ -553,13 +553,24 @@ class Data:
                 f"No file extension provided for saving data. Using: {path}."
             )
 
-        # Resolve symlinks, since os.replace would replace the link and not its target
-        path = path.resolve()
-        # Must not end in ".h5", otherwise Dataset would discover it as a recording
-        tmp_path = path.with_name(f"{path.name}.{uuid.uuid4().hex}.tmp")
+        # Resolve symlinks, otherwise os.replace would replace the link and not its target
+        if path.is_symlink():
+            path = path.resolve()
+
+        if path.exists():
+            if not os.access(path, os.W_OK):
+                raise PermissionError(f"Cannot overwrite {path}")
+            # Record existing file's permissions so the new file can keep them
+            mode = path.stat().st_mode & 0o777
+        else:
+            mode = None
+
+        tmp_path = path.with_name(f".{uuid.uuid4().hex}.tmp")
         try:
             with h5py.File(tmp_path, "w") as f:
                 self.to_hdf5(f)
+            if mode is not None:
+                tmp_path.chmod(mode)
             os.replace(tmp_path, path)
         finally:
             tmp_path.unlink(missing_ok=True)

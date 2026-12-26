@@ -859,6 +859,44 @@ class TestAtomicSave:
         with Data.load(path) as reloaded:
             np.testing.assert_array_equal(reloaded.units.x, new)
 
+    @pytest.mark.parametrize("target_exists", [True, False])
+    def test_save_through_symlink_writes_to_target(self, tmp_path, target_exists):
+        target = tmp_path / "target.h5"
+        link = tmp_path / "link.h5"
+        link.symlink_to(target)
+        if target_exists:
+            Data(x=1).save(target)
+
+        Data(x=2).save(link)
+
+        assert link.is_symlink()
+        assert Data.load(target, lazy=False).x == 2
+
+    @pytest.mark.skipif(os.name != "posix", reason="Requires POSIX permissions")
+    @pytest.mark.parametrize("mode", [0o600, 0o660])
+    def test_overwrite_preserves_permissions(self, tmp_path, mode):
+        path = tmp_path / "data.h5"
+        Data(x=1).save(path)
+        path.chmod(mode)
+
+        Data(x=2).save(path)
+
+        assert path.stat().st_mode & 0o777 == mode
+        assert Data.load(path, lazy=False).x == 2
+
+    def test_read_only_file_is_preserved(self, tmp_path):
+        path = tmp_path / "data.h5"
+        Data(x=1).save(path)
+        path.chmod(0o444)
+        if os.access(path, os.W_OK):
+            pytest.skip("Process can write to read-only files")
+        original_bytes = path.read_bytes()
+
+        with pytest.raises(PermissionError):
+            Data(x=2).save(path)
+
+        assert path.read_bytes() == original_bytes
+
 
 def test_attribute_error_in_getattribute_reports_inner_name():
     # regression test for #375: an AttributeError raised while getting an existing
