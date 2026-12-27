@@ -16,11 +16,6 @@ class TrialSampler(torch.utils.data.Sampler[DatasetIndex]):
     trial-based experimental paradigms where each trial has a well-defined start and end
     time that should be preserved.
 
-    .. note::
-        The epoch starts at 0 and advances by one each time the sampler is fully
-        iterated over. Use :meth:`set_epoch` to set it explicitly, for example when
-        resuming training or when stopping an epoch early.
-
     Args:
         sampling_intervals: Sampling intervals for each session.
             Each individual interval within the session's :class:`torch_brain.data.Interval`
@@ -29,10 +24,9 @@ class TrialSampler(torch.utils.data.Sampler[DatasetIndex]):
         shuffle: If ``False`` (default), trials are yielded in the order they appear in
             :obj:`sampling_intervals`.
             If ``True``, trials are yielded in a randomly shuffled order.
-        seed: Seed for shuffling when ``shuffle=True``. Each epoch uses
-            ``seed + epoch``. If ``None`` (default), uses PyTorch's global RNG.
-        generator: Deprecated (default ``None``). Use :obj:`seed` instead.
-            Passing both :obj:`generator` and :obj:`seed` raises a :exc:`ValueError`.
+        seed: Seed for shuffling. If set, each pass over the sampler (an epoch) gets
+            its own reproducible order. If ``None`` (default), uses PyTorch's global RNG.
+        generator: Deprecated, use :obj:`seed` instead.
 
     Example
 
@@ -54,10 +48,6 @@ class TrialSampler(torch.utils.data.Sampler[DatasetIndex]):
         ... )
         >>> len(sampler)
         3
-        >>> samples = list(sampler)
-        >>> sampler.set_epoch(0)  # go back to the first epoch
-        >>> list(sampler) == samples
-        True
     """
 
     def __init__(
@@ -89,13 +79,16 @@ class TrialSampler(torch.utils.data.Sampler[DatasetIndex]):
         return sum(len(intervals) for intervals in self.sampling_intervals.values())
 
     def set_epoch(self, epoch: int) -> None:
-        r"""Sets the epoch, which determines the shuffled order along with :obj:`seed`.
+        r"""Sets the epoch number, for example when resuming training.
 
-        Has no effect on the order if ``shuffle=False`` or :obj:`seed` is ``None``,
-        and raises a warning.
+        The epoch advances automatically after each complete pass over the sampler.
+        Stopping early leaves it unchanged.
+
+        Warns if ``shuffle=False`` or :obj:`seed` is ``None``, since the epoch then has
+        no effect.
 
         Args:
-            epoch: Epoch number.
+            epoch: Epoch number, starting from 0.
         """
         if not self.shuffle or self.seed is None:
             warnings.warn(

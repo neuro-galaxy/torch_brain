@@ -166,6 +166,7 @@ RandomFixedWindowSampler
 The most common sampler used in practice is the
 :obj:`~torch_brain.samplers.RandomFixedWindowSampler`,
 which randomly samples windows of a fixed length from the data.
+We call one complete pass over the sampler an *epoch*.
 
 .. code-block:: pycon
 
@@ -209,9 +210,8 @@ Note that the order of the samples is shuffled, and that temporal jitter
 is used, so that the windows are not sampled at the same time from epoch
 to epoch.
 
-Since we set ``seed=123``, the samples of each epoch are reproducible. The epoch
-starts at 0, and advances every time we finish iterating over the sampler. Let's
-iterate again to get the samples of epoch 1:
+Since we set ``seed=123``, the samples of each epoch are reproducible. We just
+finished epoch 0, so let's iterate again to get the samples of epoch 1:
 
 .. code-block:: pycon
 
