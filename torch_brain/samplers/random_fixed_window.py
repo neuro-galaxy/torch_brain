@@ -137,7 +137,9 @@ class RandomFixedWindowSampler(torch.utils.data.Sampler[DatasetIndex]):
     def _next_generator(self) -> torch.Generator | None:
         if self.seed is None:
             return self.generator
-        generator = torch.Generator().manual_seed(self.seed + self._epoch)
+        # Must be on the default device, since that's where torch samples from
+        generator = torch.Generator(device=torch.empty(0).device)
+        generator.manual_seed(self.seed + self._epoch)
         # Advance before yielding, so that ending an epoch early can't repeat it
         self._epoch += 1
         return generator

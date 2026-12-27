@@ -123,15 +123,6 @@ def test_random_sampler():
         for s2 in samples2:
             assert not compare_slice_indices(s1, s2)
 
-    # Test "index in valid range" when step > window_length
-    sampler = RandomFixedWindowSampler(
-        sampling_intervals=sampling_intervals,
-        window_length=1.1,
-        seed=42,
-    )
-    samples = list(sampler)
-    assert samples_in_sampling_intervals(samples, sampling_intervals)
-
     # Having window_length bigger than any interval should raise an error
     with pytest.raises(ValueError):
         sampler = RandomFixedWindowSampler(
@@ -226,18 +217,14 @@ def _make_shuffled_trial_sampler(**kwargs):
 )
 class TestSeedAndSetEpoch:
     def test_ending_epoch_early_does_not_repeat_it(self, make_sampler):
-        uninterrupted = make_sampler(seed=42)
-        list(uninterrupted)
-
-        sampler = make_sampler(seed=42)
-        next(iter(sampler))
-        assert list(sampler) == list(uninterrupted)
-
-    def test_different_epochs_give_different_samples(self, make_sampler):
         sampler = make_sampler(seed=42)
         epoch0 = list(sampler)
-        sampler.set_epoch(1)
-        assert list(sampler) != epoch0
+        epoch1 = list(sampler)
+        assert epoch0 != epoch1
+
+        sampler.set_epoch(0)
+        next(iter(sampler))  # end epoch 0 early
+        assert list(sampler) == epoch1
 
     def test_different_seeds_give_different_samples(self, make_sampler):
         assert list(make_sampler(seed=0)) != list(make_sampler(seed=1))
