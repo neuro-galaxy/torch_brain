@@ -38,10 +38,18 @@ NUM_SUBJECTS = 109
 RUNS = {
     1: ("REST_EYES_OPEN", "rest", "rest"),
     2: ("REST_EYES_CLOSED", "rest", "rest"),
-    **dict.fromkeys([3, 7, 11], ("MOTOR_EXECUTION", "left_fist", "right_fist")),
-    **dict.fromkeys([4, 8, 12], ("MOTOR_IMAGERY", "left_fist", "right_fist")),
-    **dict.fromkeys([5, 9, 13], ("MOTOR_EXECUTION", "both_fists", "both_feet")),
-    **dict.fromkeys([6, 10, 14], ("MOTOR_IMAGERY", "both_fists", "both_feet")),
+    3: ("MOTOR_EXECUTION", "left_fist", "right_fist"),
+    4: ("MOTOR_IMAGERY", "left_fist", "right_fist"),
+    5: ("MOTOR_EXECUTION", "both_fists", "both_feet"),
+    6: ("MOTOR_IMAGERY", "both_fists", "both_feet"),
+    7: ("MOTOR_EXECUTION", "left_fist", "right_fist"),
+    8: ("MOTOR_IMAGERY", "left_fist", "right_fist"),
+    9: ("MOTOR_EXECUTION", "both_fists", "both_feet"),
+    10: ("MOTOR_IMAGERY", "both_fists", "both_feet"),
+    11: ("MOTOR_EXECUTION", "left_fist", "right_fist"),
+    12: ("MOTOR_IMAGERY", "left_fist", "right_fist"),
+    13: ("MOTOR_EXECUTION", "both_fists", "both_feet"),
+    14: ("MOTOR_IMAGERY", "both_fists", "both_feet"),
 }
 
 parser = ArgumentParser()
