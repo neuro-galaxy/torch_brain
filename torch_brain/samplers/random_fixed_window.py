@@ -121,8 +121,8 @@ class RandomFixedWindowSampler(torch.utils.data.Sampler[DatasetIndex]):
     def set_epoch(self, epoch: int) -> None:
         r"""Sets which epoch to sample next.
 
-        Use this when resuming from a checkpoint. Otherwise, the sampler moves to the
-        next epoch on its own.
+        Use this when resuming from a checkpoint, and before every epoch in distributed
+        training. Otherwise, the sampler moves to the next epoch on its own.
 
         Args:
             epoch: Epoch number, starting from 0.

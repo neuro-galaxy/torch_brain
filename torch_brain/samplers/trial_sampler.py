@@ -81,16 +81,15 @@ class TrialSampler(torch.utils.data.Sampler[DatasetIndex]):
     def set_epoch(self, epoch: int) -> None:
         r"""Sets which epoch to sample next.
 
-        Use this when resuming from a checkpoint. Otherwise, the sampler moves to the
-        next epoch on its own.
+        Use this when resuming from a checkpoint, and before every epoch in distributed
+        training. Otherwise, the sampler moves to the next epoch on its own.
 
         Args:
             epoch: Epoch number, starting from 0.
         """
-        if not self.shuffle or self.seed is None:
+        if self.shuffle and self.seed is None:
             warnings.warn(
-                "`set_epoch()` has no effect on the order of the trials unless "
-                "`shuffle=True` and `seed` is set.",
+                "`set_epoch()` has no effect on the samples when `seed` is not set.",
                 stacklevel=2,
             )
         self._epoch = epoch

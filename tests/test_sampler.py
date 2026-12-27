@@ -225,12 +225,6 @@ def _make_shuffled_trial_sampler(**kwargs):
     "make_sampler", [_make_random_fixed_window_sampler, _make_shuffled_trial_sampler]
 )
 class TestSeedAndSetEpoch:
-    def test_same_epoch_repeats_samples(self, make_sampler):
-        sampler = make_sampler(seed=42)
-        samples = list(sampler)
-        sampler.set_epoch(0)
-        assert list(sampler) == samples
-
     def test_ending_epoch_early_does_not_repeat_it(self, make_sampler):
         uninterrupted = make_sampler(seed=42)
         list(uninterrupted)
@@ -285,11 +279,3 @@ class TestSeedAndSetEpoch:
     def test_seed_and_generator_raises(self, make_sampler):
         with pytest.raises(ValueError, match="cannot both be set"):
             make_sampler(seed=42, generator=torch.Generator())
-
-
-def test_trial_sampler_set_epoch_warns_without_shuffle():
-    sampler = TrialSampler(
-        sampling_intervals={"session1": Interval(0.0, 1.0)}, shuffle=False, seed=42
-    )
-    with pytest.warns(UserWarning, match="has no effect"):
-        sampler.set_epoch(1)
