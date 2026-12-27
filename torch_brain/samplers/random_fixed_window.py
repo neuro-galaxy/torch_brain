@@ -15,9 +15,9 @@ class RandomFixedWindowSampler(torch.utils.data.Sampler[DatasetIndex]):
     Given the :obj:`sampling_intervals` dictionary mapping session IDs to
     :class:`torch_brain.data.Interval` objects, this sampler produces
     :class:`~torch_brain.datasets.DatasetIndex` objects for indexing a
-    :class:`~torch_brain.datasets.Dataset`. Each call to :meth:`__iter__` applies a
-    fresh random temporal jitter and re-shuffles the windows, so every epoch explores
-    slightly different positions within each interval.
+    :class:`~torch_brain.datasets.Dataset`. Every epoch applies a
+    new random temporal jitter and re-shuffles the windows, and so explores slightly
+    different positions within each interval.
 
     In one epoch, the number of samples generated from a single contiguous interval
     of length :math:`L` is:
@@ -35,10 +35,10 @@ class RandomFixedWindowSampler(torch.utils.data.Sampler[DatasetIndex]):
             Typically obtained from
             :meth:`~torch_brain.datasets.Dataset.get_sampling_intervals`.
         window_length: Duration of each sampled window in seconds.
-        seed: Seed for jitter and shuffling. If set, the samples depend only on
-            :obj:`seed` and the epoch given to :meth:`set_epoch`. If ``None``
-            (default), uses the default global PyTorch generator.
-        generator: Deprecated, use :obj:`seed` instead.
+        seed: Seed for jitter and shuffling. Each epoch uses ``seed + epoch``.
+            If ``None`` (default), uses PyTorch's global RNG.
+        generator: Deprecated (default ``None``). Use :obj:`seed` instead.
+            Passing both :obj:`generator` and :obj:`seed` raises a :exc:`ValueError`.
         drop_short: If ``True`` (default), intervals shorter than
             :obj:`window_length` are silently skipped with a warning logged. If
             ``False``, a :exc:`ValueError` is raised for any short interval.
@@ -57,9 +57,14 @@ class RandomFixedWindowSampler(torch.utils.data.Sampler[DatasetIndex]):
         >>> sampler = RandomFixedWindowSampler(
         ...     sampling_intervals=sampling_intervals,
         ...     window_length=1.0,
+        ...     seed=123,
         ... )
         >>> len(sampler)
         300
+        >>> samples = list(sampler)
+        >>> sampler.set_epoch(0)  # go back to the first epoch
+        >>> list(sampler) == samples
+        True
     """
 
     def __init__(

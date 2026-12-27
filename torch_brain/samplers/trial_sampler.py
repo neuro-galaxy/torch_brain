@@ -29,10 +29,10 @@ class TrialSampler(torch.utils.data.Sampler[DatasetIndex]):
         shuffle: If ``False`` (default), trials are yielded in the order they appear in
             :obj:`sampling_intervals`.
             If ``True``, trials are yielded in a randomly shuffled order.
-        seed: Seed for shuffling. If set, the samples depend only on
-            :obj:`seed` and the epoch given to :meth:`set_epoch`. If ``None``
-            (default), uses the default global PyTorch generator.
-        generator: Deprecated, use :obj:`seed` instead.
+        seed: Seed for shuffling when ``shuffle=True``. Each epoch uses
+            ``seed + epoch``. If ``None`` (default), uses PyTorch's global RNG.
+        generator: Deprecated (default ``None``). Use :obj:`seed` instead.
+            Passing both :obj:`generator` and :obj:`seed` raises a :exc:`ValueError`.
 
     Example
 
@@ -50,9 +50,14 @@ class TrialSampler(torch.utils.data.Sampler[DatasetIndex]):
         >>> sampler = TrialSampler(
         ...     sampling_intervals=sampling_intervals,
         ...     shuffle=True,
+        ...     seed=123,
         ... )
         >>> len(sampler)
         3
+        >>> samples = list(sampler)
+        >>> sampler.set_epoch(0)  # go back to the first epoch
+        >>> list(sampler) == samples
+        True
     """
 
     def __init__(
@@ -84,9 +89,9 @@ class TrialSampler(torch.utils.data.Sampler[DatasetIndex]):
         return sum(len(intervals) for intervals in self.sampling_intervals.values())
 
     def set_epoch(self, epoch: int) -> None:
-        r"""Sets the epoch, which determines the samples along with :obj:`seed`.
+        r"""Sets the epoch, which determines the shuffled order along with :obj:`seed`.
 
-        Has no effect if :obj:`seed` is ``None``.
+        Has no effect on the order if ``shuffle=False`` or :obj:`seed` is ``None``.
 
         Args:
             epoch: Epoch number.

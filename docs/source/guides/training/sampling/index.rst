@@ -209,9 +209,9 @@ Note that the order of the samples is shuffled, and that temporal jitter
 is used, so that the windows are not sampled at the same time from epoch
 to epoch.
 
-The samples depend only on the ``seed`` and the current epoch. The epoch starts at 0,
-and advances every time we finish iterating over the sampler. So, iterating again gives
-us the samples of epoch 1:
+Since we set ``seed=123``, the samples of each epoch are reproducible. The epoch
+starts at 0, and advances every time we finish iterating over the sampler. Let's
+iterate again to get the samples of epoch 1:
 
 .. code-block:: pycon
 
@@ -236,6 +236,9 @@ resuming training from a checkpoint:
 
     The epoch does not advance if you stop iterating early (e.g. with a ``break``).
     In that case, call ``set_epoch`` before every epoch to avoid repeating samples.
+
+    With ``seed=None`` (default), the sampler uses PyTorch's global RNG, and
+    ``set_epoch`` has no effect on the samples.
 
 We can also easily change the window length of the sampler to get
 different sized windows. This flexibility is achieved without having to
@@ -332,7 +335,8 @@ a *"trial"*, and samples them as whole.
     The trial sampler returns each interval as-is, so samples are
     *variable-length* and follow the trial structure of the data.
 
-Notice that the samples are *variable-length* in this case!
+Notice that the samples are *variable-length* in this case! The ``seed`` and epoch
+work the same way as before, but only the order of the trials changes across epochs.
 
 
 From a sample to a data slice
@@ -359,7 +363,7 @@ the underlying recording:
 
 .. code-block:: pycon
 
-    >>> sampler.set_epoch(0)
+    >>> sampler.set_epoch(0)  # go back to the first epoch
     >>> sample_index = next(iter(sampler))
     >>> sample_index
     DatasetIndex(recording_id='c_20131003_center_out_reaching', start=617.4229, end=633.2111)
