@@ -72,7 +72,7 @@ class TrialSampler(torch.utils.data.Sampler[DatasetIndex]):
         self.shuffle = shuffle
         self.generator = generator
         self.seed = seed
-        self.epoch = 0
+        self._epoch = 0
 
     def __len__(self):
         r"""Returns the total number of trials across all sessions."""
@@ -81,8 +81,8 @@ class TrialSampler(torch.utils.data.Sampler[DatasetIndex]):
     def set_epoch(self, epoch: int) -> None:
         r"""Sets which epoch to sample next.
 
-        Use this when resuming from a checkpoint, or after ending an epoch early.
-        Otherwise, the sampler moves to the next epoch on its own.
+        Use this when resuming from a checkpoint. Otherwise, the sampler moves to the
+        next epoch on its own.
 
         Args:
             epoch: Epoch number, starting from 0.
@@ -93,12 +93,15 @@ class TrialSampler(torch.utils.data.Sampler[DatasetIndex]):
                 "`shuffle=True` and `seed` is set.",
                 stacklevel=2,
             )
-        self.epoch = epoch
+        self._epoch = epoch
 
-    def _get_generator(self) -> torch.Generator | None:
+    def _next_generator(self) -> torch.Generator | None:
         if self.seed is None:
             return self.generator
-        return torch.Generator().manual_seed(self.seed + self.epoch)
+        generator = torch.Generator().manual_seed(self.seed + self._epoch)
+        # Advance before yielding, so that ending an epoch early can't repeat it
+        self._epoch += 1
+        return generator
 
     def __iter__(self):
         r"""Yields one :class:`~torch_brain.datasets.DatasetIndex` per trial, optionally shuffled."""
@@ -109,10 +112,8 @@ class TrialSampler(torch.utils.data.Sampler[DatasetIndex]):
         ]
 
         if self.shuffle:
-            generator = self._get_generator()
+            generator = self._next_generator()
             for idx in torch.randperm(len(indices), generator=generator):
                 yield indices[idx]
         else:
             yield from indices
-
-        self.epoch += 1

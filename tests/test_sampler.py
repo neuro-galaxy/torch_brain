@@ -231,35 +231,13 @@ class TestSeedAndSetEpoch:
         sampler.set_epoch(0)
         assert list(sampler) == samples
 
-    def test_epoch_advances_after_full_iteration(self, make_sampler):
-        sampler = make_sampler(seed=42)
-        list(sampler)
-        assert sampler.epoch == 1
+    def test_ending_epoch_early_does_not_repeat_it(self, make_sampler):
+        uninterrupted = make_sampler(seed=42)
+        list(uninterrupted)
 
+        sampler = make_sampler(seed=42)
         next(iter(sampler))
-        assert sampler.epoch == 1
-
-    @pytest.mark.parametrize("drop_last", [True, False])
-    def test_epoch_advances_with_dataloader(self, make_sampler, drop_last):
-        sampler = make_sampler(seed=42)
-
-        class IndexDataset(torch.utils.data.Dataset):
-            def __getitem__(self, index):
-                return index
-
-        # 10 divides the number of samples, 7 does not
-        for batch_size in (10, 7):
-            sampler.set_epoch(0)
-            loader = torch.utils.data.DataLoader(
-                IndexDataset(),
-                sampler=sampler,
-                batch_size=batch_size,
-                drop_last=drop_last,
-                collate_fn=list,
-            )
-            epoch0, epoch1 = list(loader), list(loader)
-            assert epoch0 != epoch1
-            assert sampler.epoch == 2
+        assert list(sampler) == list(uninterrupted)
 
     def test_different_epochs_give_different_samples(self, make_sampler):
         sampler = make_sampler(seed=42)
