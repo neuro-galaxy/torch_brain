@@ -1,7 +1,8 @@
+from .eegnet import EEGNet
 from .nuclr import NuCLR
 from .poyo import POYO
 
-__all__ = ["NuCLR", "POYO"]
+__all__ = ["EEGNet", "NuCLR", "POYO"]
 
 # see docs/source/api_reference.py
 __api_ref__ = {
