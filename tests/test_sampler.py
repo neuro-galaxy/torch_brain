@@ -199,3 +199,70 @@ def test_trial_sampler():
     sampler1 = TrialSampler(sampling_intervals=sampling_intervals, shuffle=False)
     samples1 = list(sampler1)
     assert compare_slice_indices(samples1[0], DatasetIndex("session1", 0.0, 2.0))
+
+
+def _make_random_fixed_window_sampler(**kwargs):
+    return RandomFixedWindowSampler(
+        sampling_intervals={
+            "session1": Interval(0.0, 50.0),
+            "session2": Interval(0.0, 30.5),
+        },
+        window_length=1.0,
+        **kwargs,
+    )
+
+
+def _make_shuffled_trial_sampler(**kwargs):
+    starts = np.arange(50.0)
+    return TrialSampler(
+        sampling_intervals={"session1": Interval(start=starts, end=starts + 1.0)},
+        shuffle=True,
+        **kwargs,
+    )
+
+
+@pytest.mark.parametrize(
+    "make_sampler", [_make_random_fixed_window_sampler, _make_shuffled_trial_sampler]
+)
+class TestSeedAndSetEpoch:
+    def test_same_epoch_repeats_samples(self, make_sampler):
+        sampler = make_sampler(seed=42)
+        assert list(sampler) == list(sampler)
+
+    def test_different_epochs_give_different_samples(self, make_sampler):
+        sampler = make_sampler(seed=42)
+        epoch0 = list(sampler)
+        sampler.set_epoch(1)
+        assert list(sampler) != epoch0
+
+    def test_different_seeds_give_different_samples(self, make_sampler):
+        assert list(make_sampler(seed=0)) != list(make_sampler(seed=1))
+
+    def test_resuming_reproduces_epoch(self, make_sampler):
+        sampler = make_sampler(seed=42)
+        for epoch in range(4):
+            sampler.set_epoch(epoch)
+            samples = list(sampler)
+
+        resumed_sampler = make_sampler(seed=42)
+        resumed_sampler.set_epoch(3)
+        assert list(resumed_sampler) == samples
+
+    def test_seed_is_independent_of_global_rng(self, make_sampler):
+        sampler = make_sampler(seed=42)
+        samples = list(sampler)
+        torch.rand(1)
+
+        rng_state = torch.get_rng_state()
+        assert list(sampler) == samples
+        assert torch.equal(torch.get_rng_state(), rng_state)
+
+    def test_set_epoch_has_no_effect_without_seed(self, make_sampler):
+        sampler1 = make_sampler(generator=torch.Generator().manual_seed(42))
+        sampler2 = make_sampler(generator=torch.Generator().manual_seed(42))
+        sampler2.set_epoch(5)
+        assert list(sampler1) == list(sampler2)
+
+    def test_seed_and_generator_raises(self, make_sampler):
+        with pytest.raises(ValueError, match="cannot both be set"):
+            make_sampler(seed=42, generator=torch.Generator())

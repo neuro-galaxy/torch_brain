@@ -314,6 +314,44 @@ a *"trial"*, and samples them as whole.
 
 Notice that the samples are *variable-length* in this case!
 
+Reproducible epochs
+~~~~~~~~~~~~~~~~~~~
+
+In the examples above, the samples depend on the current state of ``torch_rng``, which
+advances every time we iterate over the sampler. This makes it difficult to
+reproduce the samples of a specific epoch, for example when resuming a training run
+from a checkpoint.
+
+To make each epoch reproducible, pass a ``seed`` instead of a ``generator``, and call
+:meth:`~torch_brain.samplers.RandomFixedWindowSampler.set_epoch` before each epoch. The
+samples then depend *only* on the seed and the epoch number. This follows the same
+convention as PyTorch's :obj:`~torch.utils.data.distributed.DistributedSampler`.
+
+.. code-block:: pycon
+
+    >>> seeded_sampler = RandomFixedWindowSampler(
+    ...     sampling_intervals=dataset.get_sampling_intervals("train"),
+    ...     window_length=1.0,
+    ...     seed=123,
+    ... )
+
+    >>> for epoch in [0, 1, 0]:
+    ...     seeded_sampler.set_epoch(epoch)
+    ...     sample_index = next(iter(seeded_sampler))
+    ...     print(f"Epoch {epoch}: first sample between {sample_index.start:.2f} and {sample_index.end:.2f}")
+    WARNING:root:Skipping 1.8665333333332796 seconds of data due to short intervals. Remaining: 417.0 seconds.
+    Epoch 0: first sample between 94.44 and 95.44
+    Epoch 1: first sample between 187.62 and 188.62
+    Epoch 0: first sample between 94.44 and 95.44
+
+Notice how going back to epoch 0 gives us the same sample again.
+:obj:`~torch_brain.samplers.TrialSampler` supports ``seed`` and ``set_epoch`` in the same way.
+
+.. note::
+
+    When using a ``seed``, remember to call ``set_epoch`` before every epoch.
+    Otherwise, every epoch will yield the same samples in the same order.
+
 
 From a sample to a data slice
 -----------------------------
