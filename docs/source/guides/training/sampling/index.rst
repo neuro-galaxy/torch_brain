@@ -174,7 +174,7 @@ which randomly samples windows of a fixed length from the data.
     >>> sampler = RandomFixedWindowSampler(
     ...     sampling_intervals=dataset.get_sampling_intervals("train"),
     ...     window_length=1.0,
-    ...     seed=123,  # seeded for reproducibility
+    ...     seed=123,
     ... )
 
     >>> print("Number of sampled windows in one epoch: ", len(sampler))
@@ -218,7 +218,7 @@ reprocess the underlying data.
     >>> sampler = RandomFixedWindowSampler(
     ...     sampling_intervals=dataset.get_sampling_intervals("train"),
     ...     window_length=10.0,
-    ...     seed=123,  # seeded for reproducibility
+    ...     seed=123,
     ... )
     >>> print("Number of sampled windows in one epoch: ", len(sampler))
     WARNING:root:Skipping 113.86756666666673 seconds of data due to short intervals. Remaining: 270.0 seconds.
@@ -285,7 +285,7 @@ a *"trial"*, and samples them as whole.
     >>> sampler = TrialSampler(
     ...     sampling_intervals=dataset.get_sampling_intervals("train"),
     ...     shuffle=True,
-    ...     seed=123,  # seeded for reproducibility
+    ...     seed=123,
     ... )
     >>> print("Number of sampled windows in one epoch: ", len(sampler))
     Number of sampled windows in one epoch:  38
@@ -405,7 +405,7 @@ The sampler can be initialized in the same way as before.
     >>> sampler = RandomFixedWindowSampler(
     ...     sampling_intervals=dataset.get_sampling_intervals("train"),
     ...     window_length=1.0,
-    ...     seed=123,  # seeded for reproducibility
+    ...     seed=123,
     ... )
     >>> print("Number of sampled windows in one epoch: ", len(sampler))
     WARNING:root:Skipping 8.784433333333283 seconds of data due to short intervals. Remaining: 1233.0 seconds.
