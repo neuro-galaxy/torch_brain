@@ -8,9 +8,20 @@
 
 """PhysioNet-MI: the EEG Motor Movement/Imagery Dataset (EEGMMIDB) from PhysioNet.
 
-109 subjects performed 14 runs each: two one-minute baselines, then three repetitions
-of four two-minute tasks (real and imagined movements of the left or right fist, and of
-both fists or both feet). Each run is stored as one recording.
+Source: https://physionet.org/content/eegmmidb/1.0.0/
+
+64-channel EEG from 109 subjects, who did 14 runs each. Each run is stored as a separate
+recording: ``S001R04`` is run 4 of subject 1.
+
+- Runs 1-2 are one-minute baselines, with eyes open and eyes closed.
+- Runs 3-14 are two-minute task runs. Rest trials alternate with movement trials, where
+  the subject moves (or imagines moving) the left or right fist, or both fists or feet.
+  ``RUNS`` lists the task of each run. Trials are ~4.1 s long.
+
+The sampling rate is 160 Hz, except for the task runs of S088, S092 and S100. Those are
+sampled at 128 Hz, and their movement trials are ~5.1 s long.
+
+Signals are not filtered, re-referenced or resampled.
 """
 
 from argparse import ArgumentParser
