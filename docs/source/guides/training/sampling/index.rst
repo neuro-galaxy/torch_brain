@@ -169,16 +169,12 @@ which randomly samples windows of a fixed length from the data.
 
 .. code-block:: pycon
 
-    >>> import torch
     >>> from torch_brain.samplers import RandomFixedWindowSampler
-
-    >>> torch_rng = torch.Generator()
-    >>> torch_rng.manual_seed(123)  # seeded for reproducibility
 
     >>> sampler = RandomFixedWindowSampler(
     ...     sampling_intervals=dataset.get_sampling_intervals("train"),
     ...     window_length=1.0,
-    ...     generator=torch_rng,
+    ...     seed=123,
     ... )
 
     >>> print("Number of sampled windows in one epoch: ", len(sampler))
@@ -213,18 +209,44 @@ Note that the order of the samples is shuffled, and that temporal jitter
 is used, so that the windows are not sampled at the same time from epoch
 to epoch.
 
+The samples depend only on the ``seed`` and the current epoch. The epoch starts at 0,
+and advances every time we finish iterating over the sampler. So, iterating again gives
+us the samples of epoch 1:
+
+.. code-block:: pycon
+
+    >>> for i, sample_index in enumerate(sampler):
+    ...     print(f"Sample between {sample_index.start:.2f} and {sample_index.end:.2f}")
+    Sample between 187.62 and 188.62
+    Sample between 300.51 and 301.51
+    Sample between 249.77 and 250.77
+    Sample between 653.42 and 654.42
+    Sample between 24.15 and 25.15
+    ...
+
+We can also go to any epoch directly with
+:meth:`~torch_brain.samplers.RandomFixedWindowSampler.set_epoch`. This is useful for
+resuming training from a checkpoint:
+
+.. code-block:: python
+
+    sampler.set_epoch(start_epoch)
+
+.. note::
+
+    The epoch does not advance if you stop iterating early (e.g. with a ``break``).
+    In that case, call ``set_epoch`` before every epoch to avoid repeating samples.
+
 We can also easily change the window length of the sampler to get
 different sized windows. This flexibility is achieved without having to
 reprocess the underlying data.
 
 .. code-block:: pycon
 
-    >>> torch_rng.manual_seed(123)  # seeded for reproducibility
-
     >>> sampler = RandomFixedWindowSampler(
     ...     sampling_intervals=dataset.get_sampling_intervals("train"),
     ...     window_length=10.0,
-    ...     generator=torch_rng,
+    ...     seed=123,
     ... )
     >>> print("Number of sampled windows in one epoch: ", len(sampler))
     WARNING:root:Skipping 113.86756666666673 seconds of data due to short intervals. Remaining: 270.0 seconds.
@@ -288,12 +310,10 @@ a *"trial"*, and samples them as whole.
 
     >>> from torch_brain.samplers import TrialSampler
 
-    >>> torch_rng.manual_seed(123)  # seeded for reproducibility
-
     >>> sampler = TrialSampler(
     ...     sampling_intervals=dataset.get_sampling_intervals("train"),
     ...     shuffle=True,
-    ...     generator=torch_rng
+    ...     seed=123,
     ... )
     >>> print("Number of sampled windows in one epoch: ", len(sampler))
     Number of sampled windows in one epoch:  38
@@ -313,44 +333,6 @@ a *"trial"*, and samples them as whole.
     *variable-length* and follow the trial structure of the data.
 
 Notice that the samples are *variable-length* in this case!
-
-Reproducible epochs
-~~~~~~~~~~~~~~~~~~~
-
-In the examples above, the samples depend on the current state of ``torch_rng``, which
-advances every time we iterate over the sampler. This makes it difficult to
-reproduce the samples of a specific epoch, for example when resuming a training run
-from a checkpoint.
-
-To make each epoch reproducible, pass a ``seed`` instead of a ``generator``, and call
-:meth:`~torch_brain.samplers.RandomFixedWindowSampler.set_epoch` before each epoch. The
-samples then depend *only* on the seed and the epoch number. This follows the same
-convention as PyTorch's :obj:`~torch.utils.data.distributed.DistributedSampler`.
-
-.. code-block:: pycon
-
-    >>> seeded_sampler = RandomFixedWindowSampler(
-    ...     sampling_intervals=dataset.get_sampling_intervals("train"),
-    ...     window_length=1.0,
-    ...     seed=123,
-    ... )
-
-    >>> for epoch in [0, 1, 0]:
-    ...     seeded_sampler.set_epoch(epoch)
-    ...     sample_index = next(iter(seeded_sampler))
-    ...     print(f"Epoch {epoch}: first sample between {sample_index.start:.2f} and {sample_index.end:.2f}")
-    WARNING:root:Skipping 1.8665333333332796 seconds of data due to short intervals. Remaining: 417.0 seconds.
-    Epoch 0: first sample between 94.44 and 95.44
-    Epoch 1: first sample between 187.62 and 188.62
-    Epoch 0: first sample between 94.44 and 95.44
-
-Notice how going back to epoch 0 gives us the same sample again.
-:obj:`~torch_brain.samplers.TrialSampler` supports ``seed`` and ``set_epoch`` in the same way.
-
-.. note::
-
-    When using a ``seed``, remember to call ``set_epoch`` before every epoch.
-    Otherwise, every epoch will yield the same samples in the same order.
 
 
 From a sample to a data slice
@@ -377,11 +359,10 @@ the underlying recording:
 
 .. code-block:: pycon
 
-    >>> sampler.generator.manual_seed(123)  # seeded for reproducibility
-
+    >>> sampler.set_epoch(0)
     >>> sample_index = next(iter(sampler))
     >>> sample_index
-    DatasetIndex(recording_id='c_20131003_center_out_reaching', start=402.986, end=406.388)
+    DatasetIndex(recording_id='c_20131003_center_out_reaching', start=617.4229, end=633.2111)
 
     >>> data = dataset[sample_index]
     >>> data
@@ -450,12 +431,10 @@ The sampler can be initialized in the same way as before.
 
 .. code-block:: pycon
 
-    >>> torch_rng.manual_seed(123) # seeded for reproducibility
-
     >>> sampler = RandomFixedWindowSampler(
     ...     sampling_intervals=dataset.get_sampling_intervals("train"),
     ...     window_length=1.0,
-    ...     generator=torch_rng,
+    ...     seed=123,
     ... )
     >>> print("Number of sampled windows in one epoch: ", len(sampler))
     WARNING:root:Skipping 8.784433333333283 seconds of data due to short intervals. Remaining: 1233.0 seconds.

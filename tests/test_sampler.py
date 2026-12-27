@@ -107,7 +107,7 @@ def test_random_sampler():
     sampler = RandomFixedWindowSampler(
         sampling_intervals=sampling_intervals,
         window_length=1.1,
-        generator=torch.Generator().manual_seed(42),
+        seed=42,
     )
     assert len(sampler) == 9
 
@@ -127,7 +127,7 @@ def test_random_sampler():
     sampler = RandomFixedWindowSampler(
         sampling_intervals=sampling_intervals,
         window_length=1.1,
-        generator=torch.Generator().manual_seed(42),
+        seed=42,
     )
     samples = list(sampler)
     assert samples_in_sampling_intervals(samples, sampling_intervals)
@@ -137,7 +137,7 @@ def test_random_sampler():
         sampler = RandomFixedWindowSampler(
             sampling_intervals=sampling_intervals,
             window_length=5,
-            generator=torch.Generator().manual_seed(42),
+            seed=42,
         )
 
         len(sampler)
@@ -173,12 +173,12 @@ def test_trial_sampler():
     # With the same seed, the sampler should always give the same outputs.
     sampler1 = TrialSampler(
         sampling_intervals=sampling_intervals,
-        generator=torch.Generator().manual_seed(42),
+        seed=42,
         shuffle=True,
     )
     sampler2 = TrialSampler(
         sampling_intervals=sampling_intervals,
-        generator=torch.Generator().manual_seed(42),
+        seed=42,
         shuffle=True,
     )
     samples1 = list(sampler1)
@@ -227,7 +227,39 @@ def _make_shuffled_trial_sampler(**kwargs):
 class TestSeedAndSetEpoch:
     def test_same_epoch_repeats_samples(self, make_sampler):
         sampler = make_sampler(seed=42)
-        assert list(sampler) == list(sampler)
+        samples = list(sampler)
+        sampler.set_epoch(0)
+        assert list(sampler) == samples
+
+    def test_epoch_advances_after_full_iteration(self, make_sampler):
+        sampler = make_sampler(seed=42)
+        list(sampler)
+        assert sampler.epoch == 1
+
+        next(iter(sampler))
+        assert sampler.epoch == 1
+
+    @pytest.mark.parametrize("drop_last", [True, False])
+    def test_epoch_advances_with_dataloader(self, make_sampler, drop_last):
+        sampler = make_sampler(seed=42)
+
+        class IndexDataset(torch.utils.data.Dataset):
+            def __getitem__(self, index):
+                return index
+
+        # 10 divides the number of samples, 7 does not
+        for batch_size in (10, 7):
+            sampler.set_epoch(0)
+            loader = torch.utils.data.DataLoader(
+                IndexDataset(),
+                sampler=sampler,
+                batch_size=batch_size,
+                drop_last=drop_last,
+                collate_fn=list,
+            )
+            epoch0, epoch1 = list(loader), list(loader)
+            assert epoch0 != epoch1
+            assert sampler.epoch == 2
 
     def test_different_epochs_give_different_samples(self, make_sampler):
         sampler = make_sampler(seed=42)
@@ -240,8 +272,7 @@ class TestSeedAndSetEpoch:
 
     def test_resuming_reproduces_epoch(self, make_sampler):
         sampler = make_sampler(seed=42)
-        for epoch in range(4):
-            sampler.set_epoch(epoch)
+        for _ in range(4):
             samples = list(sampler)
 
         resumed_sampler = make_sampler(seed=42)
@@ -253,15 +284,24 @@ class TestSeedAndSetEpoch:
         samples = list(sampler)
         torch.rand(1)
 
+        sampler.set_epoch(0)
         rng_state = torch.get_rng_state()
         assert list(sampler) == samples
         assert torch.equal(torch.get_rng_state(), rng_state)
 
     def test_set_epoch_has_no_effect_without_seed(self, make_sampler):
-        sampler1 = make_sampler(generator=torch.Generator().manual_seed(42))
-        sampler2 = make_sampler(generator=torch.Generator().manual_seed(42))
-        sampler2.set_epoch(5)
-        assert list(sampler1) == list(sampler2)
+        sampler = make_sampler()
+        torch.manual_seed(42)
+        samples = list(sampler)
+        sampler.set_epoch(5)
+        torch.manual_seed(42)
+        assert list(sampler) == samples
+
+    def test_generator_is_deprecated(self, make_sampler):
+        with pytest.warns(DeprecationWarning, match="Pass `seed` instead"):
+            sampler = make_sampler(generator=torch.Generator().manual_seed(42))
+        assert list(sampler) == list(make_sampler(seed=42))
+        assert list(sampler) != list(make_sampler(seed=42))
 
     def test_seed_and_generator_raises(self, make_sampler):
         with pytest.raises(ValueError, match="cannot both be set"):

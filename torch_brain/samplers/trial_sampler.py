@@ -1,3 +1,5 @@
+import warnings
+
 import torch
 
 from torch_brain.data import Interval
@@ -15,8 +17,9 @@ class TrialSampler(torch.utils.data.Sampler[DatasetIndex]):
     time that should be preserved.
 
     .. note::
-        When :obj:`seed` is given, call :meth:`set_epoch` before each epoch. Otherwise,
-        every epoch yields the same shuffled order.
+        The epoch starts at 0 and advances by one each time the sampler is fully
+        iterated over. Use :meth:`set_epoch` to set it explicitly, for example when
+        resuming training or when stopping an epoch early.
 
     Args:
         sampling_intervals: Sampling intervals for each session.
@@ -26,11 +29,10 @@ class TrialSampler(torch.utils.data.Sampler[DatasetIndex]):
         shuffle: If ``False`` (default), trials are yielded in the order they appear in
             :obj:`sampling_intervals`.
             If ``True``, trials are yielded in a randomly shuffled order.
-        generator: Optional RNG used when
-            :obj:`shuffle=True`. If ``None`` (default), uses the default global PyTorch generator.
-        seed: Optional RNG seed (default ``None``). If set, the shuffle
-            depends only on :obj:`seed` and the epoch given to :meth:`set_epoch`.
-            Cannot be combined with :obj:`generator`.
+        seed: Seed for shuffling. If set, the samples depend only on
+            :obj:`seed` and the epoch given to :meth:`set_epoch`. If ``None``
+            (default), uses the default global PyTorch generator.
+        generator: Deprecated, use :obj:`seed` instead.
 
     Example
 
@@ -58,11 +60,18 @@ class TrialSampler(torch.utils.data.Sampler[DatasetIndex]):
         *,
         sampling_intervals: dict[str, Interval],
         shuffle: bool = False,
-        generator: torch.Generator | None = None,
         seed: int | None = None,
+        generator: torch.Generator | None = None,
     ):
         if generator is not None and seed is not None:
             raise ValueError("generator and seed cannot both be set.")
+        if generator is not None:
+            warnings.warn(
+                "The `generator` argument of `TrialSampler` is deprecated and "
+                "will be removed in a future version. Pass `seed` instead.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
 
         self.sampling_intervals = sampling_intervals
         self.shuffle = shuffle
@@ -75,7 +84,7 @@ class TrialSampler(torch.utils.data.Sampler[DatasetIndex]):
         return sum(len(intervals) for intervals in self.sampling_intervals.values())
 
     def set_epoch(self, epoch: int) -> None:
-        r"""Sets the epoch used, along with :obj:`seed`, to seed the RNG.
+        r"""Sets the epoch, which determines the samples along with :obj:`seed`.
 
         Has no effect if :obj:`seed` is ``None``.
 
@@ -103,3 +112,5 @@ class TrialSampler(torch.utils.data.Sampler[DatasetIndex]):
                 yield indices[idx]
         else:
             yield from indices
+
+        self.epoch += 1

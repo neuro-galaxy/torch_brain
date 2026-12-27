@@ -57,7 +57,7 @@ def main(cfg: DictConfig):
     train_sampler = RandomFixedWindowSampler(
         sampling_intervals=train_ds.get_sampling_intervals("train"),
         window_length=model.sequence_length,
-        generator=torch.Generator().manual_seed(cfg.seed + 1),
+        seed=cfg.seed + 1,
     )
     val_sampler = SequentialFixedWindowSampler(
         sampling_intervals=val_ds.get_sampling_intervals("valid"),
@@ -92,6 +92,7 @@ def main(cfg: DictConfig):
     for epoch in tqdm(range(cfg.epochs), desc="Epoch"):
         # Train epoch
         model.train()
+        train_sampler.set_epoch(epoch)
         loader_pbar = tqdm(train_loader, leave=False)
         for X, Y in loader_pbar:
             X, Y = move_to_device((X, Y), device)
