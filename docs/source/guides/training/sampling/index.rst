@@ -166,7 +166,6 @@ RandomFixedWindowSampler
 The most common sampler used in practice is the
 :obj:`~torch_brain.samplers.RandomFixedWindowSampler`,
 which randomly samples windows of a fixed length from the data.
-We call one complete pass over the sampler an *epoch*.
 
 .. code-block:: pycon
 
@@ -175,7 +174,7 @@ We call one complete pass over the sampler an *epoch*.
     >>> sampler = RandomFixedWindowSampler(
     ...     sampling_intervals=dataset.get_sampling_intervals("train"),
     ...     window_length=1.0,
-    ...     seed=123,
+    ...     seed=123,  # seeded for reproducibility
     ... )
 
     >>> print("Number of sampled windows in one epoch: ", len(sampler))
@@ -210,36 +209,6 @@ Note that the order of the samples is shuffled, and that temporal jitter
 is used, so that the windows are not sampled at the same time from epoch
 to epoch.
 
-Since we set ``seed=123``, the samples of each epoch are reproducible. We just
-finished epoch 0, so let's iterate again to get the samples of epoch 1:
-
-.. code-block:: pycon
-
-    >>> for i, sample_index in enumerate(sampler):
-    ...     print(f"Sample between {sample_index.start:.2f} and {sample_index.end:.2f}")
-    Sample between 187.62 and 188.62
-    Sample between 300.51 and 301.51
-    Sample between 249.77 and 250.77
-    Sample between 653.42 and 654.42
-    Sample between 24.15 and 25.15
-    ...
-
-We can also go to any epoch directly with
-:meth:`~torch_brain.samplers.RandomFixedWindowSampler.set_epoch`. This is useful for
-resuming training from a checkpoint:
-
-.. code-block:: python
-
-    sampler.set_epoch(start_epoch)
-
-.. note::
-
-    The epoch does not advance if you stop iterating early (e.g. with a ``break``).
-    In that case, call ``set_epoch`` before every epoch to avoid repeating samples.
-
-    With ``seed=None`` (default), the sampler uses PyTorch's global RNG, and
-    ``set_epoch`` has no effect on the samples.
-
 We can also easily change the window length of the sampler to get
 different sized windows. This flexibility is achieved without having to
 reprocess the underlying data.
@@ -249,7 +218,7 @@ reprocess the underlying data.
     >>> sampler = RandomFixedWindowSampler(
     ...     sampling_intervals=dataset.get_sampling_intervals("train"),
     ...     window_length=10.0,
-    ...     seed=123,
+    ...     seed=123,  # seeded for reproducibility
     ... )
     >>> print("Number of sampled windows in one epoch: ", len(sampler))
     WARNING:root:Skipping 113.86756666666673 seconds of data due to short intervals. Remaining: 270.0 seconds.
@@ -316,7 +285,7 @@ a *"trial"*, and samples them as whole.
     >>> sampler = TrialSampler(
     ...     sampling_intervals=dataset.get_sampling_intervals("train"),
     ...     shuffle=True,
-    ...     seed=123,
+    ...     seed=123,  # seeded for reproducibility
     ... )
     >>> print("Number of sampled windows in one epoch: ", len(sampler))
     Number of sampled windows in one epoch:  38
@@ -335,8 +304,7 @@ a *"trial"*, and samples them as whole.
     The trial sampler returns each interval as-is, so samples are
     *variable-length* and follow the trial structure of the data.
 
-Notice that the samples are *variable-length* in this case! The ``seed`` and epoch
-work the same way as before, but only the order of the trials changes across epochs.
+Notice that the samples are *variable-length* in this case!
 
 
 From a sample to a data slice
@@ -363,10 +331,9 @@ the underlying recording:
 
 .. code-block:: pycon
 
-    >>> sampler.set_epoch(0)  # go back to the first epoch
     >>> sample_index = next(iter(sampler))
     >>> sample_index
-    DatasetIndex(recording_id='c_20131003_center_out_reaching', start=617.4229, end=633.2111)
+    DatasetIndex(recording_id='c_20131003_center_out_reaching', start=55.7807, end=60.1957)
 
     >>> data = dataset[sample_index]
     >>> data
@@ -377,11 +344,11 @@ the underlying recording:
       spikes=LazyIrregularTimeSeries(timestamps: ..., unit_index: ...),
       trials=LazyInterval(...),
       ...
-      absolute_start=617.4229,
+      absolute_start=55.7807,
     )
 
     >>> data.start, data.end, data.absolute_start
-    0.0, 15.7882, 617.4229
+    0.0, 4.4149, 55.7807
 
 This is the bridge between sampling and data loading: the sampler
 emits a stream of :obj:`~torch_brain.datasets.DatasetIndex` objects, and the
@@ -438,7 +405,7 @@ The sampler can be initialized in the same way as before.
     >>> sampler = RandomFixedWindowSampler(
     ...     sampling_intervals=dataset.get_sampling_intervals("train"),
     ...     window_length=1.0,
-    ...     seed=123,
+    ...     seed=123,  # seeded for reproducibility
     ... )
     >>> print("Number of sampled windows in one epoch: ", len(sampler))
     WARNING:root:Skipping 8.784433333333283 seconds of data due to short intervals. Remaining: 1233.0 seconds.
