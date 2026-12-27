@@ -79,13 +79,10 @@ class TrialSampler(torch.utils.data.Sampler[DatasetIndex]):
         return sum(len(intervals) for intervals in self.sampling_intervals.values())
 
     def set_epoch(self, epoch: int) -> None:
-        r"""Sets the epoch number, for example when resuming training.
+        r"""Sets which epoch to sample next.
 
-        The epoch advances automatically after each complete pass over the sampler.
-        Stopping early leaves it unchanged.
-
-        Warns if ``shuffle=False`` or :obj:`seed` is ``None``, since the epoch then has
-        no effect.
+        You only need this when resuming from a checkpoint, or after ending an epoch
+        early. Otherwise, the sampler moves to the next epoch on its own.
 
         Args:
             epoch: Epoch number, starting from 0.
