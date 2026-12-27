@@ -10,13 +10,22 @@ from ._utils import get_processed_dir
 from .dataset import Dataset
 from .mixins import MultiChannelDatasetMixin
 
+Split = Literal["train", "valid", "test"]
 SplitType = Literal["cbramod", "eeg_fm_bench"]
 
-# (first, last) subject of each split, both included
 SPLIT_SUBJECTS = {
-    "cbramod": {"train": (1, 70), "valid": (71, 89), "test": (90, 109)},
-    "eeg_fm_bench": {"train": (1, 69), "valid": (70, 88), "test": (89, 109)},
+    "cbramod": {
+        "train": range(1, 71),
+        "valid": range(71, 90),
+        "test": range(90, 110),
+    },
+    "eeg_fm_bench": {
+        "train": range(1, 70),
+        "valid": range(70, 89),
+        "test": range(89, 110),
+    },
 }
+IMAGERY_RUNS = [4, 6, 8, 10, 12, 14]
 
 
 class PhysioNetMI2009(MultiChannelDatasetMixin, Dataset):
@@ -47,7 +56,8 @@ class PhysioNetMI2009(MultiChannelDatasetMixin, Dataset):
     **Splits**
 
     All splits are across subjects, and contain the imagined movement trials (4 classes).
-    Rest trials and real movements are not part of any split.
+    Rest trials and real movements are not part of any split. Only the recordings of the
+    chosen ``split`` are opened.
 
     .. list-table::
         :header-rows: 1
@@ -71,9 +81,12 @@ class PhysioNetMI2009(MultiChannelDatasetMixin, Dataset):
 
     Args:
         root: Root directory for the dataset. Defaults to ``processed_dir`` from brainsets config.
-        recording_ids: List of recording IDs to load. Defaults to all recordings.
+        recording_ids: List of recording IDs to load. Defaults to all recordings of
+            ``split``. If both are given, these must be a part of ``split``.
         transform: Data transformation to apply.
-        split_type: Which split to use, see above. Defaults to ``"cbramod"``.
+        split: One of ``"train"``, ``"valid"`` or ``"test"``. If ``None`` (default), the
+            dataset is not restricted to a split.
+        split_type: Which split definition to use, see above. Defaults to ``"cbramod"``.
         dirname: Subdirectory for the dataset. Defaults to ``"physionet_mi_2009"``.
 
     **References**
@@ -91,6 +104,7 @@ class PhysioNetMI2009(MultiChannelDatasetMixin, Dataset):
         root: str | None = None,
         recording_ids: list[str] | None = None,
         transform: Callable | None = None,
+        split: Split | None = None,
         split_type: SplitType = "cbramod",
         dirname: str = "physionet_mi_2009",
         **kwargs,
@@ -99,7 +113,25 @@ class PhysioNetMI2009(MultiChannelDatasetMixin, Dataset):
             raise ValueError(
                 f"Invalid split_type '{split_type}'. Must be one of {get_args(SplitType)}."
             )
+        if split is not None and split not in get_args(Split):
+            raise ValueError(
+                f"Invalid split '{split}'. Must be one of {get_args(Split)}."
+            )
+        self.split = split
         self.split_type = split_type
+
+        if split is not None:
+            split_ids = [
+                f"S{subject:03d}R{run:02d}"
+                for subject in SPLIT_SUBJECTS[split_type][split]
+                for run in IMAGERY_RUNS
+            ]
+            if recording_ids is None:
+                recording_ids = split_ids
+            elif extra_ids := sorted(set(recording_ids) - set(split_ids)):
+                raise ValueError(
+                    f"These recording_ids are not in the '{split}' split: {extra_ids}"
+                )
 
         if root is None:
             root = get_processed_dir()
@@ -112,37 +144,21 @@ class PhysioNetMI2009(MultiChannelDatasetMixin, Dataset):
             **kwargs,
         )
 
-    def get_sampling_intervals(
-        self,
-        split: Literal["train", "valid", "test"] | None = None,
-    ) -> dict[str, Interval]:
+    def get_sampling_intervals(self) -> dict[str, Interval]:
         """Returns the sampling intervals of each recording.
 
-        Args:
-            split: If given, only the trials of this split are returned, with one interval
-                per trial. If ``None`` (default), the entire domain of each recording is
-                returned.
-
         Returns:
-            Dictionary mapping recording IDs to intervals. Recordings that are not part of
-            the split are left out.
+            Dictionary mapping recording IDs to intervals. If the dataset has a ``split``,
+            there is one interval per imagined movement trial. Otherwise, the intervals
+            cover the entire domain of each recording.
         """
-        if split is None:
+        if self.split is None:
             return super().get_sampling_intervals()
 
-        if split not in ("train", "valid", "test"):
-            raise ValueError(
-                f"Invalid split '{split}'. Must be one of 'train', 'valid' or 'test'."
-            )
-
-        first, last = SPLIT_SUBJECTS[self.split_type][split]
-        intervals = {}
-        for rid in self.recording_ids:
-            rec = self.get_recording(rid)
-            subject = int(rec.subject.id.removeprefix("S"))
-            if first <= subject <= last and rec.session.task == "MOTOR_IMAGERY":
-                intervals[rid] = _movement_trials(rec.trials)
-        return intervals
+        return {
+            rid: _movement_trials(self.get_recording(rid).trials)
+            for rid in self.recording_ids
+        }
 
 
 def _movement_trials(trials: Interval) -> Interval:
