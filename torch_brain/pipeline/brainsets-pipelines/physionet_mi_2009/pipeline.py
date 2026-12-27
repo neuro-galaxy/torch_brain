@@ -6,7 +6,7 @@
 # ]
 # ///
 
-"""EEG Motor Movement/Imagery Dataset (EEGMMIDB) from PhysioNet.
+"""PhysioNet-MI: the EEG Motor Movement/Imagery Dataset (EEGMMIDB) from PhysioNet.
 
 109 subjects performed 14 runs each: two one-minute baselines, then three repetitions
 of four two-minute tasks (real and imagined movements of the left or right fist, and of
@@ -58,7 +58,7 @@ parser.add_argument("--reprocess", action="store_true")
 
 
 class Pipeline(BrainsetPipeline):
-    brainset_id = "eegmmidb_2009"
+    brainset_id = "physionet_mi_2009"
     bucket = "physionet-open"
     prefix = "eegmmidb/1.0.0"
     parser = parser
