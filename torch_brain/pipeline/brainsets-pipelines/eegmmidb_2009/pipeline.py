@@ -44,14 +44,6 @@ RUNS = {
     **dict.fromkeys([6, 10, 14], ("MOTOR_IMAGERY", "both_fists", "both_feet")),
 }
 
-LABEL_IDS = {
-    "left_fist": 0,
-    "right_fist": 1,
-    "both_fists": 2,
-    "both_feet": 3,
-    "rest": 4,
-}
-
 parser = ArgumentParser()
 parser.add_argument("--redownload", action="store_true")
 parser.add_argument("--reprocess", action="store_true")
@@ -98,14 +90,13 @@ class Pipeline(BrainsetPipeline):
         raw = mne.io.read_raw_edf(edf_path, preload=True, verbose="ERROR")
         mne.datasets.eegbci.standardize(raw)  # "Fc5." -> "FC5"
 
-        task, t1_label, t2_label = RUNS[int(session_id[-2:])]
-        trials = extract_trials(
-            raw.annotations, {"T0": "rest", "T1": t1_label, "T2": t2_label}
-        )
+        task, t1, t2 = RUNS[int(session_id[-2:])]
+        trials = extract_trials(raw.annotations, {"T0": "rest", "T1": t1, "T2": t2})
 
         # Files are zero-padded to a whole number of seconds after the last trial
         raw.crop(tmax=trials.end[-1], include_tmax=False)
         eeg = extract_signal(raw)
+        # MNE returns float64, but float32 is enough for the 16-bit integers in the EDF
         eeg.signal = eeg.signal.astype(np.float32)
 
         data = Data(
@@ -123,7 +114,6 @@ class Pipeline(BrainsetPipeline):
             eeg=eeg,
             channels=extract_channels(raw),
             trials=trials,
-            domain=eeg.domain,
         )
 
         self.update_status("Storing")
@@ -131,11 +121,9 @@ class Pipeline(BrainsetPipeline):
 
 
 def extract_trials(
-    annotations: mne.Annotations, code_to_label: dict[str, str]
+    annotations: mne.Annotations, code_to_movement: dict[str, str]
 ) -> Interval:
-    r"""Convert the T0/T1/T2 annotations of a run into labelled trials."""
-    labels = [code_to_label[code] for code in annotations.description]
-
+    r"""Convert the T0/T1/T2 annotations of a run into trials."""
     # Trials are contiguous, but onsets after 100 s are rounded to 0.1 s in the EDF
     # annotations. Durations are not, so they give the exact boundaries.
     boundaries = np.concatenate([[0.0], np.cumsum(annotations.duration)])
@@ -143,6 +131,5 @@ def extract_trials(
     return Interval(
         start=boundaries[:-1],
         end=boundaries[1:],
-        label=np.array(labels),
-        id=np.array([LABEL_IDS[label] for label in labels], dtype=np.int64),
+        movement=np.array([code_to_movement[code] for code in annotations.description]),
     )
