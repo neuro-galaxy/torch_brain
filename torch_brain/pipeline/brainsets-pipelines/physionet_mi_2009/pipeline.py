@@ -36,7 +36,6 @@ from torch_brain.data import (
     Data,
     DeviceDescription,
     Interval,
-    SessionDescription,
     SubjectDescription,
 )
 from torch_brain.pipeline import BrainsetPipeline
@@ -77,11 +76,11 @@ class Pipeline(BrainsetPipeline):
     @classmethod
     def get_manifest(cls, raw_dir: Path, args) -> pd.DataFrame:
         rows = [
-            {"session_id": f"S{subject:03d}R{run:02d}", "subject": f"S{subject:03d}"}
+            {"run_id": f"S{subject:03d}R{run:02d}", "subject": f"S{subject:03d}"}
             for subject in range(1, NUM_SUBJECTS + 1)
             for run in RUNS
         ]
-        return pd.DataFrame(rows).set_index("session_id")
+        return pd.DataFrame(rows).set_index("run_id")
 
     def download(self, manifest_item) -> Path:
         self.update_status("DOWNLOADING")
@@ -98,9 +97,9 @@ class Pipeline(BrainsetPipeline):
 
     def process(self, download_output: Path) -> None:
         edf_path = download_output
-        session_id = edf_path.stem
+        run_id = edf_path.stem
 
-        output_path = self.processed_dir / f"{session_id}.h5"
+        output_path = self.processed_dir / f"{run_id}.h5"
         if output_path.exists() and not self.args.reprocess:
             self.update_status("Skipped Processing")
             return
@@ -109,7 +108,7 @@ class Pipeline(BrainsetPipeline):
         raw = mne.io.read_raw_edf(edf_path, preload=True, verbose="ERROR")
         mne.datasets.eegbci.standardize(raw)  # "Fc5." -> "FC5"
 
-        task, t1, t2 = RUNS[int(session_id[-2:])]
+        task, t1, t2 = RUNS[int(run_id[-2:])]
         trials = extract_trials(raw.annotations, {"T0": "rest", "T1": t1, "T2": t2})
 
         # Files are zero-padded to a whole number of seconds after the last trial
@@ -127,9 +126,9 @@ class Pipeline(BrainsetPipeline):
                 description="64-channel EEG from 109 subjects performing real and "
                 "imagined movements of the fists and feet.",
             ),
-            subject=SubjectDescription(id=session_id[:4], species="HOMO_SAPIENS"),
-            session=SessionDescription(id=session_id, task=task),
-            device=DeviceDescription(id=session_id, recording_tech="EEG"),
+            subject=SubjectDescription(id=run_id[:4], species="HOMO_SAPIENS"),
+            run=Data(id=run_id, task=task),
+            device=DeviceDescription(id=run_id, recording_tech="EEG"),
             eeg=eeg,
             channels=extract_channels(raw),
             trials=trials,

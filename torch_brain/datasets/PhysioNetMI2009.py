@@ -50,7 +50,7 @@ class PhysioNetMI2009(MultiChannelDatasetMixin, Dataset):
     - ``channels.id``: Electrode names in the 10-10 system.
     - ``trials``: Trials of ~4.1 s, with ``trials.movement`` being one of ``"left_fist"``,
       ``"right_fist"``, ``"both_fists"``, ``"both_feet"`` or ``"rest"``.
-    - ``session.task``: ``"MOTOR_IMAGERY"``, ``"MOTOR_EXECUTION"``, ``"REST_EYES_OPEN"`` or
+    - ``run.task``: ``"MOTOR_IMAGERY"``, ``"MOTOR_EXECUTION"``, ``"REST_EYES_OPEN"`` or
       ``"REST_EYES_CLOSED"``.
 
     **Splits**
@@ -140,7 +140,7 @@ class PhysioNetMI2009(MultiChannelDatasetMixin, Dataset):
             dataset_dir=Path(root) / dirname,
             recording_ids=recording_ids,
             transform=transform,
-            namespace_attributes=["session.id", "subject.id", "channels.id"],
+            namespace_attributes=["run.id", "subject.id", "channels.id"],
             **kwargs,
         )
 
