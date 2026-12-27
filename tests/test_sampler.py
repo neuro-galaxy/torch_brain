@@ -123,6 +123,15 @@ def test_random_sampler():
         for s2 in samples2:
             assert not compare_slice_indices(s1, s2)
 
+    # Test "index in valid range" when step > window_length
+    sampler = RandomFixedWindowSampler(
+        sampling_intervals=sampling_intervals,
+        window_length=1.1,
+        seed=42,
+    )
+    samples = list(sampler)
+    assert samples_in_sampling_intervals(samples, sampling_intervals)
+
     # Having window_length bigger than any interval should raise an error
     with pytest.raises(ValueError):
         sampler = RandomFixedWindowSampler(
