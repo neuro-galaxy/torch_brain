@@ -252,8 +252,7 @@ class TestSeedAndSetEpoch:
         sampler = make_sampler()
         torch.manual_seed(42)
         samples = list(sampler)
-        with pytest.warns(UserWarning, match="has no effect"):
-            sampler.set_epoch(5)
+        sampler.set_epoch(5)
         torch.manual_seed(42)
         assert list(sampler) == samples
 

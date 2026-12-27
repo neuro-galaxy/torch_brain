@@ -123,15 +123,11 @@ class RandomFixedWindowSampler(torch.utils.data.Sampler[DatasetIndex]):
 
         Use this when resuming from a checkpoint, and before every epoch in distributed
         training. Otherwise, the sampler moves to the next epoch on its own.
+        This is a no-op if :obj:`seed` is not set.
 
         Args:
             epoch: Epoch number, starting from 0.
         """
-        if self.seed is None:
-            warnings.warn(
-                "`set_epoch()` has no effect on the samples when `seed` is not set.",
-                stacklevel=2,
-            )
         self._epoch = epoch
 
     def _next_generator(self) -> torch.Generator | None:
