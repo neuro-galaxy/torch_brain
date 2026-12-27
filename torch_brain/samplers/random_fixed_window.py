@@ -131,11 +131,16 @@ class RandomFixedWindowSampler(torch.utils.data.Sampler[DatasetIndex]):
     def set_epoch(self, epoch: int) -> None:
         r"""Sets the epoch, which determines the samples along with :obj:`seed`.
 
-        Has no effect if :obj:`seed` is ``None``.
+        Has no effect on the samples if :obj:`seed` is ``None``, and raises a warning.
 
         Args:
             epoch: Epoch number.
         """
+        if self.seed is None:
+            warnings.warn(
+                "`set_epoch()` has no effect on the samples when `seed` is not set.",
+                stacklevel=2,
+            )
         self.epoch = epoch
 
     def _get_generator(self) -> torch.Generator | None:

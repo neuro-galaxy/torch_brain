@@ -293,7 +293,8 @@ class TestSeedAndSetEpoch:
         sampler = make_sampler()
         torch.manual_seed(42)
         samples = list(sampler)
-        sampler.set_epoch(5)
+        with pytest.warns(UserWarning, match="has no effect"):
+            sampler.set_epoch(5)
         torch.manual_seed(42)
         assert list(sampler) == samples
 
@@ -306,3 +307,11 @@ class TestSeedAndSetEpoch:
     def test_seed_and_generator_raises(self, make_sampler):
         with pytest.raises(ValueError, match="cannot both be set"):
             make_sampler(seed=42, generator=torch.Generator())
+
+
+def test_trial_sampler_set_epoch_warns_without_shuffle():
+    sampler = TrialSampler(
+        sampling_intervals={"session1": Interval(0.0, 1.0)}, shuffle=False, seed=42
+    )
+    with pytest.warns(UserWarning, match="has no effect"):
+        sampler.set_epoch(1)

@@ -91,11 +91,18 @@ class TrialSampler(torch.utils.data.Sampler[DatasetIndex]):
     def set_epoch(self, epoch: int) -> None:
         r"""Sets the epoch, which determines the shuffled order along with :obj:`seed`.
 
-        Has no effect on the order if ``shuffle=False`` or :obj:`seed` is ``None``.
+        Has no effect on the order if ``shuffle=False`` or :obj:`seed` is ``None``,
+        and raises a warning.
 
         Args:
             epoch: Epoch number.
         """
+        if not self.shuffle or self.seed is None:
+            warnings.warn(
+                "`set_epoch()` has no effect on the order of the trials unless "
+                "`shuffle=True` and `seed` is set.",
+                stacklevel=2,
+            )
         self.epoch = epoch
 
     def _get_generator(self) -> torch.Generator | None:
