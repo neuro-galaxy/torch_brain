@@ -81,8 +81,8 @@ class TrialSampler(torch.utils.data.Sampler[DatasetIndex]):
     def set_epoch(self, epoch: int) -> None:
         r"""Sets which epoch to sample next.
 
-        You only need this when resuming from a checkpoint, or after ending an epoch
-        early. Otherwise, the sampler moves to the next epoch on its own.
+        Use this when resuming from a checkpoint, or after ending an epoch early.
+        Otherwise, the sampler moves to the next epoch on its own.
 
         Args:
             epoch: Epoch number, starting from 0.
