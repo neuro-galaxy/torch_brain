@@ -48,9 +48,6 @@ from .ShiraziHBNR1DS005505 import ShiraziHBNR1DS005505
 from .VollanMoserAlternating2025 import VollanMoserAlternating2025
 
 _base_classes_doc = """
-.. Keeps links to this section's old title ("Base Classes & Mixins") working
-.. _base-classes-mixins:
-
 Base classes to ease creation of PyTorch-compatible Datasets for your data.
 
 - The :class:`Dataset` class is inherited by all datasets. These handle opening
