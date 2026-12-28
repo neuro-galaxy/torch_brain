@@ -18,6 +18,7 @@ Implementation of parallel processing over ``cores`` worker processes::
 With ``--single``, the item is run directly in the runner process instead.
 """
 
+import logging
 import multiprocessing as mp
 import os
 import pickle
@@ -110,6 +111,8 @@ def _run_worker(
     # anything this prints.
     with _redirect_stdio(os.devnull, os.devnull):
         pipeline_cls = import_pipeline_cls_from_file(pipeline_file)
+    # After the import, so that a pipeline can still set up its own logging
+    logging.basicConfig(level=logging.INFO)
     manifest, kwargs = pickle.loads(init_data)
     pipeline = pipeline_cls(**kwargs)
     pipeline._statuses = statuses
@@ -298,6 +301,7 @@ def run():
     args, remaining_args = parser.parse_known_args()
 
     pipeline_cls = import_pipeline_cls_from_file(args.pipeline_file)
+    logging.basicConfig(level=logging.INFO)
 
     # Parse pipeline specific arguments
     pipeline_args = None

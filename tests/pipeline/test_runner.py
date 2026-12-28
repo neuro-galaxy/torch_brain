@@ -166,6 +166,7 @@ class TestSingle:
         assert r.downloaded() == ["item1"]
         assert r.processed() == ["item1"]
         assert "hello from item1" in r.stdout
+        assert "log from item1" in r.stderr
         assert not (r.processed_dir / "pipeline_logs").exists()
 
     def test_unknown_id(self, tmp_path):

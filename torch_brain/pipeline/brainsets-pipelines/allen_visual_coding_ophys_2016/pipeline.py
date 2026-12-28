@@ -49,6 +49,7 @@ from torch_brain.data import (
 from torch_brain.pipeline import BrainsetPipeline
 
 logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 parser = ArgumentParser()
 parser.add_argument("--redownload", action="store_true")
@@ -88,7 +89,7 @@ class Pipeline(BrainsetPipeline):
         nwb_path = exp_data_dir / f"{session_id}.nwb"
 
         if nwb_path.exists() and self.args.redownload:
-            print(f"Found existing {nwb_path}. Deleted due to --redownload")
+            logger.info(f"Found existing {nwb_path}. Deleted due to --redownload")
             os.remove(nwb_path)
 
         truncated_file = True
@@ -101,7 +102,7 @@ class Pipeline(BrainsetPipeline):
                 truncated_file = False
             except OSError:
                 os.remove(nwb_path.resolve())
-                print("Truncated file, re-downloading")
+                logger.warning("Truncated file, re-downloading")
 
         return nwb_dataset, session_id
 
@@ -159,7 +160,7 @@ class Pipeline(BrainsetPipeline):
         epoch_dict = extract_stimulus_epochs(nwb_dataset)
         if epoch_dict is None:
             # allensdk bug; skip this session
-            print(f"Skipping session {session_id} due to allensdk bug.")
+            logger.warning(f"Skipping session {session_id} due to allensdk bug.")
             return
 
         stimuli_and_behavior_dict = {}
@@ -552,7 +553,7 @@ def extract_stimulus_epochs(nwbfile):
     try:
         df = nwbfile.get_stimulus_epoch_table()
     except EpochSeparationException as e:
-        print(f"An error occurred while getting the stimulus epoch table: {e}")
+        logger.warning(f"An error occurred while getting the stimulus epoch table: {e}")
         return None
 
     epoch_dict = (

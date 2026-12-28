@@ -22,6 +22,8 @@ try:
 except ImportError:
     wandb = None
 
+logger = logging.getLogger(__name__)
+
 
 def _check_lightning_available(cls):
     """Raise an error if Lightning is not available."""
@@ -117,11 +119,11 @@ class MemInfo(L.Callback):
             )
             result = result.stdout
         except subprocess.CalledProcessError as e:
-            print(f"Command failed with error: {e}")
+            logger.warning(f"Command failed with error: {e}")
             result = ""
 
         # Log the output
-        logging.info(f"Memory info: \n{result}")
+        logger.info(f"Memory info: \n{result}")
 
 
 @dataclass
