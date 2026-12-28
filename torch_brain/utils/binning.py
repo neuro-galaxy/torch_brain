@@ -29,6 +29,8 @@ def bin_spikes(
           very close to an integer without being exact (e.g. 9.99999999).
           The ``eps`` parameter is added before flooring to make the bin-count
           computation numerically robust.
+        - Timestamps should be ``float64``. With ``float32``, rounding can move a
+          spike at the edge of the domain just outside it, and it is then ignored.
 
     Args:
         spikes: IrregularTimeSeries object containing the spikes.
@@ -68,10 +70,8 @@ def bin_spikes(
         # NumPy 2 would otherwise round `domain_bins * bin_size` to float32
         bin_size = float(bin_size)
 
-        # Slicing float32 timestamps can leave a spike just outside the domain.
-        # Count it if it is close (5% of a bin, at most 1 ms) and ignore the rest.
-        margin = min(1e-3, 0.05 * bin_size)
-        keep = (ts >= -margin) & (ts <= duration + margin)
+        # Ignore spikes outside the domain, which the clip below would otherwise count
+        keep = (ts >= -1e-9) & (ts <= duration + 1e-9)
 
         # Bin the whole domain first, so that `num_bins` only decides which bins to
         # return. By default, a single spike has a zero-length domain but still needs
@@ -81,7 +81,7 @@ def bin_spikes(
         first_edge = duration - domain_bins * bin_size if right else 0
         bin_index = np.floor((ts - first_edge + 1e-9) / bin_size).astype(np.int64)
 
-        # Put spikes at the domain end, or just outside the domain, in the nearest bin
+        # Put spikes at the domain end in the last bin
         bin_index = np.clip(bin_index, 0, domain_bins - 1)
         if right:
             # Line up the last bins instead of the first

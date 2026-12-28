@@ -130,26 +130,6 @@ class TestBinSpikes:
         binned = bin_spikes(spikes, 1, bin_size, num_bins=2, right=right)
         np.testing.assert_array_equal(binned[:, 0], expected)
 
-    @pytest.mark.parametrize("right", [True, False])
-    @pytest.mark.parametrize(
-        "timestamps, start, end, expected",
-        [
-            # The first spike ends up just before the domain
-            ([10.0, 10.75], 9.8, 11.0, [1, 0, 1]),
-            # The last spike ends up just after the domain
-            ([10.0, 10.8], 10.2, 11.0, [0, 0, 1]),
-            ([4000.0, 4000.8], 4000.2, 4001.0, [0, 0, 1]),
-        ],
-    )
-    def test_num_bins_after_float32_slice(
-        self, timestamps, start, end, expected, right
-    ):
-        spikes = IrregularTimeSeries(
-            timestamps=np.array(timestamps, dtype=np.float32), unit_index=[0, 0]
-        )
-        binned = bin_spikes(spikes.slice(start, end), 1, 0.25, num_bins=3, right=right)
-        np.testing.assert_array_equal(binned[:, 0], expected)
-
     def test_num_bins_float32_bin_size(self):
         spikes = IrregularTimeSeries(
             timestamps=np.arange(10) / 10, unit_index=[0] * 10, domain=Interval(0, 1)
