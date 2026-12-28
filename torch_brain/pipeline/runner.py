@@ -87,8 +87,6 @@ def run_parallel(
     """
     # Workers inherit this. Else each one starts a thread per CPU core
     os.environ.setdefault("OMP_NUM_THREADS", "1")
-    # Clean up on `kill` like on Ctrl-C. Else the workers would outlive us
-    signal.signal(signal.SIGTERM, signal.default_int_handler)
     ctx = mp.get_context("spawn")
     console = Console()
     stop = threading.Event()
@@ -116,6 +114,8 @@ def run_parallel(
                         break
 
     with ctx.Manager() as manager:
+        # Clean up on `kill` like on Ctrl-C. Else the workers would outlive us
+        signal.signal(signal.SIGTERM, signal.default_int_handler)
         statuses = manager.dict()
         init_args = (pipeline_file, manifest, statuses, kwargs)
         with (

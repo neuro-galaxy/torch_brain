@@ -25,7 +25,7 @@ class BrainsetPipeline(ABC):
 
     **The pipeline workflow consists of:**
         1. Generating a manifest (list of assets to process) via :meth:`get_manifest()`. This happens on the root process.
-        2. Downloading each asset via :meth:`download()`. This happens in parallel for multiple rows of the manifest.
+        2. Downloading each asset via :meth:`download()`. This happens in parallel for multiple rows of the manifest. Each worker process re-imports the pipeline file, so anything it needs from :meth:`get_manifest()` must be in the manifest.
         3. Processing each downloaded asset via :meth:`process()`. This also happens in parallel, on the same process as :meth:`download()`.
 
     **Handling pipeline-specific command line arguments:**
