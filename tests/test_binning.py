@@ -52,12 +52,15 @@ class TestBinSpikes:
         np.testing.assert_array_equal(binned, np.zeros((3, 2)))
         assert binned.dtype == np.int16
 
-    def test_num_bins_clips_before_cast(self):
+    @pytest.mark.parametrize("num_bins", [None, 1])
+    def test_max_spikes_clips_before_cast(self, num_bins):
         spikes = IrregularTimeSeries(
             timestamps=[0.5] * 200, unit_index=[0] * 200, domain=Interval(0, 1)
         )
         # 200 would wrap to -56 in np.int8
-        binned = bin_spikes(spikes, 1, 1.0, max_spikes=3, num_bins=1, dtype=np.int8)
+        binned = bin_spikes(
+            spikes, 1, 1.0, max_spikes=3, num_bins=num_bins, dtype=np.int8
+        )
         np.testing.assert_array_equal(binned, [[3]])
         assert binned.dtype == np.int8
 

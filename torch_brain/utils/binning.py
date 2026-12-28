@@ -88,12 +88,14 @@ def bin_spikes(
             bin_index += num_bins - domain_bins
         keep &= (bin_index >= 0) & (bin_index < num_bins)
 
-        flat_index = bin_index[keep] * num_units + spikes.unit_index[keep]
-        binned_spikes = np.bincount(flat_index, minlength=num_bins * num_units)
-        if max_spikes is not None:
-            # Clip before the cast, which could overflow
-            binned_spikes = np.minimum(binned_spikes, max_spikes)
-        return binned_spikes.reshape(num_bins, num_units).astype(dtype)
+        return _count_spikes(
+            bin_index[keep],
+            spikes.unit_index[keep],
+            num_bins,
+            num_units,
+            max_spikes,
+            dtype,
+        )
 
     start = spikes.domain.start[0]
     end = spikes.domain.end[-1]
@@ -120,12 +122,17 @@ def bin_spikes(
     ts = spikes.timestamps - spikes.domain.start[0]
     # int64 cast avoids overflow when num_bins * num_units is large.
     bin_index = np.floor(ts * rate).astype(np.int64)
-    flat_index = bin_index * num_units + spikes.unit_index
+    return _count_spikes(
+        bin_index, spikes.unit_index, num_bins, num_units, max_spikes, dtype
+    )
+
+
+def _count_spikes(bin_index, unit_index, num_bins, num_units, max_spikes, dtype):
+    """Count spikes per (bin, unit), with shape ``(num_bins, num_units)``."""
+    flat_index = bin_index * num_units + unit_index
     # minlength ensures trailing zero-count cells are not truncated before the reshape.
-    flat_binned_spikes = np.bincount(flat_index, minlength=num_bins * num_units)
-    binned_spikes = flat_binned_spikes.reshape(num_bins, num_units).astype(dtype)
-
+    counts = np.bincount(flat_index, minlength=num_bins * num_units)
     if max_spikes is not None:
-        np.clip(binned_spikes, None, max_spikes, out=binned_spikes)
-
-    return binned_spikes
+        # Clip before the cast, which could overflow
+        counts = np.minimum(counts, max_spikes)
+    return counts.reshape(num_bins, num_units).astype(dtype)
