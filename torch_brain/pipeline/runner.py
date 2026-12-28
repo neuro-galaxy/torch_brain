@@ -36,6 +36,9 @@ class StatusTracker:
     def get_all_statuses(self):
         return self.statuses
 
+    def exit(self):
+        ray.actor.exit_actor()
+
 
 def get_style(status: str) -> str:
     if "DONE" in status:
@@ -69,7 +72,7 @@ def generate_status_table(status_dict: dict[Any, str]) -> str:
     return ans
 
 
-@ray.remote
+@ray.remote(max_calls=1)
 def run_pool_in_background(actor_pool: ActorPool, work_items: list[Any]):
     results_generator = actor_pool.map_unordered(
         lambda actor, task: actor._run_item_on_parallel_worker.remote(task),
@@ -182,9 +185,16 @@ def run():
                 for _ in range(args.cores)
             ]
         )
-        run_pool_in_background.remote(actor_pool, list(manifest.itertuples()))
+        pool_done = run_pool_in_background.remote(
+            actor_pool, list(manifest.itertuples())
+        )
 
         success = spin_on_tracker(tracker, manifest)
+        ray.get(pool_done)
+        try:
+            ray.get(tracker.exit.remote())
+        except ray.exceptions.RayActorError:
+            pass
         if not success:
             sys.exit(1)
     else:
