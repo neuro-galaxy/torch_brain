@@ -5,6 +5,7 @@ on:
     types: [opened, reopened, synchronize]
     paths:
       - torch_brain/data/**
+      - torch_brain/datasets/**
       - pyproject.toml
       - scripts/benchmarks/**
       - .github/workflows/benchmarks-data.yml
