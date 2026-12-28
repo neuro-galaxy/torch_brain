@@ -115,32 +115,23 @@ def _archive_pathspec(commit: str, pathspec: str, tmpdir: str) -> str | None:
 
 
 def extract_source(commit: str) -> str:
-    """Extract torch_brain source needed by the benchmarks into a temp dir.
+    """Extract the torch_brain source of a commit into a temp dir.
 
-    torch_brain/data/ is required; torch_brain/utils/ is extracted best-effort
-    so the bin_spikes benchmark can import (older commits without it simply
-    skip that one benchmark). A stub torch_brain/__init__.py is written so
-    that ``from torch_brain.data import ...`` resolves to the extracted code
-    without triggering the full package's imports (which may pull in heavy
-    dependencies like torch).
+    The whole package is extracted, not just the modules that the benchmarks
+    import: with an editable install, a missing module would silently be imported
+    from the checkout instead of from ``commit``. A stub torch_brain/__init__.py is
+    written so that ``from torch_brain.data import ...`` resolves to the extracted
+    code without triggering the full package's imports.
     """
     tmpdir = tempfile.mkdtemp(prefix="tdbench_")
 
-    err = _archive_pathspec(commit, "torch_brain/data/", tmpdir)
+    err = _archive_pathspec(commit, "torch_brain/", tmpdir)
+    if err is None and not os.path.isdir(os.path.join(tmpdir, "torch_brain", "data")):
+        err = "torch_brain/data/ does not exist in this commit"
     if err is not None:
         shutil.rmtree(tmpdir, ignore_errors=True)
-        print(f"Error: extracting torch_brain/data/ for {short_hash(commit)}: {err}")
+        print(f"Error: extracting torch_brain/ for {short_hash(commit)}: {err}")
         sys.exit(1)
-
-    # Best-effort: absent on commits predating the module; the bin_spikes
-    # benchmark then errors in isolation instead of breaking the whole run.
-    utils_err = _archive_pathspec(commit, "torch_brain/utils/", tmpdir)
-    if utils_err is not None:
-        print(
-            f"Note: torch_brain/utils/ unavailable for {short_hash(commit)} "
-            f"({utils_err}); bin_spikes benchmark will be skipped.",
-            file=sys.stderr,
-        )
 
     # Write a minimal stub so `import torch_brain` succeeds without
     # pulling in the real package's __init__.py and its heavy deps.
