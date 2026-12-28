@@ -6,6 +6,8 @@ import torch
 from torch_brain.data import Interval
 from torch_brain.datasets import DatasetIndex
 
+logger = logging.getLogger(__name__)
+
 
 class SequentialFixedWindowSampler(torch.utils.data.Sampler[DatasetIndex]):
     r"""Samples fixed-length windows sequentially in a deterministic, reproducible order.
@@ -104,7 +106,7 @@ class SequentialFixedWindowSampler(torch.utils.data.Sampler[DatasetIndex]):
 
         if self.drop_short and total_short_dropped > 0:
             num_samples = len(indices)
-            logging.warning(
+            logger.warning(
                 f"Skipping {total_short_dropped} seconds of data due to short "
                 f"intervals. Remaining: {num_samples * self.window_length} seconds."
             )

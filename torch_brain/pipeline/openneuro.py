@@ -61,6 +61,8 @@ from torch_brain.utils.openneuro import (
 
 from .pipeline import BrainsetPipeline
 
+logger = logging.getLogger(__name__)
+
 base_openneuro_parser = ArgumentParser()
 base_openneuro_parser.add_argument("--redownload", action="store_true")
 base_openneuro_parser.add_argument("--reprocess", action="store_true")
@@ -226,7 +228,7 @@ class OpenNeuroPipeline(BrainsetPipeline, ABC):
 
         if latest_snapshot_tag != cls.origin_version:
             if on_mismatch == "continue":
-                logging.warning(
+                logger.warning(
                     f"⚠️ Dataset version '{cls.origin_version}' was used to create the brainset pipeline for dataset '{cls.dataset_id}', "
                     f"but the latest available version on OpenNeuro is '{latest_snapshot_tag}'. "
                     "Downloading data or running the pipeline now will use the latest version, "

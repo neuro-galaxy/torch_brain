@@ -4,6 +4,8 @@ import numpy as np
 
 from torch_brain.data import Interval
 
+logger = logging.getLogger(__name__)
+
 
 def split_one_epoch(
     epoch: Interval,
@@ -206,9 +208,7 @@ def generate_train_valid_test_splits(
 
     for name, epoch in epoch_dict.items():
         if name == "invalid_presentation_epochs":
-            logging.warning(
-                "Found invalid presentation epochs, which will be excluded."
-            )
+            logger.warning("Found invalid presentation epochs, which will be excluded.")
             continue
         if len(epoch) == 1:
             train, valid, test = split_one_epoch(epoch, grid)

@@ -35,6 +35,7 @@ from torch_brain.data import (
 from torch_brain.pipeline import BrainsetPipeline
 
 logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 
 BASE_URL = "https://braintreebank.dev"
@@ -126,7 +127,7 @@ class Pipeline(BrainsetPipeline):
         _prepare_neuroprobe_lib(raw_dir)
 
         # Ensure shared metadata/assets are present once before parallel workers run.
-        logging.info(
+        logger.info(
             "Downloading common assets for neuroprobe_2025; this may take several minutes."
         )
         _ensure_common_assets(
@@ -166,7 +167,7 @@ class Pipeline(BrainsetPipeline):
         self.update_status("Processing")
         output_path = self.processed_dir / download_output.path.name
         if output_path.exists() and not (self.args and self.args.reprocess):
-            logging.info(f"Skipping processing for {output_path} because it exists")
+            logger.info(f"Skipping processing for {output_path} because it exists")
             self.update_status("Skipped Processing")
             return
 
@@ -174,7 +175,7 @@ class Pipeline(BrainsetPipeline):
         subject_id = download_output.subject_id
         trial_id = download_output.trial_id
 
-        logging.info(
+        logger.info(
             f"Processing {download_output.path} to {self.processed_dir}\n"
             f"  subject_id: {subject_id}\n"
             f"  trial_id: {trial_id}\n"
@@ -198,18 +199,18 @@ class Pipeline(BrainsetPipeline):
             channels = _extract_channel_data(subject_obj)
             split_indices = {}
             split_channel_masks = {}
-            logging.info("Skipping split extraction (--no_splits)")
+            logger.info("Skipping split extraction (--no_splits)")
         else:
             split_indices, split_channel_masks = self.iterate_extract_splits(
                 subject_id, trial_id
             )
             channels = self.all_channels[subject_id]
-            logging.info(f"Extracted {len(split_indices)} splits")
+            logger.info(f"Extracted {len(split_indices)} splits")
 
         # extract neural data
         self.update_status("Extracting neural data")
         seeg_data = _extract_neural_data(download_output.path, channels)
-        logging.info(
+        logger.info(
             f"Loaded and registered {len(seeg_data)} samples of neural data with {len(channels)} channels"
         )
 
@@ -244,7 +245,7 @@ class Pipeline(BrainsetPipeline):
         self.update_status("Storing")
         path = self.processed_dir / download_output.path.name
         data.save(path)
-        logging.info(f"Saved data to {path}")
+        logger.info(f"Saved data to {path}")
 
     def iterate_extract_splits(
         self, subject_id: int, trial_id: int
@@ -619,7 +620,7 @@ def _download_file(url: str, dest: Path, *, overwrite: bool) -> None:
                 tmp_dest.unlink()
             if attempt == total_attempts:
                 raise
-            logging.warning(
+            logger.warning(
                 "Download attempt %d/%d failed for %s; retrying in %.1fs.",
                 attempt,
                 total_attempts,

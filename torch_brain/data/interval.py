@@ -12,6 +12,8 @@ from .arraydict import ArrayDict
 from .typing import ArrayLike
 from .utils import _check_hdf5_object, _validate_select_by_mask_input
 
+logger = logging.getLogger(__name__)
+
 
 class Interval(ArrayDict):
     r"""An interval object is a set of time intervals each defined by a start time and
@@ -143,7 +145,7 @@ class Interval(ArrayDict):
             assert value.ndim == 1, f"{name} must be 1D."
             assert ~np.isnan(value).any(), f"{name} cannot contain NaNs."
             if value.dtype != np.float64:
-                logging.warning(
+                logger.warning(
                     f"Interval {name} is of type {value.dtype} not of type float64."
                 )
             # start or end have been updated, we no longer know whether it is sorted

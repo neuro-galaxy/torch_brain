@@ -12,6 +12,8 @@ from ._lazy_ops import _LazyOps
 from .typing import ArrayLike
 from .utils import _check_hdf5_object, _size_repr, _validate_select_by_mask_input
 
+logger = logging.getLogger(__name__)
+
 
 class ArrayDict:
     r"""A dictionary of arrays that share the same first dimension. The number of
@@ -201,21 +203,21 @@ class ArrayDict:
                         np_arr = np_arr.astype(np.int64)
                     data[column] = np_arr
                 else:
-                    logging.warning(
+                    logger.warning(
                         f"The ndarrays in column '{column}' do not all have the same shape. Skipping."
                     )
             elif isinstance(df[column].iloc[0], str):
                 try:  # try to see if unicode strings can be converted to fixed length ASCII bytes
                     df[column].to_numpy(dtype="S")
                 except UnicodeEncodeError:
-                    logging.warning(
+                    logger.warning(
                         f"Unable to convert column '{column}' to a numpy array. Skipping."
                     )
                 else:
                     data[column] = df[column].to_numpy()
 
             else:
-                logging.warning(
+                logger.warning(
                     f"Unable to convert column '{column}' to a numpy array. Skipping."
                 )
         return cls(**data)
