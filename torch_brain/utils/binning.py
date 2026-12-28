@@ -29,8 +29,6 @@ def bin_spikes(
           very close to an integer without being exact (e.g. 9.99999999).
           The ``eps`` parameter is added before flooring to make the bin-count
           computation numerically robust.
-        - Timestamps should be ``float64``. With ``float32``, rounding can move a
-          spike at the edge of the domain just outside it, and it is then ignored.
 
     Args:
         spikes: IrregularTimeSeries object containing the spikes.
