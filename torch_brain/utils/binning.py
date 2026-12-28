@@ -9,6 +9,7 @@ def bin_spikes(
     spikes: IrregularTimeSeries,
     num_units: int,
     bin_size: float,
+    *,
     max_spikes: int | None = None,
     num_bins: int | None = None,
     right: bool = True,
