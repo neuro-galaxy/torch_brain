@@ -54,8 +54,9 @@ Base classes to ease creation of PyTorch-compatible Datasets for your data.
   and accessing single datasets.
 - The :class:`NestedDataset` class is for opening and accessing multiple
   datasets through a unified interface.
-- :ref:`Mixin <datasets_ref-mixins>` classes are provided to add
-  modality-specific functionalities to the Dataset classes.
+- Mixin classes (:class:`SpikingDatasetMixin`, :class:`CalciumImagingDatasetMixin`,
+  and :class:`MultiChannelDatasetMixin`) are provided to add modality-specific
+  functionalities to the Dataset classes.
 
 
 **Dataset:** torch_brain's :class:`Dataset` class (and its sub-classes) allow
