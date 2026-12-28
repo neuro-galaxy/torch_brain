@@ -1,7 +1,8 @@
 Using the brainsets CLI
 =======================
 
-The brainsets CLI provides access to existing datasets, supported by the brainsets package.
+The ``brainsets`` command runs the preprocessing pipelines included with TorchBrain.
+To prepare your own dataset, see :doc:`create_pipeline`.
 
 Enabling tab completion
 -----------------------
@@ -51,9 +52,8 @@ You can prepare a dataset by running the ``prepare`` command.
 
     brainsets prepare <brainset>
 
-Data preparation involves downloading the raw data from the source then processing it,
-following a set of rules defined in ``pipelines/<brainset>/``.
-For example, to prepare the Perich & Miller (2018) dataset, you can run:
+The selected pipeline downloads and processes the raw data. For example,
+this command prepares the Perich & Miller (2018) dataset with eight workers.
 
 .. code:: shell
 

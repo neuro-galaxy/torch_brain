@@ -1,315 +1,232 @@
-Creating a BrainsetPipeline
-===========================
+Writing a preprocessing pipeline
+================================
 
-.. py:currentmodule:: torch_brain.pipeline
-.. |BrainsetPipeline| replace:: :class:`BrainsetPipeline`
-.. |get_manifest| replace:: :meth:`get_manifest <BrainsetPipeline.get_manifest>`
-.. |download| replace:: :meth:`download <BrainsetPipeline.download>`
-.. |process| replace:: :meth:`process <BrainsetPipeline.process>`
+.. currentmodule:: torch_brain.data
 
-Neural datasets typically contain many recording sessions that can be downloaded and
-processed independently.
-A |BrainsetPipeline| encodes the repeatable steps required to download raw
-recordings and transform them into a processed brainset. Once you write a pipeline,
-it becomes runnable through the ``brainsets`` CLI.
+What is Brainsets?
+------------------
 
-A pipeline implementation simply has to explain
+Brainsets is TorchBrain's toolkit for preprocessing neural recordings.
+A *brainset* is a collection of recordings in
+:ref:`TorchBrain's data format <data_guide>`. A *pipeline* describes where
+to find the raw files and how to turn them into a brainset. The
+``brainsets`` command runs the pipeline.
 
-* how to enumerate the available sessions (aka the "manifest"),
-* how each session should be downloaded, and
-* how to convert a downloaded session into processed artifacts.
+Typically, each recording becomes one HDF5 file containing a :class:`Data`
+object. You choose the fields that matter for your research. For example, a
+recording might contain spike times and hand position, or EEG, EMG and sleep
+stages. Once those fields share a time axis, you can load a window of all of
+them together with ``data.slice(start, end)``. You can change the window size
+later without preprocessing the recording again.
 
-Once the pipeline has been implemented, the rest (creating an isolated environment, parallel execution, and progress reporting)
-is handled by the CLI and the pipeline runner.
+Run ``brainsets list`` to see whether TorchBrain already includes a pipeline
+for your dataset. If it does, see :doc:`using_existing_data`. Otherwise,
+this guide shows how to write and test your own.
 
+What can you process independently?
+-----------------------------------
 
-Tutorial: build a pipeline from scratch
----------------------------------------
+Start by picking one recording and identifying all the files you need to
+interpret it. For example, if the signal is in one file and the annotations
+are in another, you'll want to process the pair together.
 
-This tutorial walks through the full lifecycle of building a pipeline.
-If you are brand new to the brainsets CLI, start with
-`Using the brainsets CLI <using_existing_data.html>`__ to learn how to run existing pipelines.
+Each independent job gets one row in a table called the **manifest**.
+To write a pipeline, subclass :class:`~torch_brain.pipeline.BrainsetPipeline`
+and implement three methods.
 
+1. ``get_manifest(cls, raw_dir, args)`` runs once and returns a pandas
+   DataFrame. Give each row a unique, stable string ID as its index. The
+   columns can hold paths, URLs, subject IDs or anything else you need.
+2. ``download(self, manifest_item)`` receives one row. Fetch any missing
+   files into ``self.raw_dir``, or just return their paths if they're local.
+3. ``process(self, download_output)`` receives exactly what ``download``
+   returned. Build the :class:`Data` object and save it in
+   ``self.processed_dir``.
 
-Step 1 - Create a pipeline directory
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+The runner loops over the rows for you.
 
-A pipeline lives in a directory containing at least a ``pipeline.py`` file:
+A small local pipeline
+----------------------
 
-.. code-block:: test
+Let's try this with two recordings. Each text file contains event times in
+seconds, one per line. After :doc:`installing TorchBrain </installation>`,
+create the files in an empty directory.
 
-    my_brainset/
-    ├── pipeline.py
-    └── ...              # optional supporting files
+.. code-block:: shell
 
-``pipeline.py`` contains your pipeline class along with any metadata (Python version,
-dependencies) declared inline at the top of the file. You may include additional
-supporting files (helper modules, session lists, etc.) in the same directory.
+    mkdir -p my_events raw/my_events
+    printf '0.2\n0.5\n1.3\n' > raw/my_events/run_01.txt
+    printf '0.1\n0.7\n1.8\n' > raw/my_events/run_02.txt
 
-The ``brainsets prepare`` command reads the metadata, creates an isolated environment
-with the specified dependencies (using `uv <https://github.com/astral-sh/uv>`_), and
-runs ``pipeline.py`` through :mod:`torch_brain.pipeline.runner`.
-
-
-Step 2 - Subclass :class:`BrainsetPipeline`
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-Inside ``pipeline.py`` define your pipeline class. At minimum you must set a
-unique ``brainset_id`` and implement |get_manifest|, |download|, and |process|.
-Pipelines can also expose custom CLI arguments by attaching an
-:class:`argparse.ArgumentParser` to the ``parser`` attribute.
+Save the following as ``my_events/pipeline.py``. The runner looks for a class
+named ``Pipeline`` in this file. Choose a unique ``brainset_id`` for your
+dataset. The runner appends it to both the raw and processed directory paths.
 
 .. code-block:: python
-    :emphasize-lines: 27, 30, 33
 
-    # /// brainset-pipeline
-    # python-version = "3.11"
-    # dependencies = [
-    #     "dandi==0.82.0",
-    #     "scikit-learn==1.7.2",
-    # ]
-    # ///
-
-    from argparse import ArgumentParser
+    import numpy as np
     import pandas as pd
 
+    from torch_brain.data import Data, IrregularTimeSeries, SessionDescription
     from torch_brain.pipeline import BrainsetPipeline
 
 
-    parser = ArgumentParser()
-    parser.add_argument("--redownload", action="store_true")
-    parser.add_argument("--reprocess", action="store_true")
-    # add any custom arguments that seem fit for your pipeline
-
-
     class Pipeline(BrainsetPipeline):
-        brainset_id = "my_brainset"
-        parser = parser
+        brainset_id = "my_events"
 
         @classmethod
-        def get_manifest(cls, raw_dir, args) -> pd.DataFrame:
-            ...
+        def get_manifest(cls, raw_dir, args):
+            paths = sorted(raw_dir.glob("*.txt"))
+            return pd.DataFrame({"path": paths}, index=[p.stem for p in paths])
 
         def download(self, manifest_item):
-            ...
+            return manifest_item.path
 
-        def process(self, download_output):
-            ...
-            
+        def process(self, path):
+            times = np.loadtxt(path, ndmin=1)
+            data = Data(
+                session=SessionDescription(id=path.stem),
+                events=IrregularTimeSeries(timestamps=times),
+            )
+            data.save(self.processed_dir / f"{path.stem}.h5")
 
-If your pipeline requires specific dependencies or a specific Python version,
-add an inline metadata block at the very top of ``pipeline.py`` (see
-:ref:`declaring-dependencies` below).
+Check one recording
+-------------------
 
-The `Perich & Miller (2018) pipeline <https://github.com/neuro-galaxy/torch_brain/blob/main/brainsets_pipelines/perich_miller_population_2018/pipeline.py>`__
-is a complete example that uses all of these hooks.
+Pass the directory containing ``pipeline.py`` with ``--local``. We'll specify
+both data directories explicitly so you can try this without changing your
+:doc:`CLI configuration <using_existing_data>`.
 
+.. code-block:: shell
 
-Step 3 - Gather and enumerate metadata with :meth:`get_manifest`
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    brainsets prepare ./my_events --local \
+        --raw-dir ./raw --processed-dir ./processed --list
 
-|get_manifest| constructs the manifest—a table describing every session your pipeline
-needs to process. Each row provides the metadata needed to fetch and handle a single
-recording.
-The pipeline runner will iterate over the rows in this table,
-downloading the processing each asset it describes.
+You should see two rows indexed by ``run_01`` and ``run_02``. Pick one ID
+with ``-s`` to run that row directly and see any errors in your terminal.
 
-|get_manifest| receives the path to the directory where raw data should be downloaded
-and any arguments parsed from the CLI.
-It should return a :class:`pandas.DataFrame` indexed by a unique identifier, with one
-row per downloadable item.
-Columns can contain any metadata you find useful during download or processing.
-When doing single-asset processing (``brainsets prepare my_brainset -s <manifest_item_index>``),
-the CLI uses the index of the manifest directly, so keep it easy to understand.
+.. code-block:: shell
 
-Manifest rows are passed into |download| and (indirectly) |process|. A
-minimal manifest might only contain an index and a ``url`` column.
+    brainsets prepare ./my_events --local \
+        --raw-dir ./raw --processed-dir ./processed -s run_01
 
+Load the result in Python. Only the first two events should fall in the
+first second.
 
-The Perich & Miller manifest calculation demonstrates how to build this table
-using the Dandi API:
+.. code-block:: pycon
 
-.. code-block:: python
-    :emphasize-lines: 10
+    >>> from torch_brain.data import Data
+    >>> data = Data.load("processed/my_events/run_01.h5", lazy=False)
+    >>> data.session.id
+    'run_01'
+    >>> data.slice(0.0, 1.0).events.timestamps
+    array([0.2, 0.5])
 
-    @classmethod
-    def get_manifest(cls, raw_dir, args) -> pd.DataFrame:
-        from dandi_utils import get_nwb_asset_list
+For your own data, pick a window around a known event and compare it with
+the raw recording. Check that the right channels or units are present and
+that the event lines up with the signal. See :doc:`../data/io` for how to
+inspect a large recording without loading it all into memory.
 
-        asset_list = get_nwb_asset_list(cls.dandiset_id)
-        manifest_list = [{"path": x.path, "url": x.download_url} for x in asset_list]
+Running the full manifest in parallel
+-------------------------------------
 
-        # Create a simple identifier for each item
-        for m in manifest_list:
-            m["session_id"] = ...
+Omit ``-s`` to run all rows. Here we use two workers, one per recording.
 
-        # Create a dataframe, set its index, and return
-        manifest = pd.DataFrame(manifest_list).set_index("session_id")
-        return manifest
+.. code-block:: shell
 
-Tips:
+    brainsets prepare ./my_events --local \
+        --raw-dir ./raw --processed-dir ./processed --cores 2
 
-* Store enough information to make filenames deterministic.
-* Use the ``raw_dir`` to cache manifest results if the source API is slow.
-* Respect user arguments (for example, allowing the CLI to filter sessions).
+The runner uses Ray to distribute rows across local workers (four by
+default). For each row, the same worker runs ``download`` and then
+``process``. Other rows can run at the same time and finish in any order.
+Give each row distinct output paths and avoid relying on a previous row
+to create a file. This example overwrites ``run_01.h5`` on the second run.
+For expensive jobs, consider reusing completed downloads and outputs.
 
+Use ``self.update_status("Reading signals")`` to report progress. If a row
+fails, check the ``pipeline_logs`` directory under ``self.processed_dir``.
+For example, ``processed/my_events/pipeline_logs/run_02.err`` contains
+the traceback if ``run_02`` fails. Rerun that ID with ``-s`` to debug it.
 
-Step 4 - Download each session
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+Adapting the pipeline to your dataset
+-------------------------------------
 
-The |download| method receives one row of the manifest at a time.
-It should fetch raw data for that session and
-return whatever object |process| needs to process this item.
+**Finding the files.** In ``get_manifest``, you might query a data archive
+or read a session table. Give each file in a pair its own column, such
+as ``signal_url`` and ``annotations_url``. Then ``download`` can fetch both
+files and return a pair of paths that you unpack in ``process``. Use
+``--download-only`` to test retrieval on its own.
 
-As an example, here we download the file referred in a given manifest row, and
-return the path to that file.
+If you need custom options such as ``--redownload``, set the ``parser``
+class attribute to an ``argparse.ArgumentParser`` with those options.
+The runner passes the parsed arguments to ``get_manifest`` as ``args``
+and makes them available in ``download`` and ``process`` as ``self.args``.
 
-.. code-block:: python
-    :emphasize-lines: 9
+**Choosing what to save.** Think about what you want to access together
+when you slice a recording. You can combine any of these objects in a
+single :class:`Data` object.
 
-    def download(self, manifest_item):
-        self.update_status("DOWNLOADING")
+.. list-table::
+    :header-rows: 1
 
-        file_path = self.raw_dir / manifest_item.path
-        if file_path.exists() and not self.args.redownload:
-            return file_path
+    * - What you have
+      - What to store
+    * - EEG, EMG or other regularly sampled signals
+      - A :class:`RegularTimeSeries` for signals sampled together
+    * - Spikes, stimulus onsets or irregular measurements
+      - An :class:`IrregularTimeSeries` with explicit timestamps
+    * - Trials, sleep stages or periods with artifacts
+      - An :class:`Interval` with start and end times
+    * - Channel names, electrode locations or unit IDs
+      - An :class:`ArrayDict` with one row per channel or unit
 
-        # code to download from url
-        ...
+Use seconds relative to the same origin for all time-dependent fields.
+Signals can keep their original sampling rates. If a device stopped
+recording, use its :doc:`domain <../data/domain>` to distinguish missing
+data from a period with no events. See :doc:`../data/data_objects_intro`
+for examples of constructing and slicing these objects.
 
-        return file_path
-
-Key things to remember:
-
-* Use ``self.raw_dir`` to stash raw files; the directory already respects the
-  user's CLI configuration.
-* ``self.args`` exposes the pipeline-specific CLI flags (like ``--redownload`` above).
-* Call ``self.update_status(...)`` to emit status updates visible in the CLI log.
-
-
-Step 5 - Process into :obj:`Data` objects
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-|process| receives the object returned by |download|, converts
-it into processed :obj:`torch_brain.data.Data` object(s), and stores these inside ``self.processed_dir``.
-
-.. code-block:: python
-    :emphasize-lines: 3, 10, 13, 16
-
-    def process(self, fpath):
-        self.update_status("Loading file")
-        ...
-
-        output_file_path = self.processed_dir / f"{session_id}.h5"
-        if output_file_path.exists() and not self.args.reprocess:
-            return
-
-        self.update_status("Extracting Neural Activity")
-        ...
-
-        self.update_status("Extracting Stimulus")
-        ...
-
-        # create data object
-        data = Data(...)
-
-        # save data to disk
-        self.update_status("Storing")
-        data.save(output_file_path)
-
-
-Most of the logic for implementing the |process| method will follow the tutorial
-`Preparing a new Dataset <prepare_data.html>`_.
-
-Best practices:
-
-* Use ``self.processed_dir`` for writing data in the configured space.
-* Gate reprocessing with CLI flags like ``--reprocess``.
-* Call ``self.update_status(...)`` to emit status updates visible in the CLI log.
-
-
-Step 6 - Run the pipeline with the CLI
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-
-Once your class is in place you can run it through the CLI.
-
-.. code-block:: console
-
-    $ brainsets prepare my_brainset --cores 8
-    Preparing my_brainset...
-    Raw data directory: /path/to/raw
-    Processed data directory: /path/to/processed
-    Building temporary virtual environment for .../pipeline.py
-    ...
-
-
-For local development outside the ``brainsets`` repository, you can point the CLI to any pipeline directory by adding
-``--local``.
-
-.. code:: shell
-
-    brainsets prepare /path/to/my_brainset --local --cores 8
-
-
-
-While developing:
-
-* Use ``-s <manifest_index>`` while development for quick debugging on a single pipeline run.
-* To avoid creating a temporary environment during early development, use the ``--use-active-env`` to stay within your current Python environment.
-
-
-Once your pipeline is reliable, commit the new directory inside ``brainsets_pipelines``, and submit a Pull Request.
-
+**Describing the recording.** Use :class:`BrainsetDescription` to record
+the source, its version (``origin_version``) and the version of your
+preprocessing (``derived_version``). Alongside :class:`SessionDescription`,
+you can include :class:`SubjectDescription` and :class:`DeviceDescription`.
+If the dataset defines training, validation and test periods, you can save
+them as ``train_domain``, ``valid_domain`` and ``test_domain`` intervals for
+:ref:`sampling <sampling_guide>`.
 
 .. _declaring-dependencies:
 
-Declaring dependencies and Python version
------------------------------------------
+Running in an isolated environment
+----------------------------------
 
-Pipelines declare their dependencies and Python version using a
-`PEP 723 <https://peps.python.org/pep-0723/>`__-style inline metadata block
-at the top of ``pipeline.py``. This block is parsed by the CLI to create an
-isolated environment before running your pipeline.
+The example above runs in your active Python environment. If your raw
+files need a particular reader, put a metadata block like this at the
+top of ``pipeline.py``.
 
 .. code-block:: python
-    :emphasize-lines: 10
 
     # /// brainset-pipeline
     # python-version = "3.11"
-    # dependencies = [
-    #     "dandi==0.82.0",
-    #     "scikit-learn==1.7.2",
-    # ]
+    # dependencies = ["mne==1.11.0"]
     # ///
 
-    from argparse import ArgumentParser
-    ...
+When this block is present, ``brainsets prepare`` uses ``uv`` to run the
+pipeline in an isolated environment. Two pipelines can then use different
+versions of the same reader without changing your training environment.
+The CLI adds ``torch_brain`` automatically. Specify a single Python version
+and pin the packages you depend on for reproducible runs.
 
+During development, ``--use-active-env`` skips isolation. You'll need the
+dependencies installed locally. Test once without this flag to catch any
+missing dependencies.
 
-The metadata block must:
+Examples from real datasets
+---------------------------
 
-* Start with ``# /// brainset-pipeline`` and end with ``# ///``
-* Use TOML syntax for the content (each line prefixed with ``#``, optionally followed by a space)
-
-Supported keys:
-
-``python-version``
-    A single Python version string (e.g., ``"3.10"``, ``"3.11"``). Version ranges
-    are not supported—specify the exact version your pipeline needs.
-
-``dependencies``
-    A list of pip-installable package specifiers. Pin versions for reproducibility.
-
-.. note::
-
-    The ``brainsets`` package itself is automatically added to the environment
-    if not explicitly listed in ``dependencies``. Not adding ``brainsets`` to the
-    dependencies list is the recommended practice.
-
-
-Specialized Pipeline Base Classes
-----------------------------------
-
-For common data sources, brainsets provides specialized base classes:
-
-* :doc:`Creating an OpenNeuro Pipeline <openneuro_pipeline>` - Build pipelines for publicly available datasets on `OpenNeuro <https://openneuro.org/>`_.
+* The `Perich & Miller pipeline <https://github.com/neuro-galaxy/torch_brain/blob/main/torch_brain/pipeline/brainsets-pipelines/perich_miller_population_2018/pipeline.py>`__
+  pairs spike times with cursor movements and trials from NWB files.
+* The `Sleep-EDF pipeline <https://github.com/neuro-galaxy/torch_brain/blob/main/torch_brain/pipeline/brainsets-pipelines/kemp_sleep_edf_2013/pipeline.py>`__
+  pairs each recording with its sleep stage annotations.
+* For EEG or iEEG on OpenNeuro, :doc:`openneuro_pipeline` shows how to
+  reuse a pipeline that already handles discovery and download.
