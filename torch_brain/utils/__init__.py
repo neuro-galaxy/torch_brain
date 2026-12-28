@@ -1,6 +1,6 @@
-from .binning import bin_spikes
 from .misc import calculate_sampling_rate as calculate_sampling_rate
 from .misc import np_string_prefix
+from .spikes import bin_spikes
 from .weights import isin_interval
 
 # from .stitcher import stitch

@@ -1,14 +1,14 @@
 import numpy as np
 
 from torch_brain.data import Data, RegularTimeSeries
-from torch_brain.utils.binning import bin_spikes
+from torch_brain.utils.spikes import bin_spikes
 
 
 class BinSpikes:
     r"""Bin spike events into fixed-width time bins.
 
     The transform reads spikes and units from nested attributes, applies
-    :func:`torch_brain.utils.binning.bin_spikes`, and stores the result in a new
+    :func:`torch_brain.utils.bin_spikes`, and stores the result in a new
     nested attribute named ``{spikes_attribute}_binned``.
 
     Args:
