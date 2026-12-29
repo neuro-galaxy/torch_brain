@@ -10,8 +10,8 @@ Implementation of parallel processing over ``cores`` worker processes::
 
 - Main thread launches supervisor threads.
 - Each supervisor thread runs one worker process at a time, giving it work items from
-  a queue shared by all threads. We don't use a single pool of ``cores`` processes, because
-  one dying worker (e.g. OOM) would break the whole pool.
+  a queue shared by all threads. If the worker dies (e.g. OOM), only that item fails, and
+  the thread starts a new worker.
 - On Ctrl-C, ``kill``, or unexpected errors: main thread tells the supervisor threads to
   ``stop``, and kills the workers.
 
@@ -26,8 +26,9 @@ import sys
 import threading
 from argparse import ArgumentParser
 from collections import defaultdict
-from collections.abc import Callable, MutableMapping
-from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, wait
+from collections.abc import MutableMapping
+from concurrent.futures import ThreadPoolExecutor, wait
+from multiprocessing.connection import Connection
 from pathlib import Path
 from typing import Any
 
@@ -79,15 +80,20 @@ def generate_status_table(status_dict: dict[Any, str]) -> str:
     return ans
 
 
-def _init_worker(
+def _run_worker(
+    conn: Connection,
     pipeline_file: Path,
     manifest: pd.DataFrame,
     statuses: MutableMapping[Any, str],
     kwargs: dict[str, Any],
 ):
-    """Set up a worker process: create its pipeline, reused for all its items.
+    """Run the items requested by the supervisor thread, until it closes ``conn``.
+
+    This is all that a worker process does. One pipeline object is used for all items.
 
     Args:
+        conn: Connection to the supervisor thread. Receives the row number of each item
+            to run, and sends ``None`` back when the item is finished.
         pipeline_file: Path to the ``pipeline.py`` file.
         manifest: Manifest returned by the pipeline's ``get_manifest()``.
         statuses: Status of each item by its id, shared between all processes.
@@ -96,27 +102,28 @@ def _init_worker(
     # Die on Ctrl-C right away, rather than report it as a failed item
     signal.signal(signal.SIGINT, signal.SIG_DFL)
 
-    global _pipeline, _items
-    _pipeline = import_pipeline_cls_from_file(pipeline_file)(**kwargs)
-    _pipeline._statuses = statuses
-    _items = list(manifest.itertuples())
+    pipeline = import_pipeline_cls_from_file(pipeline_file)(**kwargs)
+    pipeline._statuses = statuses
+    items = list(manifest.itertuples())
 
+    while True:
+        try:
+            i = conn.recv()
+        except EOFError:
+            break
 
-def _run_item(i: int):
-    """Download and process one manifest item. Runs in a worker process.
-
-    Args:
-        i: Row number of the item in the manifest.
-    """
-    _pipeline._run_item_on_parallel_worker(_items[i])
+        pipeline._run_item_on_parallel_worker(items[i])
+        conn.send(None)
 
 
 def _supervise_worker(
     work: queue.SimpleQueue[tuple[int, Any]],
     stop: threading.Event,
-    statuses: MutableMapping[Any, str],
-    start_worker: Callable[[], ProcessPoolExecutor],
     console: Console,
+    pipeline_file: Path,
+    manifest: pd.DataFrame,
+    statuses: MutableMapping[Any, str],
+    kwargs: dict[str, Any],
 ):
     """Run items from ``work`` on one worker process at a time, until none are left.
 
@@ -127,11 +134,14 @@ def _supervise_worker(
     Args:
         work: Items left to run, as (row number, id) pairs. Shared by all threads.
         stop: When set, no more items are started.
-        statuses: Status of each item by its id, shared between all processes.
-        start_worker: Returns a new pool with a single worker process.
         console: Where to print why a worker failed.
+        pipeline_file: Path to the ``pipeline.py`` file.
+        manifest: Manifest returned by the pipeline's ``get_manifest()``.
+        statuses: Status of each item by its id, shared between all processes.
+        kwargs: Arguments for the pipeline's constructor.
     """
-    worker = start_worker()
+    ctx = mp.get_context("spawn")
+    worker = None
 
     while not stop.is_set():
         try:
@@ -139,19 +149,32 @@ def _supervise_worker(
         except queue.Empty:
             break
 
+        if worker is None:
+            conn, worker_conn = ctx.Pipe()
+            worker = ctx.Process(
+                target=_run_worker,
+                args=(worker_conn, pipeline_file, manifest, statuses, kwargs),
+            )
+            worker.start()
+            worker_conn.close()  # else we won't notice when the worker dies
+
         try:
-            worker.submit(_run_item, i).result()
-        except BaseException as e:  # includes a worker's SystemExit
+            conn.send(i)
+            conn.recv()  # block until work `i` is done.
+        except (EOFError, OSError):  # the worker died.
             if stop.is_set():
                 break
 
+            worker.join()
             statuses[id] = "FAILED"
-            console.print(f"{id}: {e!r}", markup=False)
+            console.print(
+                f"{id}: worker process died (exit code {worker.exitcode})", markup=False
+            )
+            worker = None
 
-            worker.shutdown()
-            worker = start_worker()
-
-    worker.shutdown()
+    if worker is not None:
+        conn.close()
+        worker.join()
 
 
 def run_parallel(
@@ -186,19 +209,10 @@ def run_parallel(
     for item in enumerate(manifest.index):
         work.put(item)
 
-    ctx = mp.get_context("spawn")
     console = Console()
 
-    with ctx.Manager() as manager:
+    with mp.get_context("spawn").Manager() as manager:
         statuses = manager.dict()
-
-        def start_worker():
-            return ProcessPoolExecutor(
-                max_workers=1,
-                mp_context=ctx,
-                initializer=_init_worker,
-                initargs=(pipeline_file, manifest, statuses, kwargs),
-            )
 
         with (
             ThreadPoolExecutor(max_workers=cores) as threads,
@@ -206,7 +220,14 @@ def run_parallel(
         ):
             pending = {
                 threads.submit(
-                    _supervise_worker, work, stop, statuses, start_worker, console
+                    _supervise_worker,
+                    work,
+                    stop,
+                    console,
+                    pipeline_file,
+                    manifest,
+                    statuses,
+                    kwargs,
                 )
                 for _ in range(cores)
             }
