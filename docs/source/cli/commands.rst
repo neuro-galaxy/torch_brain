@@ -53,21 +53,33 @@ Manage brainsets configuration.
 
 .. code:: shell
 
-    brainsets config [OPTIONS] COMMAND [ARGS]
+    brainsets config COMMAND [ARGS]
 
 **Commands**
 
 .. rst-class:: cli-option
 
-``brainsets config set [OPTIONS]``
+`brainsets config set`_
 
     Set raw and processed data directories.
 
 .. rst-class:: cli-option
 
-``brainsets config show``
+`brainsets config show`_
 
     Show previously set raw and processed data directories.
+
+
+brainsets config set
+~~~~~~~~~~~~~~~~~~~~
+
+Set raw and processed data directories. You will be prompted for any missing paths.
+
+**Usage**
+
+.. code:: shell
+
+    brainsets config set [OPTIONS]
 
 **Options**
 
@@ -91,7 +103,17 @@ Manage brainsets configuration.
 
     Path for storing processed brainsets.
 
-You will be prompted to enter any missing paths interactively.
+
+brainsets config show
+~~~~~~~~~~~~~~~~~~~~~
+
+Show previously set raw and processed data directories.
+
+**Usage**
+
+.. code:: shell
+
+    brainsets config show
 
 
 
