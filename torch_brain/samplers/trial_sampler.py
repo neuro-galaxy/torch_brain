@@ -1,3 +1,5 @@
+import warnings
+
 import torch
 
 from torch_brain.data import Interval
@@ -22,8 +24,9 @@ class TrialSampler(torch.utils.data.Sampler[DatasetIndex]):
         shuffle: If ``False`` (default), trials are yielded in the order they appear in
             :obj:`sampling_intervals`.
             If ``True``, trials are yielded in a randomly shuffled order.
-        generator: Optional RNG used when
-            :obj:`shuffle=True`. If ``None`` (default), uses the default global PyTorch generator.
+        seed: Seed for shuffling. If set, each pass over the sampler (an epoch) gets
+            its own reproducible order. If ``None`` (default), uses PyTorch's global RNG.
+        generator: Deprecated, use :obj:`seed` instead.
 
     Example
 
@@ -41,6 +44,7 @@ class TrialSampler(torch.utils.data.Sampler[DatasetIndex]):
         >>> sampler = TrialSampler(
         ...     sampling_intervals=sampling_intervals,
         ...     shuffle=True,
+        ...     seed=123,
         ... )
         >>> len(sampler)
         3
@@ -51,15 +55,50 @@ class TrialSampler(torch.utils.data.Sampler[DatasetIndex]):
         *,
         sampling_intervals: dict[str, Interval],
         shuffle: bool = False,
+        seed: int | None = None,
         generator: torch.Generator | None = None,
     ):
+        if generator is not None and seed is not None:
+            raise ValueError("generator and seed cannot both be set.")
+        if generator is not None:
+            warnings.warn(
+                "The `generator` argument of `TrialSampler` is deprecated and "
+                "will be removed in a future version. Pass `seed` instead.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+
         self.sampling_intervals = sampling_intervals
         self.shuffle = shuffle
         self.generator = generator
+        self.seed = seed
+        self._epoch = 0
 
     def __len__(self):
         r"""Returns the total number of trials across all sessions."""
         return sum(len(intervals) for intervals in self.sampling_intervals.values())
+
+    def set_epoch(self, epoch: int) -> None:
+        r"""Sets which epoch to sample next.
+
+        Use this when resuming from a checkpoint, and before every epoch in distributed
+        training. Otherwise, the sampler moves to the next epoch on its own.
+        This is a no-op if ``shuffle=False`` or :obj:`seed` is not set.
+
+        Args:
+            epoch: Epoch number, starting from 0.
+        """
+        self._epoch = epoch
+
+    def _next_generator(self) -> torch.Generator | None:
+        if self.seed is None:
+            return self.generator
+        # Must be on the default device, since that's where torch samples from
+        generator = torch.Generator(device=torch.empty(0).device)
+        generator.manual_seed(self.seed + self._epoch)
+        # Advance before yielding, so that ending an epoch early can't repeat it
+        self._epoch += 1
+        return generator
 
     def __iter__(self):
         r"""Yields one :class:`~torch_brain.datasets.DatasetIndex` per trial, optionally shuffled."""
@@ -70,7 +109,8 @@ class TrialSampler(torch.utils.data.Sampler[DatasetIndex]):
         ]
 
         if self.shuffle:
-            for idx in torch.randperm(len(indices), generator=self.generator):
+            generator = self._next_generator()
+            for idx in torch.randperm(len(indices), generator=generator):
                 yield indices[idx]
         else:
             yield from indices

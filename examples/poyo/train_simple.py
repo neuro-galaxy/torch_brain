@@ -57,7 +57,7 @@ def main(cfg: DictConfig):
     train_sampler = RandomFixedWindowSampler(
         sampling_intervals=train_ds.get_sampling_intervals("train"),
         window_length=model.sequence_length,
-        generator=torch.Generator().manual_seed(cfg.seed + 1),
+        seed=cfg.seed + 1,
     )
     val_sampler = SequentialFixedWindowSampler(
         sampling_intervals=val_ds.get_sampling_intervals("valid"),
