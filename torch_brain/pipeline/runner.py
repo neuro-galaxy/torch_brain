@@ -167,7 +167,7 @@ def _supervise_worker(
                     raise EOFError
             conn.recv()
         except (EOFError, OSError):  # the worker died.
-            if is_stopping():  # we're shutting down, not a real failure
+            if is_stopping():  # we're shutting down, not a real failure.
                 break
             conn.close()
             worker.join()
