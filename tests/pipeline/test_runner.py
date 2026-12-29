@@ -214,3 +214,12 @@ class TestParallel:
         assert "KeyboardInterrupt" in r.stderr
         assert r.downloaded() == ["item0"]
         assert r.processed() == []
+
+    def test_ctrl_c(self, tmp_path):
+        # Ctrl-C also kills the workers. Their items shouldn't be reported as failed
+        r = run_prepare(tmp_path, "-c", "1", "--ctrl-c")
+        assert r.returncode != 0
+        assert r.downloaded() == ["item0"]
+        assert r.processed() == []
+        assert "worker process died" not in r.stdout
+        assert "manifest items failed" not in r.stdout

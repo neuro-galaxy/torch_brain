@@ -22,9 +22,11 @@ parser = ArgumentParser()
 parser.add_argument("--n", type=int, default=3)
 parser.add_argument("--fail", nargs="*", default=[])  # ids whose process() raises
 parser.add_argument("--kill", nargs="*", default=[])  # ids that kill their worker
-parser.add_argument(
-    "--signal-runner"
-)  # signal that items send to the runner, e.g. SIGINT
+# Simulates `kill <runner pid>`, many times in a row: items send this signal (e.g.
+# SIGTERM) to the runner only
+parser.add_argument("--signal-runner")
+# Simulates Ctrl-C in a terminal: items send SIGINT to every process of the run
+parser.add_argument("--ctrl-c", action="store_true")
 
 
 def record(raw_dir, stage, id=None):
@@ -64,6 +66,9 @@ class Pipeline(BrainsetPipeline):
             for _ in range(1000):
                 os.kill(runner_pid, signal.Signals[self.args.signal_runner])
             time.sleep(60)  # the runner should kill us before this ends
+        if self.args.ctrl_c:
+            os.killpg(0, signal.SIGINT)
+            time.sleep(60)  # in case the signal didn't stop us
         if id in self.args.fail:
             raise RuntimeError(f"boom {id}")
         (self.processed_dir / f"{id}.h5").write_text("ok")
