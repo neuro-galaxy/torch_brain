@@ -23,10 +23,9 @@ import os
 import queue
 import signal
 import sys
-import threading
 from argparse import ArgumentParser
 from collections import defaultdict
-from collections.abc import MutableMapping
+from collections.abc import Callable, MutableMapping
 from concurrent.futures import ThreadPoolExecutor, wait
 from multiprocessing.connection import Connection
 from pathlib import Path
@@ -120,7 +119,7 @@ def _run_worker(
 
 def _supervise_worker(
     work: queue.SimpleQueue[tuple[int, Any]],
-    stop: threading.Event,
+    is_stopping: Callable[[], bool],
     console: Console,
     pipeline_file: Path,
     manifest: pd.DataFrame,
@@ -135,7 +134,7 @@ def _supervise_worker(
 
     Args:
         work: Items left to run, as (row number, id) pairs. Shared by all threads.
-        stop: When set, no more items are started.
+        is_stopping: Once it returns ``True``, no more items are started.
         console: Where to print why a worker failed.
         pipeline_file: Path to the ``pipeline.py`` file.
         manifest: Manifest returned by the pipeline's ``get_manifest()``.
@@ -145,7 +144,7 @@ def _supervise_worker(
     ctx = mp.get_context("spawn")
     worker = None
 
-    while not stop.is_set():
+    while not is_stopping():
         try:
             i, id = work.get_nowait()
         except queue.Empty:
@@ -164,7 +163,7 @@ def _supervise_worker(
             conn.send(i)
             conn.recv()  # block until work `i` is done.
         except (EOFError, OSError):  # the worker died.
-            if stop.is_set():  # we're shutting down, not a real failure
+            if is_stopping():  # we're shutting down, not a real failure
                 break
             conn.close()
             worker.join()
@@ -197,16 +196,16 @@ def run_parallel(
     # the worker itself would be too late: NumPy reads it on import
     os.environ.setdefault("OMP_NUM_THREADS", "1")
 
-    interrupted = threading.Event()
-    stop = threading.Event()
+    stopping = False
 
-    def on_signal(*_):
-        # Don't raise here: it could interrupt the cleanup and leave workers running
-        interrupted.set()
-        stop.set()
+    def stop(*_):
+        # Don't raise here: it could interrupt the cleanup and leave workers running.
+        # Don't use an Event: a second signal during `Event.set()` would deadlock.
+        nonlocal stopping
+        stopping = True
 
     for sig in (signal.SIGINT, signal.SIGTERM):
-        signal.signal(sig, on_signal)
+        signal.signal(sig, stop)
 
     work = queue.SimpleQueue()
     for item in enumerate(manifest.index):
@@ -229,7 +228,7 @@ def run_parallel(
                         threads.submit(
                             _supervise_worker,
                             work,
-                            stop,
+                            lambda: stopping,
                             console,
                             pipeline_file,
                             manifest,
@@ -241,7 +240,7 @@ def run_parallel(
                 while pending:
                     done, pending = wait(pending, timeout=0.1)
 
-                    if interrupted.is_set():
+                    if stopping:
                         raise KeyboardInterrupt
 
                     # Make main thread raise if a supervisor thread raised.
@@ -253,8 +252,9 @@ def run_parallel(
             except BaseException:
                 # Possible exception sources: (1) KeyboardInterrupt above, (2) crash in a
                 # supervisor thread, or failure to start one, (3) crash in the status manager.
-                stop.set()
+                stop()
                 while pending:
+                    # Includes the status manager, which is no longer needed.
                     for process in mp.active_children():
                         process.kill()
                     _, pending = wait(pending, timeout=0.1)
