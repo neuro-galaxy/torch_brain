@@ -533,11 +533,11 @@ class Data:
             path: Destination file path
             atomic: If :obj:`True`, write the data to a temporary file in the
                 same directory and then rename it to ``path``. If the save fails,
-                any existing file at ``path`` is left untouched. This needs write
-                access to the directory. Overwriting keeps the file's permission
-                bits, but not its owner, group, ACLs or hard links. If
-                :obj:`False`, write directly to ``path``. A failed save can then
-                destroy the existing file. Defaults to :obj:`True`.
+                any existing file at ``path`` is left untouched. Atomic saves need
+                write access to the directory. Overwriting keeps the file's
+                permission bits, but not its owner, group, ACLs or hard links.
+                If :obj:`False`, write directly to ``path``. A failed save can
+                then destroy the existing file. Defaults to :obj:`True`.
 
         Example
 
@@ -576,9 +576,10 @@ class Data:
         tmp_path = path.with_name(f".{uuid.uuid4().hex}.tmp")
         try:
             with h5py.File(tmp_path, "w") as f:
+                # Set before writing, so data for a private file isn't left exposed
+                if mode is not None:
+                    tmp_path.chmod(mode)
                 self.to_hdf5(f)
-            if mode is not None:
-                tmp_path.chmod(mode)
             os.replace(tmp_path, path)
         except BaseException:
             tmp_path.unlink(missing_ok=True)
