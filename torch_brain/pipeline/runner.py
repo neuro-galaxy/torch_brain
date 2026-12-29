@@ -192,15 +192,12 @@ def run_parallel(
     Returns:
         ``True`` if all items succeeded, ``False`` if any failed.
     """
-    # Else each worker starts a thread per CPU core. Workers inherit this. Setting it in
-    # the worker itself would be too late: NumPy reads it on import
     os.environ.setdefault("OMP_NUM_THREADS", "1")
 
     stopping = False
 
     def stop(*_):
-        # Don't raise here: it could interrupt the cleanup and leave workers running.
-        # Don't use an Event: a second signal during `Event.set()` would deadlock.
+        # Why not just let it raise: it could interrupt the cleanup and leave workers running.
         nonlocal stopping
         stopping = True
 
@@ -254,7 +251,6 @@ def run_parallel(
                 # supervisor thread, or failure to start one, (3) crash in the status manager.
                 stop()
                 while pending:
-                    # Includes the status manager, which is no longer needed.
                     for process in mp.active_children():
                         process.kill()
                     _, pending = wait(pending, timeout=0.1)
