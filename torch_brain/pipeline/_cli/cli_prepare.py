@@ -239,7 +239,6 @@ def prepare(
         if verbose:
             uv_prefix_command.append("--verbose")
 
-        # Bare `python`, so that it resolves inside the environment uv builds
         command = [*uv_prefix_command, "python", *runner_args]
         click.echo(f"Building temporary virtual environment for {pipeline_filepath}")
 
