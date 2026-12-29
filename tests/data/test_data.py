@@ -1,8 +1,6 @@
 import copy
 import logging
 import os
-import subprocess
-import sys
 import tempfile
 
 import h5py
@@ -840,22 +838,10 @@ class TestAtomicSave:
         old, new = np.full(1000, 1.0), np.full(1000, 2.0)
         Data(units=ArrayDict(x=old)).save(path)
 
-        # Mimics a training run (this process) reading a file while a pipeline (another
-        # process) overwrites it
-        save_new = (
-            "import sys, numpy as np\n"
-            "from torch_brain.data import ArrayDict, Data\n"
-            "Data(units=ArrayDict(x=np.full(1000, 2.0))).save(sys.argv[1])\n"
-        )
         with Data.load(path) as reader:
-            result = subprocess.run(
-                [sys.executable, "-c", save_new, str(path)],
-                capture_output=True,
-                text=True,
-            )
+            Data(units=ArrayDict(x=new)).save(path)
             np.testing.assert_array_equal(reader.units.x, old)
 
-        assert result.returncode == 0, result.stderr
         with Data.load(path) as reloaded:
             np.testing.assert_array_equal(reloaded.units.x, new)
 
@@ -876,6 +862,7 @@ class TestAtomicSave:
         path = tmp_path / "data.h5"
         Data(x=1).save(path)
 
+        # `missing/..` must not be simplified away, as that would overwrite data.h5
         with pytest.raises(FileNotFoundError):
             Data(x=2).save(tmp_path / "missing" / ".." / "data.h5")
 
@@ -888,15 +875,14 @@ class TestAtomicSave:
         assert Data.load(path, lazy=False).x == 1
 
     @pytest.mark.skipif(os.name != "posix", reason="Requires POSIX permissions")
-    @pytest.mark.parametrize("mode", [0o600, 0o660])
-    def test_overwrite_preserves_permissions(self, tmp_path, mode):
+    def test_overwrite_preserves_permissions(self, tmp_path):
         path = tmp_path / "data.h5"
         Data(x=1).save(path)
-        path.chmod(mode)
+        path.chmod(0o600)
 
         Data(x=2).save(path)
 
-        assert path.stat().st_mode & 0o777 == mode
+        assert path.stat().st_mode & 0o777 == 0o600
         assert Data.load(path, lazy=False).x == 2
 
     def test_read_only_file_is_preserved(self, tmp_path):

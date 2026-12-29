@@ -533,9 +533,11 @@ class Data:
             path: Destination file path
             atomic: If :obj:`True`, write the data to a temporary file in the
                 same directory and then rename it to ``path``. If the save fails,
-                any existing file at ``path`` is left untouched. If :obj:`False`,
-                write directly to ``path``. A failed save can then destroy the
-                existing file. Defaults to :obj:`True`.
+                any existing file at ``path`` is left untouched. This needs write
+                access to the directory. Overwriting keeps the file's permission
+                bits, but not its owner, group, ACLs or hard links. If
+                :obj:`False`, write directly to ``path``. A failed save can then
+                destroy the existing file. Defaults to :obj:`True`.
 
         Example
 
@@ -564,9 +566,9 @@ class Data:
             path = path.resolve()
 
         if path.exists():
+            # os.replace ignores the file's own permissions, so check them here
             if not os.access(path, os.W_OK):
                 raise PermissionError(f"Cannot overwrite {path}")
-            # Record existing file's permissions so the new file can keep them
             mode = path.stat().st_mode & 0o777
         else:
             mode = None
@@ -578,8 +580,9 @@ class Data:
             if mode is not None:
                 tmp_path.chmod(mode)
             os.replace(tmp_path, path)
-        finally:
+        except BaseException:
             tmp_path.unlink(missing_ok=True)
+            raise
 
     def __enter__(self):
         return self
