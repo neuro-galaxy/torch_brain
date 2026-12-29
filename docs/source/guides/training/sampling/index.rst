@@ -169,16 +169,12 @@ which randomly samples windows of a fixed length from the data.
 
 .. code-block:: pycon
 
-    >>> import torch
     >>> from torch_brain.samplers import RandomFixedWindowSampler
-
-    >>> torch_rng = torch.Generator()
-    >>> torch_rng.manual_seed(123)  # seeded for reproducibility
 
     >>> sampler = RandomFixedWindowSampler(
     ...     sampling_intervals=dataset.get_sampling_intervals("train"),
     ...     window_length=1.0,
-    ...     generator=torch_rng,
+    ...     seed=123,
     ... )
 
     >>> print("Number of sampled windows in one epoch: ", len(sampler))
@@ -219,12 +215,10 @@ reprocess the underlying data.
 
 .. code-block:: pycon
 
-    >>> torch_rng.manual_seed(123)  # seeded for reproducibility
-
     >>> sampler = RandomFixedWindowSampler(
     ...     sampling_intervals=dataset.get_sampling_intervals("train"),
     ...     window_length=10.0,
-    ...     generator=torch_rng,
+    ...     seed=123,
     ... )
     >>> print("Number of sampled windows in one epoch: ", len(sampler))
     WARNING:root:Skipping 113.86756666666673 seconds of data due to short intervals. Remaining: 270.0 seconds.
@@ -288,12 +282,10 @@ a *"trial"*, and samples them as whole.
 
     >>> from torch_brain.samplers import TrialSampler
 
-    >>> torch_rng.manual_seed(123)  # seeded for reproducibility
-
     >>> sampler = TrialSampler(
     ...     sampling_intervals=dataset.get_sampling_intervals("train"),
     ...     shuffle=True,
-    ...     generator=torch_rng
+    ...     seed=123,
     ... )
     >>> print("Number of sampled windows in one epoch: ", len(sampler))
     Number of sampled windows in one epoch:  38
@@ -339,11 +331,9 @@ the underlying recording:
 
 .. code-block:: pycon
 
-    >>> sampler.generator.manual_seed(123)  # seeded for reproducibility
-
     >>> sample_index = next(iter(sampler))
     >>> sample_index
-    DatasetIndex(recording_id='c_20131003_center_out_reaching', start=402.986, end=406.388)
+    DatasetIndex(recording_id='c_20131003_center_out_reaching', start=55.7807, end=60.1957)
 
     >>> data = dataset[sample_index]
     >>> data
@@ -354,11 +344,11 @@ the underlying recording:
       spikes=LazyIrregularTimeSeries(timestamps: ..., unit_index: ...),
       trials=LazyInterval(...),
       ...
-      absolute_start=617.4229,
+      absolute_start=55.7807,
     )
 
     >>> data.start, data.end, data.absolute_start
-    0.0, 15.7882, 617.4229
+    0.0, 4.4149, 55.7807
 
 This is the bridge between sampling and data loading: the sampler
 emits a stream of :obj:`~torch_brain.datasets.DatasetIndex` objects, and the
@@ -412,12 +402,10 @@ The sampler can be initialized in the same way as before.
 
 .. code-block:: pycon
 
-    >>> torch_rng.manual_seed(123) # seeded for reproducibility
-
     >>> sampler = RandomFixedWindowSampler(
     ...     sampling_intervals=dataset.get_sampling_intervals("train"),
     ...     window_length=1.0,
-    ...     generator=torch_rng,
+    ...     seed=123,
     ... )
     >>> print("Number of sampled windows in one epoch: ", len(sampler))
     WARNING:root:Skipping 8.784433333333283 seconds of data due to short intervals. Remaining: 1233.0 seconds.

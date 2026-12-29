@@ -73,6 +73,14 @@ Manage brainsets configuration.
 
 .. rst-class:: cli-option
 
+``--data-dir`` *path*
+
+    Main data directory. Raw data is stored in ``<path>/raw``, and processed
+    brainsets in ``<path>/processed``. Cannot be combined with ``--raw-dir`` or
+    ``--processed-dir``.
+
+.. rst-class:: cli-option
+
 ``--raw-dir`` *path*
 
     Path for storing raw data.
@@ -83,7 +91,7 @@ Manage brainsets configuration.
 
     Path for storing processed brainsets.
 
-If no options are provided, you will be prompted to enter the paths interactively.
+You will be prompted to enter any missing paths interactively.
 
 
 

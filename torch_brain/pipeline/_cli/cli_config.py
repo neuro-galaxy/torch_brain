@@ -38,6 +38,16 @@ def config(ctx, raw_dir, processed_dir):
 
 @config.command(name="set")
 @click.option(
+    "--data-dir",
+    help=(
+        "Main data directory. Raw data is stored in its `raw` subdirectory, and "
+        "processed brainsets in `processed`. Cannot be combined with --raw-dir or "
+        "--processed-dir."
+    ),
+    type=click.Path(file_okay=False, dir_okay=True),
+    required=False,
+)
+@click.option(
     "--raw-dir",
     help="Path for storing raw data.",
     type=click.Path(file_okay=False, dir_okay=True),
@@ -49,16 +59,25 @@ def config(ctx, raw_dir, processed_dir):
     type=click.Path(file_okay=False, dir_okay=True),
     required=False,
 )
-def set_config(raw_dir: Path | None, processed_dir: Path | None):
+def set_config(data_dir: str | None, raw_dir: str | None, processed_dir: str | None):
     """Set raw and processed data directories."""
 
+    if data_dir is not None:
+        if raw_dir is not None or processed_dir is not None:
+            raise click.UsageError(
+                "--data-dir cannot be combined with --raw-dir or --processed-dir."
+            )
+        raw_dir = Path(data_dir) / "raw"
+        processed_dir = Path(data_dir) / "processed"
+
     # Get missing args from user prompts
-    if raw_dir is None or processed_dir is None:
+    if raw_dir is None:
         raw_dir = prompt(
             "Enter raw data directory: ",
             completer=PathCompleter(only_directories=True),
             complete_style=CompleteStyle.READLINE_LIKE,
         )
+    if processed_dir is None:
         processed_dir = prompt(
             "Enter processed data directory: ",
             completer=PathCompleter(only_directories=True),
