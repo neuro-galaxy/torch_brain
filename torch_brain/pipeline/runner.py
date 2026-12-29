@@ -44,6 +44,8 @@ def import_pipeline_cls_from_file(pipeline_filepath: Path) -> type[BrainsetPipel
 
     spec = importlib.util.spec_from_file_location("pipeline_module", pipeline_filepath)
     pipeline_module = importlib.util.module_from_spec(spec)
+    # Lets pickle find classes defined in the pipeline file
+    sys.modules[spec.name] = pipeline_module
     spec.loader.exec_module(pipeline_module)
     return pipeline_module.Pipeline
 
@@ -100,8 +102,13 @@ def _run_worker(
     # Die on Ctrl-C right away without a trace print to keep console clean.
     signal.signal(signal.SIGINT, signal.SIG_DFL)
 
-    manifest, kwargs = pickle.loads(conn.recv_bytes())
-    pipeline = import_pipeline_cls_from_file(pipeline_file)(**kwargs)
+    # Receive before importing: the import could start a subprocess that inherits the pipe,
+    # and if this worker then died, the supervisor would be stuck sending.
+    init_data = conn.recv_bytes()
+    # Import before unpickling: the manifest can have objects of classes defined there
+    pipeline_cls = import_pipeline_cls_from_file(pipeline_file)
+    manifest, kwargs = pickle.loads(init_data)
+    pipeline = pipeline_cls(**kwargs)
     pipeline._statuses = statuses
     items = list(manifest.itertuples())
 

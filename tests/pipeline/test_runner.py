@@ -233,3 +233,9 @@ class TestParallel:
         assert r.returncode == 1
         assert r.processed() == ["item1", "item2"]
         assert "1 manifest items failed" in r.stdout
+
+    def test_pipeline_types_in_manifest(self, tmp_path):
+        # Workers should be able to load objects of classes defined in the pipeline file
+        r = run_prepare(tmp_path, "-c", "2", "--typed-manifest")
+        assert r.returncode == 0
+        assert r.processed() == ["item0", "item1", "item2"]

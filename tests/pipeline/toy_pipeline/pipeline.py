@@ -12,6 +12,7 @@ import signal
 import subprocess
 import time
 from argparse import ArgumentParser
+from typing import NamedTuple
 
 import pandas as pd
 
@@ -27,6 +28,8 @@ parser.add_argument("--kill", nargs="*", default=[])  # ids that kill their work
 parser.add_argument("--leave-subprocess", action="store_true")
 # Kill the first worker as soon as it is spawned, i.e. before it reads the manifest
 parser.add_argument("--kill-starting-worker", action="store_true")
+# Add a manifest column with instances of a class defined in this file
+parser.add_argument("--typed-manifest", action="store_true")
 # Simulates `kill <runner pid>`, many times in a row: items send this signal (e.g.
 # SIGTERM) to the runner only
 parser.add_argument("--signal-runner")
@@ -56,6 +59,10 @@ def kill_starting_worker():
     multiprocessing.util.spawnv_passfds = spawn_and_kill
 
 
+class Source(NamedTuple):
+    name: str
+
+
 class Pipeline(BrainsetPipeline):
     brainset_id = "toy"
     parser = parser
@@ -69,10 +76,14 @@ class Pipeline(BrainsetPipeline):
             kill_starting_worker()
             # Too large for the buffer of a pipe, so sending it needs a live reader
             manifest["blob"] = "x" * 1_000_000
+        if args.typed_manifest:
+            manifest["source"] = [Source(id) for id in ids]
         return manifest
 
     def download(self, item):
         record(self.raw_dir, "download", item.Index)
+        if self.args.typed_manifest:
+            assert isinstance(item.source, Source)
         path = self.raw_dir / f"{item.Index}.raw"
         path.write_text("raw")
         return path
