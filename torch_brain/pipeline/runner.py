@@ -8,11 +8,12 @@ Implementation of parallel processing over ``cores`` worker processes::
     ├─ thread 2 ──► worker process: item1 (dies) ──► new worker process: item4, ...
     └─ thread 3 ──► worker process: item2, item6, ...
 
-- Main thread launches worker-manager threads.
-- Each worker-manager thread manages one worker process at a time, giving it work items from
-  a queue shared by all threads.
-- On Ctrl-C, or unexpected errors: main thread tells the worker-manager threads to ``stop``,
-  and kills the workers.
+- Main thread launches supervisor threads.
+- Each supervisor thread runs one worker process at a time, giving it work items from
+  a queue shared by all threads. We don't use a single pool of ``cores`` processes, because
+  one dying worker (e.g. OOM) would break the whole pool.
+- On Ctrl-C, ``kill``, or unexpected errors: main thread tells the supervisor threads to
+  ``stop``, and kills the workers.
 
 With ``--single``, the item is run directly in the runner process instead.
 """
@@ -110,7 +111,7 @@ def _run_item(i: int):
     _pipeline._run_item_on_parallel_worker(_items[i])
 
 
-def _worker_manager_thread(
+def _supervise_worker(
     work: queue.SimpleQueue[tuple[int, Any]],
     stop: threading.Event,
     statuses: MutableMapping[Any, str],
@@ -205,7 +206,7 @@ def run_parallel(
         ):
             pending = {
                 threads.submit(
-                    _worker_manager_thread, work, stop, statuses, start_worker, console
+                    _supervise_worker, work, stop, statuses, start_worker, console
                 )
                 for _ in range(cores)
             }
@@ -217,7 +218,7 @@ def run_parallel(
                     if interrupted.is_set():
                         raise KeyboardInterrupt
 
-                    # Make main thread raise if worker_manager_threads raised.
+                    # Make main thread raise if a supervisor thread raised.
                     for future in done:
                         future.result()
 
@@ -227,8 +228,9 @@ def run_parallel(
             except BaseException:
                 # Possible exception sources:
                 # - The KeyboardInterrupt above.
-                # - A crash in a thread.
+                # - A crash in a supervisor thread.
                 # - A crash in the status manager.
+                #
                 # Kill the workers, else we would wait for their current items to finish
                 stop.set()
                 while wait(pending, timeout=0.1).not_done:
