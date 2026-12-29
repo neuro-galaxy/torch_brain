@@ -295,8 +295,7 @@ Supported keys:
 
 ``python-version``
     A single Python version string (e.g., ``"3.10"``, ``"3.11"``). Version ranges
-    are not supported—specify the exact version your pipeline needs. If omitted,
-    the Python running ``brainsets`` is used.
+    are not supported—specify the exact version your pipeline needs.
 
 ``dependencies``
     A list of pip-installable package specifiers. Pin versions for reproducibility.

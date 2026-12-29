@@ -187,7 +187,6 @@ def prepare(
         # We need to create an isolated environment for the pipeline to ensure
         # that the pipeline runs with the correct dependencies and Python version.
 
-        # Not the uv on PATH, which may be missing or a different version
         uv_prefix_command = [
             find_uv_bin(),
             "run",
@@ -212,7 +211,6 @@ def prepare(
                 )
             uv_prefix_command.extend(["--python", python_version])
         else:
-            # Else uv may pick a different interpreter than the one running brainsets
             uv_prefix_command.extend(["--python", sys.executable])
 
         deps = inline_md.get("dependencies", [])
