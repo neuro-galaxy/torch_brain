@@ -47,7 +47,7 @@ class RunResult:
         return (self.processed_dir / "pipeline_logs" / f"{id}.{stream}").read_text()
 
 
-def run_prepare(tmp_dir, *args, dir_flags=True) -> RunResult:
+def run_prepare(tmp_dir, *args, dir_flags=True, env_on_path=True) -> RunResult:
     """Run ``brainsets prepare`` on the toy pipeline with ``args`` CLI arguments.
 
     Args:
@@ -58,6 +58,9 @@ def run_prepare(tmp_dir, *args, dir_flags=True) -> RunResult:
         dir_flags: If ``False``, ``--raw-dir`` and ``--processed-dir`` are left
             out, so the CLI reads them from ``tmp_dir/home/.brainsets.yaml``.
             Default: ``True``.
+        env_on_path: If ``False``, the environment's scripts dir is removed from
+            ``PATH``, as when ``brainsets`` is called by path without activating
+            its environment. Default: ``True``.
 
     Returns:
         The exit code, captured output and data dirs of the run.
@@ -69,6 +72,10 @@ def run_prepare(tmp_dir, *args, dir_flags=True) -> RunResult:
     home.mkdir(exist_ok=True)
     env = {**os.environ, "HOME": str(home)}
     env.pop("XDG_CONFIG_HOME", None)  # else the CLI's state dir ignores HOME
+    if not env_on_path:
+        scripts = BRAINSETS.parent.resolve()
+        path = env.get("PATH", "").split(os.pathsep)
+        env["PATH"] = os.pathsep.join(p for p in path if Path(p).resolve() != scripts)
 
     dirs = [f"--raw-dir={tmp_dir / 'raw'}", f"--processed-dir={tmp_dir / 'processed'}"]
     command = [
@@ -131,6 +138,13 @@ def test_dirs_from_config(tmp_path):
     r = run_prepare(tmp_path, "-s", "item1", dir_flags=False)
     assert r.returncode == 0
     assert r.downloaded() == ["item1"]
+    assert r.processed() == ["item1"]
+
+
+def test_env_not_on_path(tmp_path):
+    # e.g. `.venv/bin/brainsets prepare ...` without activating the venv
+    r = run_prepare(tmp_path, "-s", "item1", env_on_path=False)
+    assert r.returncode == 0, r.stderr
     assert r.processed() == ["item1"]
 
 
