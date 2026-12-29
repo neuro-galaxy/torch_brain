@@ -45,6 +45,7 @@ def record(raw_dir, stage, id=None):
 
 
 def kill_starting_worker():
+    """Kill the runner's first worker process as soon as it is created."""
     spawn = multiprocessing.util.spawnv_passfds
     num_spawned = 0
 

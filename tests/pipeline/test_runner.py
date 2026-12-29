@@ -198,13 +198,18 @@ class TestParallel:
         assert r.processed() == ["item0", "item2"]
         assert "RuntimeError: boom item1" in r.log("item1", "err")
 
-    @pytest.mark.parametrize(
-        "extra_args", [[], ["--leave-subprocess"]], ids=["plain", "leaves_subprocess"]
-    )
-    def test_killed_worker(self, tmp_path, extra_args):
+    def test_killed_worker(self, tmp_path):
         # e.g. by the OOM killer. Only the item it was running should fail.
         # One worker, so that the remaining items need a replacement for it.
-        r = run_prepare(tmp_path, "-c", "1", "--kill", "item1", *extra_args)
+        r = run_prepare(tmp_path, "-c", "1", "--kill", "item1")
+        assert r.returncode == 1
+        assert r.processed() == ["item0", "item2"]
+        assert "1 manifest items failed" in r.stdout
+
+    def test_killed_worker_with_subprocess(self, tmp_path):
+        # The subprocess outlives the worker and keeps its pipes open. The runner should
+        # still notice that the worker died, and move on to the next item.
+        r = run_prepare(tmp_path, "-c", "1", "--kill", "item1", "--leave-subprocess")
         assert r.returncode == 1
         assert r.processed() == ["item0", "item2"]
         assert "1 manifest items failed" in r.stdout

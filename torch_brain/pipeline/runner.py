@@ -167,8 +167,6 @@ def _supervise_worker(
 
         try:
             if is_new_worker:
-                # Don't pass this to `Process()`: if it's large and the worker dies before
-                # reading it, `start()` hangs.
                 conn.send_bytes(init_data)
             conn.send(i)
             # Block until work `i` is done or the worker dies.
