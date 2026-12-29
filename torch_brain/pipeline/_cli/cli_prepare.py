@@ -212,7 +212,7 @@ def prepare(
                 )
             uv_prefix_command.extend(["--python", python_version])
         else:
-            # Without --python, uv picks an interpreter from VIRTUAL_ENV or PATH
+            # Else uv may pick a different interpreter than the one running brainsets
             uv_prefix_command.extend(["--python", sys.executable])
 
         deps = inline_md.get("dependencies", [])

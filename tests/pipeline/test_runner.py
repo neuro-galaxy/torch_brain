@@ -145,7 +145,7 @@ def test_dirs_from_config(tmp_path):
 def test_env_not_on_path(tmp_path):
     # e.g. `.venv/bin/brainsets prepare ...` without activating the venv
     r = run_prepare(tmp_path, "-s", "item1", env_on_path=False)
-    assert r.returncode == 0, r.stderr
+    assert r.returncode == 0, r.stdout + r.stderr
     assert r.processed() == ["item1"]
 
 
