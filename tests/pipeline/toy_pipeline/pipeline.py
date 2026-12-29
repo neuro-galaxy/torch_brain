@@ -22,6 +22,8 @@ parser = ArgumentParser()
 parser.add_argument("--n", type=int, default=3)
 parser.add_argument("--fail", nargs="*", default=[])  # ids whose process() raises
 parser.add_argument("--kill", nargs="*", default=[])  # ids that kill their worker
+# Killed workers leave behind a subprocess, which only exits once item2 is processed
+parser.add_argument("--leave-subprocess", action="store_true")
 # Simulates `kill <runner pid>`, many times in a row: items send this signal (e.g.
 # SIGTERM) to the runner only
 parser.add_argument("--signal-runner")
@@ -59,6 +61,10 @@ class Pipeline(BrainsetPipeline):
         logging.info(f"log from {id}")
         subprocess.run(["echo", f"subprocess of {id}"], check=True)
         if id in self.args.kill:
+            if self.args.leave_subprocess:
+                item2_path = self.processed_dir / "item2.h5"
+                # Unlike `subprocess`, `os.system` lets it inherit the worker's pipes
+                os.system(f"while [ ! -e '{item2_path}' ]; do sleep 0.1; done &")
             os.kill(os.getpid(), signal.SIGKILL)
         if self.args.signal_runner:
             runner_pid = os.getppid()
