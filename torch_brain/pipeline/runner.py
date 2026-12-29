@@ -255,7 +255,6 @@ def run_parallel(
                 while pending:
                     for process in mp.active_children():
                         process.kill()
-                    # Retry after a timeout: a thread may have just started a worker
                     _, pending = wait(pending, timeout=0.1)
                 raise
 
