@@ -227,6 +227,69 @@ class TestConfigCommand:
             assert f"Raw data dir: {raw_dir}" in result.output
             assert f"Processed data dir: {processed_dir}" in result.output
 
+    @pytest.fixture
+    def saved_config(self):
+        """Capture the saved config, without touching the real config file."""
+        saved = {}
+
+        def _save(cfg):
+            saved.update(cfg)
+            return CONFIG_FILE
+
+        mod = "torch_brain.pipeline._cli.cli_config"
+        with (
+            patch(f"{mod}.load_config", return_value=None),
+            patch(f"{mod}.save_config", side_effect=_save),
+        ):
+            yield saved
+
+    def test_config_set_data_dir(self, tmp_path, saved_config):
+        """Test `brainsets config set --data-dir ...`."""
+        data_dir = tmp_path / "data"
+        result = CliRunner().invoke(cli, ["config", "set", "--data-dir", str(data_dir)])
+        assert result.exit_code == 0, f"CLI failed with: {result.output}"
+        assert saved_config == {
+            "raw_dir": str(data_dir / "raw"),
+            "processed_dir": str(data_dir / "processed"),
+        }
+        assert (data_dir / "raw").is_dir()
+        assert (data_dir / "processed").is_dir()
+
+    @pytest.mark.parametrize("other", ["--raw-dir", "--processed-dir"])
+    def test_config_set_data_dir_is_exclusive(self, tmp_path, saved_config, other):
+        """Test that --data-dir can't be combined with the other options."""
+        data_dir = tmp_path / "data"
+        result = CliRunner().invoke(
+            cli,
+            ["config", "set", "--data-dir", str(data_dir), other, str(tmp_path / "x")],
+        )
+        assert result.exit_code == 2
+        assert "--data-dir cannot be combined" in result.output
+        assert saved_config == {}
+        assert not data_dir.exists()
+
+    @pytest.mark.parametrize(
+        "given, missing", [("raw", "processed"), ("processed", "raw")]
+    )
+    def test_config_set_prompts_only_for_missing(
+        self, tmp_path, saved_config, given, missing
+    ):
+        """Test that a directory given as an option is kept and not prompted for."""
+        with patch(
+            "torch_brain.pipeline._cli.cli_config.prompt",
+            return_value=str(tmp_path / "prompted"),
+        ) as mock_prompt:
+            result = CliRunner().invoke(
+                cli, ["config", "set", f"--{given}-dir", str(tmp_path / "given")]
+            )
+        assert result.exit_code == 0, f"CLI failed with: {result.output}"
+        mock_prompt.assert_called_once()
+        assert missing in mock_prompt.call_args.args[0]
+        assert saved_config == {
+            f"{given}_dir": str(tmp_path / "given"),
+            f"{missing}_dir": str(tmp_path / "prompted"),
+        }
+
 
 class TestPrepareCommand:
     """Tests for the 'brainsets prepare' command."""
