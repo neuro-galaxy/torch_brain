@@ -161,9 +161,7 @@ def _supervise_worker(
 
         try:
             conn.send(i)
-            # Block until work `i` is done or the worker dies. We can't rely on the pipe
-            # closing (or `worker.sentinel`) to notice a death: the worker's subprocesses
-            # can inherit both and keep them open.
+            # Block until work `i` is done or the worker dies.
             while not conn.poll(timeout=0.1):
                 if not worker.is_alive() and not conn.poll():
                     raise EOFError
