@@ -226,3 +226,10 @@ class TestParallel:
         assert r.processed() == []
         assert "worker process died" not in r.stdout
         assert "manifest items failed" not in r.stdout
+
+    def test_worker_killed_during_startup(self, tmp_path):
+        # Only the item meant for that worker should fail
+        r = run_prepare(tmp_path, "-c", "1", "--kill-starting-worker")
+        assert r.returncode == 1
+        assert r.processed() == ["item1", "item2"]
+        assert "1 manifest items failed" in r.stdout

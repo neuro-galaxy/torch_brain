@@ -6,6 +6,7 @@ file under ``<raw_dir>/_events/``, so tests can see what ran in which process.
 
 import json
 import logging
+import multiprocessing.util
 import os
 import signal
 import subprocess
@@ -24,6 +25,8 @@ parser.add_argument("--fail", nargs="*", default=[])  # ids whose process() rais
 parser.add_argument("--kill", nargs="*", default=[])  # ids that kill their worker
 # Killed workers leave behind a subprocess, which only exits once item2 is processed
 parser.add_argument("--leave-subprocess", action="store_true")
+# Kill the first worker as soon as it is spawned, i.e. before it reads the manifest
+parser.add_argument("--kill-starting-worker", action="store_true")
 # Simulates `kill <runner pid>`, many times in a row: items send this signal (e.g.
 # SIGTERM) to the runner only
 parser.add_argument("--signal-runner")
@@ -38,6 +41,21 @@ def record(raw_dir, stage, id=None):
     (events_dir / f"{time.time_ns()}-{os.getpid()}.json").write_text(json.dumps(event))
 
 
+def kill_starting_worker():
+    spawn = multiprocessing.util.spawnv_passfds
+    num_spawned = 0
+
+    def spawn_and_kill(path, args, fds):
+        nonlocal num_spawned
+        pid = spawn(path, args, fds)
+        num_spawned += "--multiprocessing-fork" in args
+        if num_spawned == 2:  # the first one is the status manager
+            os.kill(pid, signal.SIGKILL)
+        return pid
+
+    multiprocessing.util.spawnv_passfds = spawn_and_kill
+
+
 class Pipeline(BrainsetPipeline):
     brainset_id = "toy"
     parser = parser
@@ -46,7 +64,12 @@ class Pipeline(BrainsetPipeline):
     def get_manifest(cls, raw_dir, args):
         record(raw_dir, "manifest")
         ids = [f"item{i}" for i in range(args.n)]
-        return pd.DataFrame({"id": ids}).set_index("id")
+        manifest = pd.DataFrame({"id": ids}).set_index("id")
+        if args.kill_starting_worker:
+            kill_starting_worker()
+            # Too large for the buffer of a pipe, so sending it needs a live reader
+            manifest["blob"] = "x" * 1_000_000
+        return manifest
 
     def download(self, item):
         record(self.raw_dir, "download", item.Index)

@@ -20,6 +20,7 @@ With ``--single``, the item is run directly in the runner process instead.
 
 import multiprocessing as mp
 import os
+import pickle
 import queue
 import signal
 import sys
@@ -82,26 +83,24 @@ def generate_status_table(status_dict: dict[Any, str]) -> str:
 def _run_worker(
     conn: Connection,
     pipeline_file: Path,
-    manifest: pd.DataFrame,
     statuses: MutableMapping[Any, str],
-    kwargs: dict[str, Any],
 ):
     """Run the items requested by the supervisor thread, until it closes ``conn``.
 
     Meant to be run in a separate process. It has a pipe to talk with the supervisor
-    thread. The supervisor sends it the item index to work on next, and it sends back
-    ``None`` to the supervisor when it's done with that item.
+    thread. The supervisor first sends it the pickled manifest and constructor arguments.
+    Then it sends the item index to work on next, and the worker sends back ``None`` when
+    it's done with that item.
 
     Args:
         conn: A pipe to talk with the supervisor thread.
         pipeline_file: Path to the ``pipeline.py`` file.
-        manifest: Manifest returned by the pipeline's ``get_manifest()``.
         statuses: Status of each item by its id, shared between all processes.
-        kwargs: Arguments for the pipeline's constructor.
     """
     # Die on Ctrl-C right away without a trace print to keep console clean.
     signal.signal(signal.SIGINT, signal.SIG_DFL)
 
+    manifest, kwargs = pickle.loads(conn.recv_bytes())
     pipeline = import_pipeline_cls_from_file(pipeline_file)(**kwargs)
     pipeline._statuses = statuses
     items = list(manifest.itertuples())
@@ -122,9 +121,8 @@ def _supervise_worker(
     is_stopping: Callable[[], bool],
     console: Console,
     pipeline_file: Path,
-    manifest: pd.DataFrame,
+    init_data: bytes,
     statuses: MutableMapping[Any, str],
-    kwargs: dict[str, Any],
 ):
     """Run items from ``work`` on one worker process at a time, until none are left.
 
@@ -137,9 +135,9 @@ def _supervise_worker(
         is_stopping: Once it returns ``True``, no more items are started.
         console: Where to print why a worker failed.
         pipeline_file: Path to the ``pipeline.py`` file.
-        manifest: Manifest returned by the pipeline's ``get_manifest()``.
+        init_data: Pickled ``(manifest, kwargs)``, where ``kwargs`` are the arguments for
+            the pipeline's constructor. Sent to each new worker.
         statuses: Status of each item by its id, shared between all processes.
-        kwargs: Arguments for the pipeline's constructor.
     """
     ctx = mp.get_context("spawn")
     worker = None
@@ -150,16 +148,21 @@ def _supervise_worker(
         except queue.Empty:
             break
 
-        if worker is None:
+        is_new_worker = worker is None
+        if is_new_worker:
             conn, worker_conn = ctx.Pipe()
             worker = ctx.Process(
                 target=_run_worker,
-                args=(worker_conn, pipeline_file, manifest, statuses, kwargs),
+                args=(worker_conn, pipeline_file, statuses),
             )
             worker.start()
             worker_conn.close()  # else we won't notice when the worker dies
 
         try:
+            if is_new_worker:
+                # Don't pass this to `Process()`: if it's large and the worker dies before
+                # reading it, `start()` hangs.
+                conn.send_bytes(init_data)
             conn.send(i)
             # Block until work `i` is done or the worker dies.
             while not conn.poll(timeout=0.1):
@@ -208,6 +211,9 @@ def run_parallel(
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, stop)
 
+    # Pickle before starting any workers, so that a failure here can't leave them waiting.
+    init_data = pickle.dumps((manifest, kwargs))
+
     work = queue.SimpleQueue()
     for item in enumerate(manifest.index):
         work.put(item)
@@ -232,9 +238,8 @@ def run_parallel(
                             lambda: stopping,
                             console,
                             pipeline_file,
-                            manifest,
+                            init_data,
                             statuses,
-                            kwargs,
                         )
                     )
 
