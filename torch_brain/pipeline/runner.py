@@ -221,21 +221,23 @@ def run_parallel(
             ThreadPoolExecutor(max_workers=cores) as threads,
             Live(console=console, refresh_per_second=10) as live,
         ):
-            pending = {
-                threads.submit(
-                    _supervise_worker,
-                    work,
-                    stop,
-                    console,
-                    pipeline_file,
-                    manifest,
-                    statuses,
-                    kwargs,
-                )
-                for _ in range(cores)
-            }
+            pending = set()
 
             try:
+                for _ in range(cores):
+                    pending.add(
+                        threads.submit(
+                            _supervise_worker,
+                            work,
+                            stop,
+                            console,
+                            pipeline_file,
+                            manifest,
+                            statuses,
+                            kwargs,
+                        )
+                    )
+
                 while pending:
                     done, pending = wait(pending, timeout=0.1)
 
@@ -250,7 +252,7 @@ def run_parallel(
 
             except BaseException:
                 # Possible exception sources: (1) KeyboardInterrupt above, (2) crash in a
-                # supervisor thread, (3) crash in the status manager.
+                # supervisor thread, or failure to start one, (3) crash in the status manager.
                 stop.set()
                 while pending:
                     for process in mp.active_children():
