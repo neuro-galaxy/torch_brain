@@ -533,11 +533,9 @@ class Data:
             path: Destination file path
             atomic: If :obj:`True`, write the data to a temporary file in the
                 same directory and then rename it to ``path``. If the save fails,
-                any existing file at ``path`` is left untouched. Atomic saves need
-                write access to the directory. Overwriting keeps the file's
-                permission bits, but not its owner, group, ACLs or hard links.
-                If :obj:`False`, write directly to ``path``. A failed save can
-                then destroy the existing file. Defaults to :obj:`True`.
+                any existing file at ``path`` is left untouched. If :obj:`False`,
+                write directly to ``path``. A failed save can then destroy the
+                existing file. Defaults to :obj:`True`.
 
         Example
 
