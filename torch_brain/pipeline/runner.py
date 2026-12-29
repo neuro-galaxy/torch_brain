@@ -1,3 +1,22 @@
+"""Script that runs a pipeline on its manifest. Called by ``brainsets prepare``.
+
+Implementation of parallel processing over ``cores`` worker processes::
+
+    runner process
+    ├─ main thread: shows progress, handles signals, cleans up
+    ├─ thread 1 ──► worker process: item0, item3, item5, ...
+    ├─ thread 2 ──► worker process: item1 (dies) ──► new worker process: item4, ...
+    └─ thread 3 ──► worker process: item2, item6, ...
+
+- Main thread launches worker-manager threads.
+- Each worker-manager thread manages one worker process at a time, giving it work items from
+  a queue shared by all threads.
+- On Ctrl-C, or unexpected errors: main thread tells the worker-manager threads to ``stop``,
+  and kills the workers.
+
+With ``--single``, the item is run directly in the runner process instead.
+"""
+
 import multiprocessing as mp
 import os
 import queue
@@ -6,6 +25,7 @@ import sys
 import threading
 from argparse import ArgumentParser
 from collections import defaultdict
+from collections.abc import Callable, MutableMapping
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor, wait
 from pathlib import Path
 from typing import Any
@@ -58,17 +78,79 @@ def generate_status_table(status_dict: dict[Any, str]) -> str:
     return ans
 
 
-def _init_worker(pipeline_file, manifest, statuses, kwargs):
+def _init_worker(
+    pipeline_file: Path,
+    manifest: pd.DataFrame,
+    statuses: MutableMapping[Any, str],
+    kwargs: dict[str, Any],
+):
+    """Set up a worker process: create its pipeline, reused for all its items.
+
+    Args:
+        pipeline_file: Path to the ``pipeline.py`` file.
+        manifest: Manifest returned by the pipeline's ``get_manifest()``.
+        statuses: Status of each item by its id, shared between all processes.
+        kwargs: Arguments for the pipeline's constructor.
+    """
     # Die on Ctrl-C right away, rather than report it as a failed item
     signal.signal(signal.SIGINT, signal.SIG_DFL)
+
     global _pipeline, _items
     _pipeline = import_pipeline_cls_from_file(pipeline_file)(**kwargs)
     _pipeline._statuses = statuses
     _items = list(manifest.itertuples())
 
 
-def _run_item(i):
+def _run_item(i: int):
+    """Download and process one manifest item. Runs in a worker process.
+
+    Args:
+        i: Row number of the item in the manifest.
+    """
     _pipeline._run_item_on_parallel_worker(_items[i])
+
+
+def _worker_manager_thread(
+    work: queue.SimpleQueue[tuple[int, Any]],
+    stop: threading.Event,
+    statuses: MutableMapping[Any, str],
+    start_worker: Callable[[], ProcessPoolExecutor],
+    console: Console,
+):
+    """Run items from ``work`` on one worker process at a time, until none are left.
+
+    - Runs in a thread of the main process.
+    - A worker (process) is reused for many items and is only replaced if it dies.
+    - If the worker dies, its item is marked as ``FAILED`` and a new worker takes over.
+
+    Args:
+        work: Items left to run, as (row number, id) pairs. Shared by all threads.
+        stop: When set, no more items are started.
+        statuses: Status of each item by its id, shared between all processes.
+        start_worker: Returns a new pool with a single worker process.
+        console: Where to print why a worker failed.
+    """
+    worker = start_worker()
+
+    while not stop.is_set():
+        try:
+            i, id = work.get_nowait()
+        except queue.Empty:
+            break
+
+        try:
+            worker.submit(_run_item, i).result()
+        except BaseException as e:  # includes a worker's SystemExit
+            if stop.is_set():
+                break
+
+            statuses[id] = "FAILED"
+            console.print(f"{id}: {e!r}", markup=False)
+
+            worker.shutdown()
+            worker = start_worker()
+
+    worker.shutdown()
 
 
 def run_parallel(
@@ -87,55 +169,67 @@ def run_parallel(
     """
     # Workers inherit this. Else each one starts a thread per CPU core
     os.environ.setdefault("OMP_NUM_THREADS", "1")
-    ctx = mp.get_context("spawn")
-    console = Console()
+
+    interrupted = threading.Event()
     stop = threading.Event()
-    # Only set a flag: raising here could interrupt the cleanup and leave workers running
+
+    def on_signal(*_):
+        # Don't raise here: it could interrupt the cleanup and leave workers running
+        interrupted.set()
+        stop.set()
+
     for sig in (signal.SIGINT, signal.SIGTERM):
-        signal.signal(sig, lambda *_: stop.set())
+        signal.signal(sig, on_signal)
+
     work = queue.SimpleQueue()
     for item in enumerate(manifest.index):
         work.put(item)
 
-    def drain_work():
-        # One process per thread, so that a worker dying (e.g. OOM) only fails
-        # the item it was running.
-        while not (stop.is_set() or work.empty()):
-            with ProcessPoolExecutor(1, ctx, _init_worker, init_args) as pool:
-                while not stop.is_set():
-                    try:
-                        i, id = work.get_nowait()
-                    except queue.Empty:
-                        return
-                    try:
-                        pool.submit(_run_item, i).result()
-                    except BaseException as e:  # includes a worker's SystemExit
-                        if stop.is_set():
-                            return
-                        statuses[id] = "FAILED"
-                        console.print(f"{id}: {e!r}", markup=False)
-                        break
+    ctx = mp.get_context("spawn")
+    console = Console()
 
     with ctx.Manager() as manager:
         statuses = manager.dict()
-        init_args = (pipeline_file, manifest, statuses, kwargs)
+
+        def start_worker():
+            return ProcessPoolExecutor(
+                max_workers=1,
+                mp_context=ctx,
+                initializer=_init_worker,
+                initargs=(pipeline_file, manifest, statuses, kwargs),
+            )
+
         with (
-            ThreadPoolExecutor(cores) as threads,
+            ThreadPoolExecutor(max_workers=cores) as threads,
             Live(console=console, refresh_per_second=10) as live,
         ):
-            pending = set()
+            pending = {
+                threads.submit(
+                    _worker_manager_thread, work, stop, statuses, start_worker, console
+                )
+                for _ in range(cores)
+            }
+
             try:
-                for _ in range(cores):
-                    pending.add(threads.submit(drain_work))
                 while pending:
                     done, pending = wait(pending, timeout=0.1)
-                    if stop.is_set():
+
+                    if interrupted.is_set():
                         raise KeyboardInterrupt
+
+                    # Make main thread raise if worker_manager_threads raised.
                     for future in done:
-                        future.result()  # raises if the thread did
+                        future.result()
+
                     final = statuses.copy()
                     live.update(generate_status_table(final))
+
             except BaseException:
+                # Possible exception sources:
+                # - The KeyboardInterrupt above.
+                # - A crash in a thread.
+                # - A crash in the status manager.
+                # Kill the workers, else we would wait for their current items to finish
                 stop.set()
                 while wait(pending, timeout=0.1).not_done:
                     for process in mp.active_children():
@@ -146,6 +240,7 @@ def run_parallel(
     if num_failed:
         console.print(f"\n[bold red]{num_failed} manifest items failed[/]")
         return False
+
     console.print("\n[bold green]All manifest items processed[/]")
     return True
 
