@@ -130,11 +130,21 @@ class TestBinSpikes:
         binned = bin_spikes(spikes, 1, bin_size, num_bins=2, right=right)
         np.testing.assert_array_equal(binned[:, 0], expected)
 
+    @pytest.mark.parametrize(
+        "num_bins, expected", [(None, [1, 0]), (2, [1, 0]), (4, [1, 0, 1, 0])]
+    )
+    def test_bins_start_at_domain_start_by_default(self, num_bins, expected):
+        spikes = IrregularTimeSeries(
+            timestamps=[0.2, 2.2], unit_index=[0, 0], domain=Interval(0, 2.5)
+        )
+        binned = bin_spikes(spikes, 1, 1.0, num_bins=num_bins)
+        np.testing.assert_array_equal(binned[:, 0], expected)
+
     def test_num_bins_float32_bin_size(self):
         spikes = IrregularTimeSeries(
             timestamps=np.arange(10) / 10, unit_index=[0] * 10, domain=Interval(0, 1)
         )
-        binned = bin_spikes(spikes, 1, np.float32(0.1), num_bins=10)
+        binned = bin_spikes(spikes, 1, np.float32(0.1), num_bins=10, right=True)
         np.testing.assert_array_equal(binned[:, 0], np.ones(10))
 
     def test_bin_data(self):
@@ -332,6 +342,33 @@ class TestBinSpikesTransform:
 
         np.testing.assert_array_equal(
             data_t.spikes_binned.binned_counts, expected_binned
+        )
+
+    @pytest.mark.parametrize(
+        "kwargs, expected, expected_start",
+        [
+            ({}, [2, 1], 10.0),
+            ({"right": True}, [2, 1], 10.5),
+            ({"num_bins": 4}, [2, 1, 1, 0], 10.0),
+            ({"num_bins": 4, "right": True}, [0, 1, 2, 1], 8.5),
+            ({"num_bins": 1, "right": True}, [1], 11.5),
+        ],
+    )
+    def test_binning_transform_bin_times(self, kwargs, expected, expected_start):
+        data = Data(
+            spikes=IrregularTimeSeries(
+                timestamps=[10.2, 10.7, 11.2, 12.2],
+                unit_index=[0] * 4,
+                domain=Interval(10, 12.5),
+            ),
+            units=ArrayDict(id=np.array(["unit_a"])),
+            domain=Interval(10, 12.5),
+        )
+        binned = BinSpikes(bin_size=1.0, **kwargs)(data).spikes_binned
+
+        np.testing.assert_array_equal(binned.binned_counts[:, 0], expected)
+        np.testing.assert_allclose(
+            binned.timestamps, expected_start + np.arange(len(expected))
         )
 
     def test_binning_transform_custom_attr_names(self, simple_spikes_data):

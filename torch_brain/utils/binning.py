@@ -12,7 +12,7 @@ def bin_spikes(
     *,
     max_spikes: int | None = None,
     num_bins: int | None = None,
-    right: bool = True,
+    right: bool = False,
     eps: float = 1e-3,
     dtype: np.dtype = np.int32,
 ) -> np.ndarray:
@@ -43,7 +43,8 @@ def bin_spikes(
             overlaps the domain. If ``None``, return only the full bins that fit in
             the domain.
         right: Decide which side gets truncated when duration is not
-            a multiple of ``bin_size``. If ``True``, excess spikes are truncated from the left edge.
+            a multiple of ``bin_size``. If ``True``, excess spikes are truncated from the left
+            edge, otherwise from the right edge. (default ``False``)
         eps: Small numerical margin used when inferring the number of bins.
         dtype: Data type of the output binned array. (default ``np.int32``)
 
