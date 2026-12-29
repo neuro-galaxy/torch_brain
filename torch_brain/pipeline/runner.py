@@ -89,17 +89,18 @@ def _run_worker(
 ):
     """Run the items requested by the supervisor thread, until it closes ``conn``.
 
-    This is all that a worker process does. One pipeline object is used for all items.
+    Meant to be run in a separate process. It has a pipe to talk with the supervisor
+    thread. The supervisor sends it the item index to work on next, and it sends back
+    ``None`` to the supervisor when it's done with that item.
 
     Args:
-        conn: Connection to the supervisor thread. Receives the row number of each item
-            to run, and sends ``None`` back when the item is finished.
+        conn: A pipe to talk with the supervisor thread.
         pipeline_file: Path to the ``pipeline.py`` file.
         manifest: Manifest returned by the pipeline's ``get_manifest()``.
         statuses: Status of each item by its id, shared between all processes.
         kwargs: Arguments for the pipeline's constructor.
     """
-    # Die on Ctrl-C right away, rather than report it as a failed item
+    # Die on Ctrl-C right away without a trace print to keep console clean.
     signal.signal(signal.SIGINT, signal.SIG_DFL)
 
     pipeline = import_pipeline_cls_from_file(pipeline_file)(**kwargs)
@@ -113,6 +114,7 @@ def _run_worker(
             break
 
         pipeline._run_item_on_parallel_worker(items[i])
+        # Tell the supervisor you're done with this item.
         conn.send(None)
 
 
@@ -162,9 +164,9 @@ def _supervise_worker(
             conn.send(i)
             conn.recv()  # block until work `i` is done.
         except (EOFError, OSError):  # the worker died.
-            if stop.is_set():
+            if stop.is_set():  # we're shutting down, not a real failure
                 break
-
+            conn.close()
             worker.join()
             statuses[id] = "FAILED"
             console.print(
@@ -191,7 +193,8 @@ def run_parallel(
     Returns:
         ``True`` if all items succeeded, ``False`` if any failed.
     """
-    # Workers inherit this. Else each one starts a thread per CPU core
+    # Else each worker starts a thread per CPU core. Workers inherit this. Setting it in
+    # the worker itself would be too late: NumPy reads it on import
     os.environ.setdefault("OMP_NUM_THREADS", "1")
 
     interrupted = threading.Event()
@@ -211,8 +214,8 @@ def run_parallel(
 
     console = Console()
 
-    with mp.get_context("spawn").Manager() as manager:
-        statuses = manager.dict()
+    with mp.get_context("spawn").Manager() as status_manager:
+        statuses = status_manager.dict()
 
         with (
             ThreadPoolExecutor(max_workers=cores) as threads,
@@ -243,23 +246,22 @@ def run_parallel(
                     for future in done:
                         future.result()
 
-                    final = statuses.copy()
-                    live.update(generate_status_table(final))
+                    live.update(generate_status_table(statuses.copy()))
 
             except BaseException:
-                # Possible exception sources:
-                # - The KeyboardInterrupt above.
-                # - A crash in a supervisor thread.
-                # - A crash in the status manager.
-                #
-                # Kill the workers, else we would wait for their current items to finish
+                # Possible exception sources: (1) KeyboardInterrupt above, (2) crash in a
+                # supervisor thread, (3) crash in the status manager.
                 stop.set()
-                while wait(pending, timeout=0.1).not_done:
+                while pending:
                     for process in mp.active_children():
                         process.kill()
+                    # Retry after a timeout: a thread may have just started a worker
+                    _, pending = wait(pending, timeout=0.1)
                 raise
 
-    num_failed = len(manifest) - sum(s == "DONE" for s in final.values())
+        final_statuses = statuses.copy()
+
+    num_failed = len(manifest) - sum(s == "DONE" for s in final_statuses.values())
     if num_failed:
         console.print(f"\n[bold red]{num_failed} manifest items failed[/]")
         return False
