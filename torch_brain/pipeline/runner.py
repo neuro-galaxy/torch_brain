@@ -90,6 +90,9 @@ def run_parallel(
     ctx = mp.get_context("spawn")
     console = Console()
     stop = threading.Event()
+    # Only set a flag: raising here could interrupt the cleanup and leave workers running
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        signal.signal(sig, lambda *_: stop.set())
     work = queue.SimpleQueue()
     for item in enumerate(manifest.index):
         work.put(item)
@@ -114,8 +117,6 @@ def run_parallel(
                         break
 
     with ctx.Manager() as manager:
-        # Clean up on `kill` like on Ctrl-C. Else the workers would outlive us
-        signal.signal(signal.SIGTERM, signal.default_int_handler)
         statuses = manager.dict()
         init_args = (pipeline_file, manifest, statuses, kwargs)
         with (
@@ -128,6 +129,8 @@ def run_parallel(
                     pending.add(threads.submit(drain_work))
                 while pending:
                     done, pending = wait(pending, timeout=0.1)
+                    if stop.is_set():
+                        raise KeyboardInterrupt
                     for future in done:
                         future.result()  # raises if the thread did
                     final = statuses.copy()

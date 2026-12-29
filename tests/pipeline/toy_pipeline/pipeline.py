@@ -59,7 +59,10 @@ class Pipeline(BrainsetPipeline):
         if id in self.args.kill:
             os.kill(os.getpid(), signal.SIGKILL)
         if self.args.signal_runner:
-            os.kill(os.getppid(), signal.Signals[self.args.signal_runner])
+            runner_pid = os.getppid()
+            for _ in range(2):  # the second one arrives during the runner's cleanup
+                os.kill(runner_pid, signal.Signals[self.args.signal_runner])
+                time.sleep(0.05)
             time.sleep(60)  # the runner should kill us before this ends
         if id in self.args.fail:
             raise RuntimeError(f"boom {id}")
