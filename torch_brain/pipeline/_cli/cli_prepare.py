@@ -187,7 +187,7 @@ def prepare(
         # We need to create an isolated environment for the pipeline to ensure
         # that the pipeline runs with the correct dependencies and Python version.
 
-        # The uv installed with torch_brain; the one on PATH may be missing or too old
+        # Not the uv on PATH, which may be missing or a different version
         uv_prefix_command = [
             find_uv_bin(),
             "run",
@@ -211,6 +211,9 @@ def prepare(
                     "Only a single version (e.g., '3.10') is allowed, not a range."
                 )
             uv_prefix_command.extend(["--python", python_version])
+        else:
+            # Without --python, uv picks an interpreter from VIRTUAL_ENV or PATH
+            uv_prefix_command.extend(["--python", sys.executable])
 
         deps = inline_md.get("dependencies", [])
 

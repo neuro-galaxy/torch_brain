@@ -58,9 +58,10 @@ def run_prepare(tmp_dir, *args, dir_flags=True, env_on_path=True) -> RunResult:
         dir_flags: If ``False``, ``--raw-dir`` and ``--processed-dir`` are left
             out, so the CLI reads them from ``tmp_dir/home/.brainsets.yaml``.
             Default: ``True``.
-        env_on_path: If ``False``, the environment's scripts dir is removed from
-            ``PATH``, as when ``brainsets`` is called by path without activating
-            its environment. Default: ``True``.
+        env_on_path: If ``False``, ``PATH`` is an empty directory, so nothing
+            (including the environment's scripts) can be found on it, as when
+            ``brainsets`` is called by path without activating its environment.
+            Default: ``True``.
 
     Returns:
         The exit code, captured output and data dirs of the run.
@@ -73,9 +74,9 @@ def run_prepare(tmp_dir, *args, dir_flags=True, env_on_path=True) -> RunResult:
     env = {**os.environ, "HOME": str(home)}
     env.pop("XDG_CONFIG_HOME", None)  # else the CLI's state dir ignores HOME
     if not env_on_path:
-        scripts = BRAINSETS.parent.resolve()
-        path = env.get("PATH", "").split(os.pathsep)
-        env["PATH"] = os.pathsep.join(p for p in path if Path(p).resolve() != scripts)
+        empty_bin = tmp_dir / "empty_bin"
+        empty_bin.mkdir()
+        env["PATH"] = str(empty_bin)
 
     dirs = [f"--raw-dir={tmp_dir / 'raw'}", f"--processed-dir={tmp_dir / 'processed'}"]
     command = [
