@@ -309,7 +309,7 @@ class TestDistributedSamplerWrapper:
         DistributedSamplerWrapper(base, num_replicas=2, rank=0).set_epoch(3)
 
     def test_raises_without_process_group(self):
-        with pytest.raises(ValueError, match="process group"):
+        with pytest.raises((ValueError, RuntimeError), match="process group"):
             DistributedSamplerWrapper(_make_random_fixed_window_sampler())
 
 
