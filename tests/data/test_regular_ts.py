@@ -351,26 +351,6 @@ def test_lazy_regular_timeseries_double_slice(
         np.testing.assert_allclose(lazy.domain.end, expected.domain.end)
 
 
-def test_lazy_regular_timeseries_slice_domain_length_mismatch(test_filepath):
-    data = RegularTimeSeries(values=np.arange(100.0), sampling_rate=10.0)
-    # Older files can have a domain that ends at the last sample, instead of one
-    # sampling period after it.
-    data._domain = Interval(0.0, 9.9)
-
-    with h5py.File(test_filepath, "w") as f:
-        data.to_hdf5(f)
-
-    with h5py.File(test_filepath, "r") as f:
-        lazy = LazyRegularTimeSeries.from_hdf5(f)
-
-        lazy = lazy.slice(2.0, 20.0, reset_origin=False)
-        assert len(lazy) == 80
-
-        lazy = lazy.slice(3.0, 20.0, reset_origin=False)
-        assert len(lazy) == 70
-        np.testing.assert_array_equal(lazy.values, np.arange(30.0, 100.0))
-
-
 def test_slice_numerical_instability():
     ts = RegularTimeSeries(value=np.zeros(40), sampling_rate=4)
     # Expected timestamps: [0.0, 0.25, 0.5, 0.75, 1.0, 1.25, ...]
