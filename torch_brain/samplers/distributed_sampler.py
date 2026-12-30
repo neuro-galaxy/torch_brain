@@ -97,9 +97,11 @@ class DistributedSamplerWrapper(torch.utils.data.DistributedSampler):
         # Must stay a generator: DataLoader can call iter() more than once per epoch,
         # and each pass over the wrapped sampler can advance its epoch
         samples = list(self.sampler)
+        stop = None
         if self.drop_last:
-            samples = samples[: len(samples) // self.num_replicas * self.num_replicas]
-        yield from samples[self.rank :: self.num_replicas]
+            stop = len(samples) // self.num_replicas * self.num_replicas
+        samples = samples[self.rank : stop : self.num_replicas]
+        yield from samples
 
     def set_epoch(self, epoch: int) -> None:
         r"""Calls ``set_epoch`` on the wrapped sampler, if it has one.
