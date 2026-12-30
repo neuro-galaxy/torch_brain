@@ -308,6 +308,10 @@ class TestDistributedSamplerWrapper:
         base = torch.utils.data.SequentialSampler(range(4))
         DistributedSamplerWrapper(base, num_replicas=2, rank=0).set_epoch(3)
 
+    def test_raises_without_process_group(self):
+        with pytest.raises(ValueError, match="process group"):
+            DistributedSamplerWrapper(_make_random_fixed_window_sampler())
+
 
 def test_distributed_evaluation_sampler_wrapper_is_deprecated():
     with pytest.warns(DeprecationWarning, match="Use `DistributedSamplerWrapper`"):
