@@ -438,7 +438,7 @@ def test_interval_select_by_mask_preserves_private_attrs():
 
     result = data.select_by_mask(np.array([True, False, True]))
 
-    assert result.timekeys() == ["start", "end", "go_cue_time"]
+    assert result.timekeys() == ("start", "end", "go_cue_time")
     assert result._sorted is True
 
 
@@ -463,7 +463,7 @@ def test_lazy_interval_select_by_mask_preserves_private_attrs(test_filepath):
         result = data.select_by_mask(mask)
 
         assert result._sorted is True
-        assert result.timekeys() == ["start", "end", "go_cue_time"]
+        assert result.timekeys() == ("start", "end", "go_cue_time")
 
 
 def test_lazy_interval_select_by_mask_after_unresolved_slice(test_filepath):
@@ -1324,7 +1324,7 @@ def test_subdivide_empty_interval_preserves_attributes():
     assert "condition" in result.keys()
     assert len(result.trial_id) == 0
     assert len(result.condition) == 0
-    assert result.timekeys() == ["start", "end"]
+    assert result.timekeys() == ("start", "end")
 
 
 def test_subdivide_timekeys_preservation():
@@ -1344,6 +1344,65 @@ def test_subdivide_timekeys_preservation():
     np.testing.assert_allclose(result.end, expected_end)
     np.testing.assert_array_equal(result.go_cue_time, expected_go_cue_time)
     assert "go_cue_time" in result.timekeys()
+
+
+def test_interval_timekeys_are_tuple(test_filepath):
+    interval = Interval(
+        start=np.array([0.0, 2.0]),
+        end=np.array([1.0, 3.0]),
+        go_cue_time=np.array([0.5, 2.5]),
+        timekeys=["start", "end"],
+    )
+    assert interval.timekeys() == ("start", "end")
+
+    interval.register_timekey("go_cue_time")
+    assert interval.timekeys() == ("start", "end", "go_cue_time")
+
+    with h5py.File(test_filepath, "w") as f:
+        interval.to_hdf5(f)
+    with h5py.File(test_filepath, "r") as f:
+        lazy_interval = LazyInterval.from_hdf5(f)
+        assert lazy_interval.timekeys() == ("start", "end", "go_cue_time")
+
+    del interval.go_cue_time
+    assert interval.timekeys() == ("start", "end")
+
+
+def test_interval_slice_keeps_keys_as_tuple(test_filepath):
+    interval = Interval(
+        start=np.array([0.0, 2.0]),
+        end=np.array([1.0, 3.0]),
+        go_cue_time=np.array([0.5, 2.5]),
+        label=np.array(["left", "right"]),
+        timekeys=["start", "end", "go_cue_time"],
+    )
+    sliced = interval.slice(0.0, 1.5)
+    assert sliced.timekeys() == ("start", "end", "go_cue_time")
+
+    sliced.new_time = sliced.start.copy()
+    sliced.register_timekey("new_time")
+    assert sliced.timekeys() == ("start", "end", "go_cue_time", "new_time")
+    assert interval.timekeys() == ("start", "end", "go_cue_time")
+
+    with h5py.File(test_filepath, "w") as f:
+        interval.to_hdf5(f)
+
+    del interval
+
+    with h5py.File(test_filepath, "r") as f:
+        lazy_interval = LazyInterval.from_hdf5(f)
+        assert lazy_interval.timekeys() == ("start", "end", "go_cue_time")
+        assert lazy_interval._unicode_keys == ("label",)
+
+        sliced = lazy_interval.slice(0.0, 1.5)
+        assert isinstance(sliced, LazyInterval)
+        assert sliced.timekeys() == ("start", "end", "go_cue_time")
+        assert sliced._unicode_keys == ("label",)
+
+        sliced.new_time = sliced.start.copy()
+        sliced.register_timekey("new_time")
+        assert sliced.timekeys() == ("start", "end", "go_cue_time", "new_time")
+        assert lazy_interval.timekeys() == ("start", "end", "go_cue_time")
 
 
 class TestPointIntervals:

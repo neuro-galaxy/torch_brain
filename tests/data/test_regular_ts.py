@@ -482,6 +482,27 @@ def test_no_unicode_keys(test_filepath):
         LazyRegularTimeSeries.from_hdf5(f)
 
 
+def test_lazy_regular_timeseries_slice_keeps_unicode_keys_as_tuple(test_filepath):
+    data = RegularTimeSeries(
+        value=np.arange(4),
+        label=np.array(["a", "b", "c", "d"]),
+        sampling_rate=10,
+    )
+
+    with h5py.File(test_filepath, "w") as f:
+        data.to_hdf5(f)
+
+    del data
+
+    with h5py.File(test_filepath, "r") as f:
+        lazy_data = LazyRegularTimeSeries.from_hdf5(f)
+        assert lazy_data._unicode_keys == ("label",)
+
+        sliced = lazy_data.slice(0.0, 0.2)
+        assert isinstance(sliced, LazyRegularTimeSeries)
+        assert sliced._unicode_keys == ("label",)
+
+
 class TestFromGappyTimeseries:
     def test_basic(self):
         # 5 grid points at 100Hz, the 0.02s sample is missing.

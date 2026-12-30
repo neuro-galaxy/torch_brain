@@ -342,7 +342,7 @@ class LazyArrayDict(ArrayDict):
     """
 
     _lazy_ops: dict
-    _unicode_keys: list[str]
+    _unicode_keys: tuple[str, ...]
 
     def __init__(self, **kwargs):
         raise NotImplementedError(
@@ -471,7 +471,7 @@ class LazyArrayDict(ArrayDict):
         for key, value in file.items():
             obj.__dict__[key] = value
 
-        obj._unicode_keys = attrs["_unicode_keys"].astype(str).tolist()
+        obj._unicode_keys = tuple(attrs["_unicode_keys"].astype(str).tolist())
         obj._lazy_ops = {}
 
         return obj
