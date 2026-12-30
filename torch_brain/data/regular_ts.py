@@ -886,7 +886,9 @@ class LazyRegularTimeSeries(RegularTimeSeries):
             else:
                 out.__dict__[key] = self.__dict__[key][start_id:end_id].copy()
 
-        out._lazy_ops = self._lazy_ops.narrow_index(start_id, end_id)
+        # At extreme time offsets, float rounding can push indices past the end
+        n = len(self)
+        out._lazy_ops = self._lazy_ops.narrow_index(min(start_id, n), min(end_id, n))
 
         return out
 
