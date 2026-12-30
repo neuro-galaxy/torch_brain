@@ -1,4 +1,5 @@
 from .distributed_evaluation_sampler import DistributedEvaluationSamplerWrapper
+from .distributed_sampler import DistributedSamplerWrapper
 from .distributed_stitching_fixed_window import DistributedStitchingFixedWindowSampler
 from .random_fixed_window import RandomFixedWindowSampler
 from .sequential_fixed_window import SequentialFixedWindowSampler
@@ -8,6 +9,7 @@ __all__ = [
     "RandomFixedWindowSampler",
     "SequentialFixedWindowSampler",
     "TrialSampler",
+    "DistributedSamplerWrapper",
     "DistributedEvaluationSamplerWrapper",
     "DistributedStitchingFixedWindowSampler",
 ]
