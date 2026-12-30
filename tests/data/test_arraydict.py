@@ -147,7 +147,7 @@ def test_lazy_array_dict(test_filepath):
         np.testing.assert_array_equal(data.brain_region, np.array([b"PMd", b"PMd"]))
         assert len(data) == 2
 
-        np.testing.assert_array_equal(data._lazy_ops["mask"], mask)
+        np.testing.assert_array_equal(data._lazy_ops.mask, mask)
 
         # load another attribute
         unit_id = data.unit_id

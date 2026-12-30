@@ -8,6 +8,7 @@ import h5py
 import numpy as np
 import pandas as pd
 
+from ._lazy_ops import _LazyOps
 from .typing import ArrayLike
 from .utils import _check_hdf5_object, _size_repr, _validate_select_by_mask_input
 
@@ -341,7 +342,7 @@ class LazyArrayDict(ArrayDict):
         array as well as apply any outstanding masks.
     """
 
-    _lazy_ops: dict
+    _lazy_ops: _LazyOps
     _unicode_keys: list[str]
 
     def __init__(self, **kwargs):
@@ -360,8 +361,9 @@ class LazyArrayDict(ArrayDict):
                     return value.shape[0]
 
             # no array was loaded, check if there is a mask in _lazy_ops
-            if "mask" in self._lazy_ops:
-                return self._lazy_ops["mask"].sum()
+            first_dim = self._lazy_ops.maybe_first_dim()
+            if first_dim is not None:
+                return first_dim
 
             # otherwise nothing was loaded, return the first dim of the h5py dataset
             return self.__dict__[self.keys()[0]].shape[0]
@@ -378,10 +380,7 @@ class LazyArrayDict(ArrayDict):
                     raise ValueError(f"Cannot load {name} as the dataset is closed.")
 
                 # apply any mask, and return the numpy array
-                if "mask" in self._lazy_ops:
-                    out = out[self._lazy_ops["mask"]]
-                else:
-                    out = out[:]
+                out = self._lazy_ops.apply(out)
 
                 # if the array was originally unicode, convert it back to unicode
                 if name in self._unicode_keys:
@@ -432,12 +431,7 @@ class LazyArrayDict(ArrayDict):
                     "a np.ndarray, nor an h5py.Dataset"
                 )
 
-        # combine mask with any pre-existing lazy mask
-        if "mask" not in out._lazy_ops:
-            out._lazy_ops["mask"] = mask.copy()
-        else:
-            out._lazy_ops["mask"] = out._lazy_ops["mask"].copy()
-            out._lazy_ops["mask"][out._lazy_ops["mask"]] = mask
+        out._lazy_ops = self._lazy_ops.narrow_mask(mask)
 
         return out
 
@@ -472,6 +466,6 @@ class LazyArrayDict(ArrayDict):
             obj.__dict__[key] = value
 
         obj._unicode_keys = attrs["_unicode_keys"].astype(str).tolist()
-        obj._lazy_ops = {}
+        obj._lazy_ops = _LazyOps()
 
         return obj
