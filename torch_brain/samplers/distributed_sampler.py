@@ -17,6 +17,11 @@ class DistributedSamplerWrapper(torch.utils.data.DistributedSampler):
         The wrapped sampler must give the same samples in the same order on every rank.
         If it is random, set its :obj:`seed` to the same value on all ranks.
 
+    .. warning::
+        With ``drop_last=False``, some ranks may run more steps than others.
+        Any inter-rank communication during the evaluation loop can therefore
+        cause a deadlock.
+
     .. note::
         If you are using PyTorch Lightning or Hugging Face Accelerate, they split
         samples across ranks on their own, so you shouldn't need to use this wrapper.
