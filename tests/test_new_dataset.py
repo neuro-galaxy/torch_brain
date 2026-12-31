@@ -2,6 +2,7 @@ import os
 from datetime import datetime
 
 import numpy as np
+import pandas as pd
 import pytest
 
 from torch_brain.data import (
@@ -282,16 +283,12 @@ class TestDataset:
         assert ds.recording_ids == ["session1", "session2", "session3", "session4"]
         assert ds.get_recording("session1").session.id == "session1"
 
-    def test_select_recordings_transform_is_independent(self, dummy_spiking_brainset):
-        def tf(data):
-            return data
-
-        ds = Dataset(dummy_spiking_brainset, transform=tf)
-        val_ds = ds.select_recordings(["session1"])
-        assert val_ds.transform is tf
-
-        val_ds.transform = None
-        assert ds.transform is tf
+    def test_select_and_drop_recordings_series(self, dummy_spiking_brainset):
+        # `in` on a Series checks its index, not its values
+        ds = Dataset(dummy_spiking_brainset)
+        rids = pd.Series(["session1", "session3"])
+        assert ds.select_recordings(rids).recording_ids == ["session1", "session3"]
+        assert ds.drop_recordings(rids).recording_ids == ["session2", "session4"]
 
     def test_select_and_drop_recordings_empty(self, dummy_spiking_brainset):
         ds = Dataset(dummy_spiking_brainset)

@@ -91,14 +91,14 @@ class NestedDataset(Dataset):
         Raises:
             ValueError: If any of the ``recording_ids`` are not in this dataset.
         """
-        self._validate_recording_ids(recording_ids)
+        selected = self._validate_recording_ids(recording_ids)
         child_ids = defaultdict(list)
-        for rid in recording_ids:
+        for rid in selected:
             dataset_name, child_rid = rid.split(_SEPARATOR, 1)
             child_ids[dataset_name].append(child_rid)
 
         ds = copy.copy(self)
-        ds._recording_ids = sorted(set(recording_ids))
+        ds._recording_ids = sorted(selected)
         ds._datasets = {
             name: child.select_recordings(child_ids[name])
             for name, child in self.datasets.items()

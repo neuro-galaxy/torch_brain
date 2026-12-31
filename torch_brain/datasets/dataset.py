@@ -147,9 +147,9 @@ class Dataset(torch.utils.data.Dataset):
         Raises:
             ValueError: If any of the ``recording_ids`` are not in this dataset.
         """
-        self._validate_recording_ids(recording_ids)
+        selected = self._validate_recording_ids(recording_ids)
         ds = copy.copy(self)
-        ds._recording_ids = sorted(set(recording_ids))
+        ds._recording_ids = sorted(selected)
         if hasattr(self, "_data_objects"):
             ds._data_objects = {r: self._data_objects[r] for r in ds._recording_ids}
         else:
@@ -171,15 +171,17 @@ class Dataset(torch.utils.data.Dataset):
         Raises:
             ValueError: If any of the ``recording_ids`` are not in this dataset.
         """
-        self._validate_recording_ids(recording_ids)
+        dropped = self._validate_recording_ids(recording_ids)
         return self.select_recordings(
-            [r for r in self.recording_ids if r not in recording_ids]
+            [r for r in self.recording_ids if r not in dropped]
         )
 
-    def _validate_recording_ids(self, recording_ids: list[str]) -> None:
-        unknown = sorted(set(recording_ids) - set(self.recording_ids))
+    def _validate_recording_ids(self, recording_ids: list[str]) -> set[str]:
+        unique_ids = set(recording_ids)
+        unknown = sorted(unique_ids - set(self.recording_ids))
         if unknown:
             raise ValueError(f"Recordings not found in the dataset: {unknown}")
+        return unique_ids
 
     def get_recording(self, recording_id: str, _namespace: str = "") -> Data:
         """Get lazy-loaded :class:`torch_brain.data.Data` object for a recording.
