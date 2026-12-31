@@ -56,8 +56,15 @@ class PhysioNetMI2009(MultiChannelDatasetMixin, Dataset):
 
     **Splits**
 
-    All splits are across subjects, and contain the first 4 s of each imagined movement
-    trial (4 classes). Rest trials and real movements are not part of any split.
+    The splits are for the benchmark used in papers: classifying which of the 4 movements a
+    subject is imagining, on subjects not seen in training. With a ``split``, only the
+    imagined movement runs of its subjects are loaded, and the sampling intervals are the
+    first 4 s of each movement trial.
+
+    For anything else (e.g. real movements, or the eyes open/closed runs), leave ``split``
+    as ``None`` and choose your own ``recording_ids``.
+
+    These are the subjects in each split:
 
     .. list-table::
         :header-rows: 1
@@ -84,8 +91,8 @@ class PhysioNetMI2009(MultiChannelDatasetMixin, Dataset):
         recording_ids: List of recording IDs to load. Defaults to all recordings of
             ``split``. If both are given, these must be a part of ``split``.
         transform: Data transformation to apply.
-        split: One of ``"train"``, ``"valid"`` or ``"test"``. If ``None`` (default), the
-            dataset is not restricted to a split.
+        split: One of ``"train"``, ``"valid"`` or ``"test"``, see above. If ``None``
+            (default), all runs and trials are available.
         split_type: Which split definition to use, see above. Defaults to ``"cbramod"``.
         dirname: Subdirectory for the dataset. Defaults to ``"physionet_mi_2009"``.
 
