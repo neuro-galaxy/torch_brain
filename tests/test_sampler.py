@@ -5,6 +5,8 @@ import torch
 from torch_brain.data import Interval
 from torch_brain.datasets import DatasetIndex
 from torch_brain.samplers import (
+    DistributedEvaluationSamplerWrapper,
+    DistributedSamplerWrapper,
     RandomFixedWindowSampler,
     SequentialFixedWindowSampler,
     TrialSampler,
@@ -274,3 +276,52 @@ class TestSeedAndSetEpoch:
     def test_seed_and_generator_raises(self, make_sampler):
         with pytest.raises(ValueError, match="cannot both be set"):
             make_sampler(seed=42, generator=torch.Generator())
+
+
+class TestDistributedSamplerWrapper:
+    @pytest.mark.parametrize("world_size", [1, 2, 3])
+    @pytest.mark.parametrize("drop_last", [True, False])
+    def test_splits_samples_across_ranks(self, world_size, drop_last):
+        expected = list(_make_random_fixed_window_sampler(seed=42))
+        if drop_last:
+            expected = expected[: len(expected) // world_size * world_size]
+
+        for rank in range(world_size):
+            sampler = DistributedSamplerWrapper(
+                _make_random_fixed_window_sampler(seed=42),
+                world_size,
+                rank,
+                drop_last=drop_last,
+            )
+            samples = list(sampler)
+            assert samples == expected[rank::world_size]
+            assert len(sampler) == len(samples)
+
+    def test_set_epoch_is_forwarded(self):
+        base = _make_random_fixed_window_sampler(seed=42)
+        sampler = DistributedSamplerWrapper(
+            base, num_replicas=2, rank=0, drop_last=False
+        )
+        sampler.set_epoch(3)
+        iter(sampler)  # must not advance the epoch
+        samples = list(sampler)
+
+        base.set_epoch(3)
+        assert samples == list(base)[::2]
+
+    def test_set_epoch_when_wrapped_sampler_has_none(self):
+        base = torch.utils.data.SequentialSampler(range(4))
+        DistributedSamplerWrapper(
+            base, num_replicas=2, rank=0, drop_last=False
+        ).set_epoch(3)
+
+    def test_raises_without_process_group(self):
+        with pytest.raises((ValueError, RuntimeError), match="process group"):
+            DistributedSamplerWrapper(
+                _make_random_fixed_window_sampler(), drop_last=False
+            )
+
+
+def test_distributed_evaluation_sampler_wrapper_is_deprecated():
+    with pytest.warns(DeprecationWarning, match="Use `DistributedSamplerWrapper`"):
+        DistributedEvaluationSamplerWrapper(_make_random_fixed_window_sampler())
