@@ -12,6 +12,7 @@
 
 <p align="center">
     <a href="https://badge.fury.io/py/torch_brain"><img src="https://badge.fury.io/py/torch_brain.svg" alt="PyPI version" /></a>
+    <a href="https://github.com/neuro-galaxy/torch_brain/releases/latest"><img src="https://img.shields.io/github/commits-since/neuro-galaxy/torch_brain/latest" alt="Commits since latest release" /></a>
     <a href="https://torch-brain.readthedocs.io/en/latest/?badge=latest"><img src="https://readthedocs.org/projects/torch-brain/badge/?version=latest" alt="Documentation Status" /></a>
     <a href="https://github.com/neuro-galaxy/torch_brain/actions/workflows/testing.yml"><img src="https://github.com/neuro-galaxy/torch_brain/actions/workflows/testing.yml/badge.svg" alt="Tests" /></a>
     <a href="https://github.com/neuro-galaxy/torch_brain/actions/workflows/linting.yml"><img src="https://github.com/neuro-galaxy/torch_brain/actions/workflows/linting.yml/badge.svg" alt="Linting" /></a>
