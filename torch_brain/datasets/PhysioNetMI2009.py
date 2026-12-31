@@ -51,14 +51,23 @@ class PhysioNetMI2009(MultiChannelDatasetMixin, Dataset):
     In runs 3-14, movement trials alternate with rest trials. Subjects perform
     the movements in odd-numbered runs and imagine them in even-numbered runs.
 
-    - ``eeg.signal``: EEG in volts, sampled at 160 Hz except for runs 3-14 of
-      subjects 88, 92 and 100, which are sampled at 128 Hz.
-    - ``channels.id``: Electrode names in the 10-10 system.
-    - ``trials.movement``: One of ``"left_fist"``, ``"right_fist"``,
-      ``"both_fists"``, ``"both_feet"`` or ``"rest"``. Movement trials last
-      ~4.1 s (~5.1 s in the 128 Hz recordings).
-    - ``run.task``: One of ``"MOTOR_IMAGERY"``, ``"MOTOR_EXECUTION"``,
-      ``"REST_EYES_OPEN"`` or ``"REST_EYES_CLOSED"``.
+    .. list-table::
+        :header-rows: 1
+
+        * - Attribute
+          - Description
+        * - ``eeg.signal``
+          - EEG in volts, sampled at 160 Hz except for runs 3-14 of subjects 88, 92
+            and 100, which are sampled at 128 Hz.
+        * - ``channels.id``
+          - Electrode names in the 10-10 system.
+        * - ``trials.movement``
+          - One of ``"left_fist"``, ``"right_fist"``, ``"both_fists"``,
+            ``"both_feet"`` or ``"rest"``. Movement trials last ~4.1 s (~5.1 s in the
+            128 Hz recordings).
+        * - ``run.task``
+          - One of ``"MOTOR_IMAGERY"``, ``"MOTOR_EXECUTION"``, ``"REST_EYES_OPEN"``
+            or ``"REST_EYES_CLOSED"``.
 
     **Splits**
 
