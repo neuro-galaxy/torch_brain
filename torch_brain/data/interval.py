@@ -1004,7 +1004,9 @@ class LazyInterval(Interval):
 
         out = self.__class__.__new__(self.__class__)
         for key, value in self.__dict__.items():
-            if key.startswith("_"):
+            if key == "_lazy_ops":
+                continue  # set below by narrow_mask
+            elif key.startswith("_"):
                 out.__dict__[key] = copy.deepcopy(value)
             elif isinstance(value, h5py.Dataset):
                 # mask will be applied lazily on attribute access via _lazy_ops
