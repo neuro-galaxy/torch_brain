@@ -6,6 +6,7 @@ from pathlib import Path
 import h5py
 import numpy as np
 import torch
+from typing_extensions import Self
 
 from torch_brain.data import Data, Interval
 from torch_brain.utils import np_string_prefix
@@ -122,7 +123,7 @@ class Dataset(torch.utils.data.Dataset):
         """Sorted list of recording IDs in the dataset."""
         return self._recording_ids
 
-    def select_recordings(self, recording_ids: list[str]) -> "Dataset":
+    def select_recordings(self, recording_ids: list[str]) -> Self:
         """Return a new dataset with only the given recordings.
 
         The returned dataset is a shallow copy of this dataset, with recordings limited
@@ -155,7 +156,7 @@ class Dataset(torch.utils.data.Dataset):
             ds._filepaths = {r: self._filepaths[r] for r in ds._recording_ids}
         return ds
 
-    def drop_recordings(self, recording_ids: list[str]) -> "Dataset":
+    def drop_recordings(self, recording_ids: list[str]) -> Self:
         """Return a new dataset without the given recordings.
 
         The returned dataset is a shallow copy of this dataset with ``recording_ids``

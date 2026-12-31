@@ -2,6 +2,8 @@ import copy
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping
 
+from typing_extensions import Self
+
 from torch_brain.data import Data, Interval
 from torch_brain.utils import np_string_prefix
 
@@ -72,7 +74,7 @@ class NestedDataset(Dataset):
         """The underlying mapping from dataset name to `Dataset`."""
         return self._datasets
 
-    def select_recordings(self, recording_ids: list[str]) -> "NestedDataset":
+    def select_recordings(self, recording_ids: list[str]) -> Self:
         """Return a new nested dataset with only the given recordings.
 
         The returned dataset is a shallow copy of this dataset, with recordings limited
@@ -104,7 +106,7 @@ class NestedDataset(Dataset):
         }
         return ds
 
-    def drop_recordings(self, recording_ids: list[str]) -> "NestedDataset":
+    def drop_recordings(self, recording_ids: list[str]) -> Self:
         """Return a new nested dataset without the given recordings.
 
         The returned dataset is a shallow copy of this dataset with ``recording_ids``
