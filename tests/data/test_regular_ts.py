@@ -1127,3 +1127,114 @@ class TestDomainArg:
         np.testing.assert_array_equal(
             loaded.raw[~np.isnan(loaded.raw)], rts.raw[~np.isnan(rts.raw)]
         )
+
+
+class TestTimekeys:
+    @pytest.fixture
+    def rts(self):
+        t = 5.0 + np.arange(100) / 10.0
+        return RegularTimeSeries(
+            raw=np.arange(100),
+            cam_time=t + 0.03,
+            sampling_rate=10.0,
+            domain_start=5.0,
+            timekeys=["cam_time"],
+        )
+
+    @pytest.fixture
+    def gappy_rts(self):
+        # samples at 7.0-7.9s are missing
+        t = 5.0 + np.r_[0:20, 30:100] / 10.0
+        return RegularTimeSeries.from_gappy_timeseries(
+            t, sampling_rate=10.0, cam_time=t + 0.03, timekeys=["cam_time"]
+        )
+
+    def test_default_is_empty(self):
+        assert RegularTimeSeries(raw=[1, 2], sampling_rate=1.0).timekeys() == []
+
+    @pytest.mark.parametrize("key", ["missing", "timestamps"])
+    def test_unknown_timekey_raises(self, key):
+        with pytest.raises(ValueError, match="cannot be found"):
+            RegularTimeSeries(raw=[1, 2], sampling_rate=1.0, timekeys=[key])
+
+    def test_register_and_delete(self, rts):
+        rts.register_timekey("raw")
+        rts.register_timekey("raw")
+        assert rts.timekeys() == ["cam_time", "raw"]
+
+        del rts.cam_time
+        assert rts.timekeys() == ["raw"]
+
+    def test_timekeys_are_not_shared(self, rts):
+        rts.timekeys().append("raw")
+        assert rts.timekeys() == ["cam_time"]
+
+        child = rts.slice(6.0, 8.0)
+        child.register_timekey("raw")
+        assert child.timekeys() == ["cam_time", "raw"]
+        assert rts.timekeys() == ["cam_time"]
+
+    @pytest.mark.parametrize("fixture", ["rts", "gappy_rts"])
+    def test_slice_shifts_timekeys(self, fixture, request):
+        data = request.getfixturevalue(fixture)
+
+        # the start is off the sample grid, so it differs from the first sample's time
+        out = data.slice(6.04, 9.0)
+        mask = out.index_mask()
+        assert out.timekeys() == ["cam_time"]
+        np.testing.assert_allclose(out.cam_time[0], 6.13 - 6.04)
+        np.testing.assert_allclose((out.cam_time - out.timestamps)[mask], 0.03)
+        assert np.isnan(out.cam_time[~mask]).all()
+
+        out = data.slice(6.04, 9.0, reset_origin=False)
+        np.testing.assert_allclose(out.cam_time[0], 6.13)
+
+    @pytest.mark.parametrize("preload", [False, True])
+    @pytest.mark.parametrize("reset_origin", [False, True])
+    @pytest.mark.parametrize(
+        "windows",
+        [
+            [(6.04, 9.0)],
+            [(6.0, 14.0), (7.0, 9.0)],
+            [(50.0, 60.0)],
+        ],
+        ids=["single", "double", "empty"],
+    )
+    def test_lazy_slice_matches_eager(
+        self, rts, test_filepath, windows, reset_origin, preload
+    ):
+        with _make_lazy(rts, LazyRegularTimeSeries, test_filepath) as lazy:
+            if preload:
+                lazy.cam_time  # noqa: B018
+            assert isinstance(lazy, LazyRegularTimeSeries)
+
+            eager = rts
+            for start, end in windows:
+                eager = eager.slice(start, end, reset_origin=reset_origin)
+                lazy = lazy.slice(start, end, reset_origin=reset_origin)
+
+            assert lazy.timekeys() == eager.timekeys()
+            assert lazy.cam_time.dtype == eager.cam_time.dtype
+            np.testing.assert_allclose(lazy.cam_time, eager.cam_time)
+            np.testing.assert_array_equal(lazy.raw, eager.raw)
+
+    @pytest.mark.parametrize("cls", [RegularTimeSeries, LazyRegularTimeSeries])
+    def test_hdf5(self, rts, test_filepath, cls):
+        with h5py.File(test_filepath, "w") as f:
+            rts.to_hdf5(f)
+        with h5py.File(test_filepath, "r") as f:
+            assert cls.from_hdf5(f).timekeys() == ["cam_time"]
+
+        # files saved before RegularTimeSeries supported timekeys
+        with h5py.File(test_filepath, "a") as f:
+            del f.attrs["timekeys"]
+        with h5py.File(test_filepath, "r") as f:
+            assert cls.from_hdf5(f).timekeys() == []
+
+    @pytest.mark.parametrize("fixture", ["rts", "gappy_rts"])
+    def test_to_irregular(self, fixture, request):
+        irts = request.getfixturevalue(fixture).to_irregular()
+        assert set(irts.timekeys()) == {"timestamps", "cam_time"}
+
+        out = irts.slice(6.0, 9.0)
+        np.testing.assert_allclose(out.cam_time - out.timestamps, 0.03)

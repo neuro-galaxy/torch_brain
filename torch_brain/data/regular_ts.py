@@ -81,6 +81,13 @@ def _validate_gap_value_matches_array_dtype(v, array: np.ndarray, name: str):
         )
 
 
+def _read_timekeys(attrs: dict) -> list[str]:
+    # files saved before RegularTimeSeries supported timekeys don't have this attribute
+    if "timekeys" not in attrs:
+        return []
+    return attrs["timekeys"].astype(str).tolist()
+
+
 class RegularTimeSeries(ArrayDict):
     r"""A regular time series is the same as an irregular time series, but it has a
     regular sampling rate. This allows for faster indexing, possibility of patching data
@@ -97,6 +104,9 @@ class RegularTimeSeries(ArrayDict):
     Args:
         sampling_rate: Sampling rate in Hz.
         domain_start: Absolute starting time offset (in seconds) of this signal. Defaults to :obj:`0.0`.
+        timekeys: a list of strings that specify which attributes are time-based
+            attributes, this ensures that these attributes are updated appropriately
+            when slicing. The computed :attr:`timestamps` do not need to be listed.
         **kwargs: Arbitrary keyword arguments where the values are array-like objects
             (e.g. numpy arrays, lists or tuples) that are arbitrary multi-dimensional
             (2d, 3d, ..., nd) with shape (N, \*). Each value is cast to a numpy array
@@ -131,12 +141,14 @@ class RegularTimeSeries(ArrayDict):
     """
 
     _domain: Interval
+    _timekeys: tuple[str, ...]
 
     def __init__(
         self,
         *,
         sampling_rate: float,  # in Hz
         domain_start: float = 0.0,
+        timekeys: list[str] | None = None,
         **kwargs: ArrayLike,
     ):
         if "domain" in kwargs:
@@ -162,6 +174,10 @@ class RegularTimeSeries(ArrayDict):
                 )
 
         super().__init__(**kwargs)
+
+        self._timekeys = ()
+        for key in timekeys or []:
+            self.register_timekey(key)
 
         self._sampling_rate = float(sampling_rate)
         if not self._sampling_rate > 0:
@@ -196,6 +212,22 @@ class RegularTimeSeries(ArrayDict):
     def domain(self) -> Interval:
         r"""Domain of this time series"""
         return self._domain
+
+    def timekeys(self) -> list[str]:
+        r"""Returns a list of all time-based attributes."""
+        return list(self._timekeys)
+
+    def register_timekey(self, timekey: str):
+        r"""Register a new time-based attribute."""
+        if timekey not in self.keys():
+            raise ValueError(f"'{timekey}' cannot be found in \n {self}.")
+        if timekey not in self._timekeys:
+            self._timekeys = (*self._timekeys, timekey)
+
+    def __delattr__(self, name):
+        super().__delattr__(name)
+        if name in self._timekeys:
+            self._timekeys = tuple(key for key in self._timekeys if key != name)
 
     def index_mask(self) -> np.ndarray:
         r"""Boolean mask marking which samples fall inside :attr:`domain`.
@@ -364,6 +396,7 @@ class RegularTimeSeries(ArrayDict):
 
         out = self.__class__.__new__(self.__class__)
         out._sampling_rate = self.sampling_rate
+        out._timekeys = self._timekeys
 
         # No real samples
         is_empty = len(new_domain) == 0 or new_domain.start[0] == new_domain.end[-1]
@@ -375,6 +408,8 @@ class RegularTimeSeries(ArrayDict):
             )
             for key in self.keys():
                 out.__dict__[key] = self.__dict__[key][0:0].copy()
+                if reset_origin and key in self._timekeys:
+                    out.__dict__[key] = out.__dict__[key] - start
             return out
 
         # Trim leading/trailing gap samples, Internal gaps stay in the array as gap-filled values.
@@ -392,6 +427,8 @@ class RegularTimeSeries(ArrayDict):
 
         for key in self.keys():
             out.__dict__[key] = self.__dict__[key][start_id:end_id].copy()
+            if reset_origin and key in self._timekeys:
+                out.__dict__[key] = out.__dict__[key] - start
 
         return out
 
@@ -440,6 +477,7 @@ class RegularTimeSeries(ArrayDict):
             return IrregularTimeSeries(
                 timestamps=self.timestamps,
                 **{k: getattr(self, k).copy() for k in self.keys()},
+                timekeys=self.timekeys(),
                 domain=copy.deepcopy(self.domain),
             )
 
@@ -447,6 +485,7 @@ class RegularTimeSeries(ArrayDict):
         return IrregularTimeSeries(
             timestamps=self.timestamps[mask],
             **{k: getattr(self, k)[mask] for k in self.keys()},
+            timekeys=self.timekeys(),
             domain=copy.deepcopy(self.domain),
         )
 
@@ -493,6 +532,7 @@ class RegularTimeSeries(ArrayDict):
 
         # save other private attributes
         file.attrs["_unicode_keys"] = np.array(_unicode_keys, dtype="S")
+        file.attrs["timekeys"] = np.array(self._timekeys, dtype="S")
         file.attrs["object"] = self.__class__.__name__
         file.attrs["sampling_rate"] = self.sampling_rate
 
@@ -535,6 +575,7 @@ class RegularTimeSeries(ArrayDict):
         domain = Interval.from_hdf5(file["domain"])
         obj = cls(
             **data,
+            timekeys=_read_timekeys(attrs),
             sampling_rate=attrs["sampling_rate"],
             domain_start=float(domain.start[0]),
         )
@@ -549,6 +590,7 @@ class RegularTimeSeries(ArrayDict):
         sampling_rate: float,
         gap_value: Any | dict[str, Any] | None = None,
         rtol: float = 1e-3,
+        timekeys: list[str] | None = None,
         **kwargs: ArrayLike,
     ) -> RegularTimeSeries:
         r"""Regularize an approximately-regular but gappy timeseries.
@@ -583,6 +625,8 @@ class RegularTimeSeries(ArrayDict):
                   if a kwarg's dtype kind is not in the dict.
             rtol: Maximum allowed deviation, in samples, of any input timestamp
                 from the regular grid.
+            timekeys: Names of the time-based attributes in ``kwargs``, see
+                :obj:`RegularTimeSeries`.
             **kwargs: Named array-like values whose first dimension equals
                 ``len(timestamps)``.
 
@@ -701,7 +745,12 @@ class RegularTimeSeries(ArrayDict):
             out[grid_idx] = arr
             filled[key] = out
 
-        obj = cls(sampling_rate=sampling_rate, domain_start=start_time, **filled)
+        obj = cls(
+            sampling_rate=sampling_rate,
+            domain_start=start_time,
+            timekeys=timekeys,
+            **filled,
+        )
         obj._domain = domain  # replace single-interval auto domain with gappy one
         return obj
 
@@ -786,7 +835,7 @@ class LazyRegularTimeSeries(RegularTimeSeries):
                     raise ValueError(f"Cannot load {name} as the dataset is closed.")
 
                 # convert into numpy array
-                out = self._lazy_ops.apply(out)
+                out = self._lazy_ops.apply(out, is_timekey=name in self._timekeys)
 
                 if name in self._unicode_keys:
                     # convert back to unicode
@@ -850,6 +899,7 @@ class LazyRegularTimeSeries(RegularTimeSeries):
             # No data to defer-load; return an eager RegularTimeSeries.
             out = RegularTimeSeries.__new__(RegularTimeSeries)
             out._sampling_rate = self.sampling_rate
+            out._timekeys = self._timekeys
             out._domain = (
                 Interval(start=0.0, end=0.0)
                 if reset_origin
@@ -861,11 +911,14 @@ class LazyRegularTimeSeries(RegularTimeSeries):
                     self.__dict__[key], h5py.Dataset
                 ):
                     out.__dict__[key] = out.__dict__[key].astype("U")
+                if reset_origin and key in self._timekeys:
+                    out.__dict__[key] = out.__dict__[key] - start
             return out
 
         out = self.__class__.__new__(self.__class__)
         out._sampling_rate = self.sampling_rate
         out._unicode_keys = self._unicode_keys
+        out._timekeys = self._timekeys
 
         # Trim leading/trailing gap samples
         leading_trim = int(
@@ -885,8 +938,11 @@ class LazyRegularTimeSeries(RegularTimeSeries):
                 out.__dict__[key] = self.__dict__[key]
             else:
                 out.__dict__[key] = self.__dict__[key][start_id:end_id].copy()
+                if reset_origin and key in self._timekeys:
+                    out.__dict__[key] = out.__dict__[key] - start
 
-        out._lazy_ops = self._lazy_ops.narrow_index(start_id, end_id)
+        shift = start if reset_origin else 0.0
+        out._lazy_ops = self._lazy_ops.narrow_index(start_id, end_id, shift)
 
         return out
 
@@ -941,6 +997,7 @@ class LazyRegularTimeSeries(RegularTimeSeries):
                 "be made with care to avoid breaking compatibility with torch_brain."
             )
 
+        obj._timekeys = tuple(_read_timekeys(attrs))
         obj._lazy_ops = _LazyOps()
         obj._sampling_rate = float(attrs["sampling_rate"])
 
