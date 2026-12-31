@@ -1,4 +1,5 @@
 import copy
+from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping
 
 from torch_brain.data import Data, Interval
@@ -76,7 +77,7 @@ class NestedDataset(Dataset):
 
         The returned dataset is a shallow copy of this dataset, with recordings limited
         to ``recording_ids``. The child datasets are also copied, and the originals are
-        not modified. A child dataset with no selected recordings is kept, but is empty.
+        not modified. Child datasets with no selected recordings are removed.
 
         Args:
             recording_ids: IDs of the recordings to keep, of the form
@@ -89,7 +90,7 @@ class NestedDataset(Dataset):
             ValueError: If any of the ``recording_ids`` are not in this dataset.
         """
         self._validate_recording_ids(recording_ids)
-        child_ids = {name: [] for name in self.datasets}
+        child_ids = defaultdict(list)
         for rid in recording_ids:
             dataset_name, child_rid = rid.split(_SEPARATOR, 1)
             child_ids[dataset_name].append(child_rid)
@@ -99,6 +100,7 @@ class NestedDataset(Dataset):
         ds._datasets = {
             name: child.select_recordings(child_ids[name])
             for name, child in self.datasets.items()
+            if name in child_ids
         }
         return ds
 
