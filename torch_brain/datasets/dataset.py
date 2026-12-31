@@ -132,6 +132,7 @@ class Dataset(torch.utils.data.Dataset):
 
         .. code-block:: python
 
+            ds = Dataset(...)
             val_rids = ds.recording_ids[:10]
             train_ds = ds.drop_recordings(val_rids)
             val_ds = ds.select_recordings(val_rids)
