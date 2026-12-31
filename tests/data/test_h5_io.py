@@ -419,12 +419,12 @@ class TestVersionAttrs:
             domain="auto",
         )
 
-    @pytest.mark.parametrize("atomic", [True, False])
-    def test_save_writes_version_attrs(self, test_filepath, atomic):
+    def test_to_hdf5_writes_version_attrs(self, test_filepath):
         import torch_brain
         from torch_brain.data.data import _FORMAT_VERSION
 
-        self._make_data().save(test_filepath, atomic=atomic)
+        with h5py.File(test_filepath, "w") as f:
+            self._make_data().to_hdf5(f)
 
         with h5py.File(test_filepath, "r") as f:
             assert f.attrs["_format_version"] == _FORMAT_VERSION
@@ -444,8 +444,10 @@ class TestVersionAttrs:
 
     def test_load_file_without_version_attrs(self, test_filepath):
         # files written before versioning have no version attrs
-        with h5py.File(test_filepath, "w") as f:
-            self._make_data().to_hdf5(f)
+        self._make_data().save(test_filepath)
+        with h5py.File(test_filepath, "a") as f:
+            del f.attrs["_format_version"]
+            del f.attrs["_torch_brain_version"]
 
         with warnings.catch_warnings():
             warnings.simplefilter("error")

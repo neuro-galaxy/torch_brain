@@ -367,6 +367,10 @@ class Data:
         if serialize_fn_map is None:
             serialize_fn_map = _DEFAULT_SERIALIZE_FN_MAP
 
+        if isinstance(file, h5py.File):
+            file.attrs["_format_version"] = _FORMAT_VERSION
+            file.attrs["_torch_brain_version"] = torch_brain.__version__
+
         for key in self.keys():
             value = getattr(self, key)
             if isinstance(value, (Data, ArrayDict)):
@@ -574,7 +578,7 @@ class Data:
 
         if not atomic:
             with h5py.File(path, "w") as f:
-                self._write_file(f)
+                self.to_hdf5(f)
             return
 
         # Resolve symlinks, otherwise os.replace would replace the link and not its target
@@ -599,16 +603,11 @@ class Data:
                     with contextlib.suppress(AttributeError, OSError):
                         os.chown(tmp_path, -1, old_stat.st_gid)
                     tmp_path.chmod(old_stat.st_mode & 0o777)
-                self._write_file(f)
+                self.to_hdf5(f)
             os.replace(tmp_path, path)
         except BaseException:
             tmp_path.unlink(missing_ok=True)
             raise
-
-    def _write_file(self, file: h5py.File):
-        self.to_hdf5(file)
-        file.attrs["_format_version"] = _FORMAT_VERSION
-        file.attrs["_torch_brain_version"] = torch_brain.__version__
 
     def __enter__(self):
         return self
