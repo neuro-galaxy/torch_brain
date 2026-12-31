@@ -1,6 +1,6 @@
 html[data-theme] div.highlight {
-  --code-bg: light-dark(#f3f4fa, #1a1b26);
-  --code-fg: light-dark(#343b59, #a9b1d6);
+  --code-bg: light-dark(#f5f5f5, #252525);
+  --code-fg: light-dark(#343b59, #c0caf5);
   --code-muted: light-dark(#5c6583, #919ac0);
   background: var(--code-bg);
   color: var(--code-fg);
@@ -26,19 +26,18 @@ html[data-theme] div.highlight {
     font-style: inherit;
   }
 
-  .n, .w { color: inherit; }
-  .k, .kd, .kn, .kp, .kr, .kt, .ow { color: light-dark(#0f4b6e, #7dcfff); }
-  .nc, .ne, .nf, .fm { color: light-dark(#2959aa, #7aa2f7); }
-  .nb, .nd, .bp { color: light-dark(#7847a2, #bb9af7); }
-  .nn, .o, .gp { color: light-dark(#006c86, #89ddff); }
+  .n, .nn, .w { color: inherit; }
+  .k, .kd, .kn, .kp, .kr, .kt, .ow, .nb, .nd, .bp { color: light-dark(#7847a2, #bb9af7); }
+  .nc, .ne { color: light-dark(#006c80, #0db9d7); }
+  .nf, .fm { color: light-dark(#2959aa, #7aa2f7); }
+  .o, .p, .gp { color: light-dark(#006c86, #89ddff); }
   .na { color: light-dark(#8f5e15, #e0af68); }
   .s, .s1, .s2, .sa, .sb, .sc, .sd, .se, .sh, .si, .sr, .ss, .sx, .dl {
     color: light-dark(#385f0d, #9ece6a);
   }
   .m, .mb, .mi, .mf, .mh, .mo, .il, .kc, .no { color: light-dark(#965027, #ff9e64); }
-  .p { color: light-dark(#484c61, #9abdf5); }
   pre span:is(.c, .c1, .ch, .cm, .cp, .cpf, .cs) {
-    color: var(--code-muted);
+    color: light-dark(#707070, #8d95ac);
     font-style: italic;
   }
   .linenos { color: var(--code-muted); }
