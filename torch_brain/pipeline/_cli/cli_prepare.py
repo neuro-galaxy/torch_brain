@@ -14,6 +14,7 @@ except ModuleNotFoundError:  # Python <3.11
     import tomli as tomllib  # type: ignore[import-not-found]
 
 from click.shell_completion import CompletionItem
+from uv import find_uv_bin
 
 from torch_brain.pipeline.config import CONFIG_FILE, load_config
 
@@ -162,8 +163,7 @@ def prepare(
         click.echo(f"Inline metadata: {inline_md}")
 
     # Construct command to run pipeline through runner
-    command = [
-        "python",
+    runner_args = [
         "-m",
         "torch_brain.pipeline.runner",
         str(pipeline_filepath),
@@ -175,6 +175,7 @@ def prepare(
         *([f"--single={single}"] if single is not None else []),
         *ctx.args,  # extra arguments
     ]
+    command = [sys.executable, *runner_args]
 
     if use_active_env:
         click.echo(
@@ -187,7 +188,7 @@ def prepare(
         # that the pipeline runs with the correct dependencies and Python version.
 
         uv_prefix_command = [
-            "uv",
+            find_uv_bin(),
             "run",
             "--directory",
             str(pipeline_dir),
@@ -209,6 +210,8 @@ def prepare(
                     "Only a single version (e.g., '3.10') is allowed, not a range."
                 )
             uv_prefix_command.extend(["--python", python_version])
+        else:
+            uv_prefix_command.extend(["--python", sys.executable])
 
         deps = inline_md.get("dependencies", [])
 
@@ -236,7 +239,7 @@ def prepare(
         if verbose:
             uv_prefix_command.append("--verbose")
 
-        command = uv_prefix_command + command
+        command = [*uv_prefix_command, "python", *runner_args]
         click.echo(f"Building temporary virtual environment for {pipeline_filepath}")
 
     if verbose:

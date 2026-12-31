@@ -8,6 +8,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from click.testing import CliRunner
+from uv import find_uv_bin
 
 from torch_brain.pipeline._cli.cli import cli
 from torch_brain.pipeline._cli.cli_completion import (
@@ -405,7 +406,7 @@ class TestPrepareCommand:
                 dependency_args = ["--with", ("torch_brain", "dandi>=0.85,<1")]
 
             expected_command = [
-                "uv",
+                find_uv_bin(),
                 "run",
                 "--directory",
                 ("pei_pandarinath_nlb_2021", "pipelines"),
