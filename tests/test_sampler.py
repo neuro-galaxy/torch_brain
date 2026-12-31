@@ -288,7 +288,10 @@ class TestDistributedSamplerWrapper:
 
         for rank in range(world_size):
             sampler = DistributedSamplerWrapper(
-                _make_random_fixed_window_sampler(seed=42), world_size, rank, drop_last
+                _make_random_fixed_window_sampler(seed=42),
+                world_size,
+                rank,
+                drop_last=drop_last,
             )
             samples = list(sampler)
             assert samples == expected[rank::world_size]
@@ -296,7 +299,9 @@ class TestDistributedSamplerWrapper:
 
     def test_set_epoch_is_forwarded(self):
         base = _make_random_fixed_window_sampler(seed=42)
-        sampler = DistributedSamplerWrapper(base, num_replicas=2, rank=0)
+        sampler = DistributedSamplerWrapper(
+            base, num_replicas=2, rank=0, drop_last=False
+        )
         sampler.set_epoch(3)
         iter(sampler)  # must not advance the epoch
         samples = list(sampler)
@@ -306,11 +311,15 @@ class TestDistributedSamplerWrapper:
 
     def test_set_epoch_when_wrapped_sampler_has_none(self):
         base = torch.utils.data.SequentialSampler(range(4))
-        DistributedSamplerWrapper(base, num_replicas=2, rank=0).set_epoch(3)
+        DistributedSamplerWrapper(
+            base, num_replicas=2, rank=0, drop_last=False
+        ).set_epoch(3)
 
     def test_raises_without_process_group(self):
         with pytest.raises((ValueError, RuntimeError), match="process group"):
-            DistributedSamplerWrapper(_make_random_fixed_window_sampler())
+            DistributedSamplerWrapper(
+                _make_random_fixed_window_sampler(), drop_last=False
+            )
 
 
 def test_distributed_evaluation_sampler_wrapper_is_deprecated():

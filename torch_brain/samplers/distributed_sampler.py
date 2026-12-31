@@ -35,8 +35,8 @@ class DistributedSamplerWrapper(torch.utils.data.DistributedSampler):
             process group, which must already be initialized.
         drop_last: If ``True``, drops the last few samples so that all ranks get the same
             number of samples. Use this for training, where ranks must run the same
-            number of steps. If ``False`` (default), keeps every sample, so some ranks
-            can get one more sample than others. Unlike
+            number of steps. If ``False``, keeps every sample (e.g. for evaluation), so
+            some ranks can get one more sample than others. Unlike
             :class:`torch.utils.data.DistributedSampler`, this never repeats samples to
             even out the ranks.
 
@@ -73,7 +73,8 @@ class DistributedSamplerWrapper(torch.utils.data.DistributedSampler):
         sampler: torch.utils.data.Sampler,
         num_replicas: int | None = None,
         rank: int | None = None,
-        drop_last: bool = False,
+        *,
+        drop_last: bool,
     ):
         # Skips super().__init__(), whose `num_samples` and `total_size` count padding
         if num_replicas is None:
