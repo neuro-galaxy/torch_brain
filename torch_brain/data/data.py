@@ -571,7 +571,8 @@ class Data:
         else:
             mode = None
 
-        tmp_path = path.with_name(f".{uuid.uuid4().hex}.tmp")
+        # Include the target's name, so leftovers from killed jobs can be identified
+        tmp_path = path.with_name(f".{path.name[:50]}.{uuid.uuid4().hex}.tmp")
         try:
             with h5py.File(tmp_path, "w") as f:
                 # Set before writing, so data for a private file isn't left exposed
