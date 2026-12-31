@@ -74,7 +74,7 @@ class NestedDataset(Dataset):
         """The underlying mapping from dataset name to `Dataset`."""
         return self._datasets
 
-    def select_recordings(self, recording_ids: list[str]) -> Self:
+    def select_recordings(self, recording_ids: Iterable[str]) -> Self:
         """Return a new nested dataset with only the given recordings.
 
         The returned dataset is a shallow copy of this dataset, with recordings limited
@@ -98,7 +98,7 @@ class NestedDataset(Dataset):
             child_ids[dataset_name].append(child_rid)
 
         ds = copy.copy(self)
-        ds._recording_ids = sorted(selected)
+        ds._recording_ids = [r for r in self.recording_ids if r in selected]
         ds._datasets = {
             name: child.select_recordings(child_ids[name])
             for name, child in self.datasets.items()
@@ -106,7 +106,7 @@ class NestedDataset(Dataset):
         }
         return ds
 
-    def drop_recordings(self, recording_ids: list[str]) -> Self:
+    def drop_recordings(self, recording_ids: Iterable[str]) -> Self:
         """Return a new nested dataset without the given recordings.
 
         The returned dataset is a shallow copy of this dataset with ``recording_ids``

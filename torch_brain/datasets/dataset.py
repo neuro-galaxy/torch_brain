@@ -1,5 +1,5 @@
 import copy
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -123,7 +123,7 @@ class Dataset(torch.utils.data.Dataset):
         """Sorted list of recording IDs in the dataset."""
         return self._recording_ids
 
-    def select_recordings(self, recording_ids: list[str]) -> Self:
+    def select_recordings(self, recording_ids: Iterable[str]) -> Self:
         """Return a new dataset with only the given recordings.
 
         The returned dataset is a shallow copy of this dataset, with recordings limited
@@ -149,14 +149,14 @@ class Dataset(torch.utils.data.Dataset):
         """
         selected = self._validate_recording_ids(recording_ids)
         ds = copy.copy(self)
-        ds._recording_ids = sorted(selected)
+        ds._recording_ids = [r for r in self.recording_ids if r in selected]
         if hasattr(self, "_data_objects"):
             ds._data_objects = {r: self._data_objects[r] for r in ds._recording_ids}
         else:
             ds._filepaths = {r: self._filepaths[r] for r in ds._recording_ids}
         return ds
 
-    def drop_recordings(self, recording_ids: list[str]) -> Self:
+    def drop_recordings(self, recording_ids: Iterable[str]) -> Self:
         """Return a new dataset without the given recordings.
 
         The returned dataset is a shallow copy of this dataset with ``recording_ids``
@@ -176,7 +176,9 @@ class Dataset(torch.utils.data.Dataset):
             [r for r in self.recording_ids if r not in dropped]
         )
 
-    def _validate_recording_ids(self, recording_ids: list[str]) -> set[str]:
+    def _validate_recording_ids(self, recording_ids: Iterable[str]) -> set[str]:
+        if isinstance(recording_ids, str):
+            raise TypeError("recording_ids must be a list of recording IDs, not a str")
         unique_ids = set(recording_ids)
         unknown = sorted(unique_ids - set(self.recording_ids))
         if unknown:

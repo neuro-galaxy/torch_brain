@@ -307,6 +307,8 @@ class TestDataset:
             ds.select_recordings(["session1", "nonexistent"])
         with pytest.raises(ValueError, match="nonexistent"):
             ds.drop_recordings(["session1", "nonexistent"])
+        with pytest.raises(TypeError, match="not a str"):
+            ds.drop_recordings("session1")
 
 
 class TestNestedDataset:
