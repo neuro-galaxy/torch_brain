@@ -57,11 +57,11 @@ class PhysioNetMI2009(MultiChannelDatasetMixin, Dataset):
     **Splits**
 
     The splits are for the benchmark used in papers: classifying which of the 4 movements a
-    subject is imagining, on subjects not seen in training. With a ``split``, only the
-    imagined movement runs of its subjects are loaded, and the sampling intervals are the
-    first 4 s of each movement trial.
+    subject is imagining, on subjects not seen in training. With a ``split``
+    and ``split_type``, only the imagined movement runs of its subjects are loaded, and the
+    sampling intervals are the first 4 s of each movement trial.
 
-    For anything else (e.g. real movements, or the eyes open/closed runs), leave ``split``
+    For anything else (e.g. real movements, or the eyes open/closed runs), leave both
     as ``None`` and choose your own ``recording_ids``.
 
     These are the subjects in each split:
@@ -93,7 +93,8 @@ class PhysioNetMI2009(MultiChannelDatasetMixin, Dataset):
         transform: Data transformation to apply.
         split: One of ``"train"``, ``"valid"`` or ``"test"``, see above. If ``None``
             (default), all runs and trials are available.
-        split_type: Which split definition to use, see above. Defaults to ``"cbramod"``.
+        split_type: One of ``"cbramod"`` or ``"eeg_fm_bench"``, see above. Must be given
+            together with ``split``. Defaults to ``None``.
         dirname: Subdirectory for the dataset. Defaults to ``"physionet_mi_2009"``.
 
     **References**
@@ -112,11 +113,13 @@ class PhysioNetMI2009(MultiChannelDatasetMixin, Dataset):
         recording_ids: list[str] | None = None,
         transform: Callable | None = None,
         split: Split | None = None,
-        split_type: SplitType = "cbramod",
+        split_type: SplitType | None = None,
         dirname: str = "physionet_mi_2009",
         **kwargs,
     ):
-        if split_type not in get_args(SplitType):
+        if (split is None) != (split_type is None):
+            raise ValueError("`split` and `split_type` must be given together.")
+        if split_type is not None and split_type not in get_args(SplitType):
             raise ValueError(
                 f"Invalid split_type '{split_type}'. Must be one of {get_args(SplitType)}."
             )
