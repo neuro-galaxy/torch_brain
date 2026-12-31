@@ -29,9 +29,9 @@ def _python_lexer(base):
                     if word == ")" and depth == 0:
                         in_def = False
                 elif token is Name:
-                    token = _name_token(
-                        word, text, pos + len(word), depth > 0 and not in_def
-                    )
+                    # A def's own parentheses hold parameters, not call arguments.
+                    in_call = depth > (1 if in_def else 0)
+                    token = _name_token(word, text, pos + len(word), in_call)
                 yield pos, token, word
 
     return PythonLexer
