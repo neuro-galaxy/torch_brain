@@ -127,7 +127,8 @@ class Dataset(torch.utils.data.Dataset):
         """Return a new dataset with only the given recordings.
 
         The returned dataset is a shallow copy of this dataset, with recordings limited
-        to ``recording_ids``.
+        to ``recording_ids``. Attributes computed in ``__init__`` are copied as is, and
+        not recomputed.
 
         For example, to split a dataset by recording:
 
@@ -160,7 +161,7 @@ class Dataset(torch.utils.data.Dataset):
         """Return a new dataset without the given recordings.
 
         The returned dataset is a shallow copy of this dataset with ``recording_ids``
-        removed.
+        removed. Attributes computed in ``__init__`` are copied as is, and not recomputed.
 
         Args:
             recording_ids: IDs of the recordings to leave out.
