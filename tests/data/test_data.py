@@ -885,6 +885,35 @@ class TestAtomicSave:
         assert path.stat().st_mode & 0o777 == 0o600
         assert Data.load(path, lazy=False).x == 2
 
+    @pytest.mark.skipif(os.name != "posix", reason="Requires POSIX permissions")
+    def test_overwrite_preserves_group(self, tmp_path):
+        path = tmp_path / "data.h5"
+        Data(x=1).save(path)
+        other_groups = set(os.getgroups()) - {path.stat().st_gid}
+        if not other_groups:
+            pytest.skip("User is only in one group")  # ty: ignore[invalid-argument-type, too-many-positional-arguments]
+        gid = other_groups.pop()
+        os.chown(path, -1, gid)
+
+        Data(x=2).save(path)
+
+        assert path.stat().st_gid == gid
+
+    @pytest.mark.skipif(os.name != "posix", reason="Requires POSIX permissions")
+    def test_overwrite_succeeds_if_group_cannot_be_preserved(
+        self, tmp_path, monkeypatch
+    ):
+        def chown(*args):
+            raise PermissionError
+
+        path = tmp_path / "data.h5"
+        Data(x=1).save(path)
+        monkeypatch.setattr(os, "chown", chown)
+
+        Data(x=2).save(path)
+
+        assert Data.load(path, lazy=False).x == 2
+
     def test_read_only_file_is_preserved(self, tmp_path):
         path = tmp_path / "data.h5"
         Data(x=1).save(path)

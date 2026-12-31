@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import copy
 import logging
 import os
@@ -567,17 +568,20 @@ class Data:
             # os.replace ignores the file's own permissions, so check them here
             if not os.access(path, os.W_OK):
                 raise PermissionError(f"Cannot overwrite {path}")
-            mode = path.stat().st_mode & 0o777
+            old_stat = path.stat()
         else:
-            mode = None
+            old_stat = None
 
-        # Include the target's name, so leftovers from killed jobs can be identified
+        # Truncate the name to stay within the filename length limit
         tmp_path = path.with_name(f".{path.name[:50]}.{uuid.uuid4().hex}.tmp")
         try:
             with h5py.File(tmp_path, "w") as f:
                 # Set before writing, so data for a private file isn't left exposed
-                if mode is not None:
-                    tmp_path.chmod(mode)
+                if old_stat is not None:
+                    # Best effort: fails if the user isn't in the group, or on Windows
+                    with contextlib.suppress(AttributeError, OSError):
+                        os.chown(tmp_path, -1, old_stat.st_gid)
+                    tmp_path.chmod(old_stat.st_mode & 0o777)
                 self.to_hdf5(f)
             os.replace(tmp_path, path)
         except BaseException:
