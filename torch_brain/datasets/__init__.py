@@ -22,6 +22,7 @@ __all__ = [
     "KochiVisualNamingDS006914",
     "KempSleepEDF2013",
     "KarpowiczPandarinathFalcon2024",
+    "PizzolatoAtzoriNinapro2017",
     "OpenNeuroDataset",
     "OpenNeuroSplitType",
 ]
@@ -44,6 +45,7 @@ from .OdohertySabesNonhuman2017 import OdohertySabesNonhuman2017
 from .OpenNeuroDataset import OpenNeuroDataset, OpenNeuroSplitType
 from .PeiPandarinathNLB2021 import PeiPandarinathNLB2021
 from .PerichMillerPopulation2018 import PerichMillerPopulation2018
+from .PizzolatoAtzoriNinapro2017 import PizzolatoAtzoriNinapro2017
 from .ShiraziHBNR1DS005505 import ShiraziHBNR1DS005505
 from .VollanMoserAlternating2025 import VollanMoserAlternating2025
 
@@ -152,6 +154,13 @@ __api_ref__ = {
             "template": "dataset.rst",
             "autosummary": [
                 "KempSleepEDF2013",
+            ],
+        },
+        {
+            "title": "EMG Datasets",
+            "template": "dataset.rst",
+            "autosummary": [
+                "PizzolatoAtzoriNinapro2017",
             ],
         },
     ],
