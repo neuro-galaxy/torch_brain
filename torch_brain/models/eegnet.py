@@ -9,39 +9,43 @@ from torch_brain.data import Data
 
 
 class EEGNet(nn.Module):
-    r"""EEGNet from `Lawhern et al. 2018, EEGNet: a compact convolutional neural network
-    for EEG-based brain-computer interfaces <https://doi.org/10.1088/1741-2552/aace8c>`_.
+    r"""EEGNet, a compact convolutional neural network for EEG classification.
 
-    EEGNet classifies a window of multi-channel EEG in three steps:
+    `Lawhern et al. (2018) <https://doi.org/10.1088/1741-2552/aace8c>`_
+    classify a window of multi-channel EEG in three steps.
 
     1. A temporal convolution learns :math:`F_1` frequency filters.
-    2. A depthwise convolution over all channels learns :math:`D` spatial filters for
-       each frequency filter.
-    3. A separable convolution summarizes each of the :math:`D \cdot F_1` feature
-       maps over time, and mixes them into :math:`F_2` features.
+    2. A depthwise convolution across EEG channels learns :math:`D` spatial
+       filters for each frequency filter.
+    3. A separable convolution summarizes each of the :math:`D \cdot F_1`
+       feature maps over time and combines them into :math:`F_2` feature maps.
 
-    A linear layer then maps the flattened features to class logits. This follows the
-    authors' reference implementation (`arl-eegmodels
-    <https://github.com/vlawhern/arl-eegmodels>`_), including the max-norm constraints
-    on the spatial filters and on the classifier. The defaults give EEGNet-8,2.
+    A linear layer maps the flattened features to class logits.
 
-    Use the transform returned by :meth:`get_input_fn` to convert
-    :class:`~torch_brain.data.Data` samples into the input of :meth:`forward`.
+    We follow the authors' `reference implementation
+    <https://github.com/vlawhern/arl-eegmodels>`_, including the max-norm
+    constraints on the spatial filters and the classifier. The defaults give
+    EEGNet-8,2.
+
+    Use :meth:`get_input_fn` to convert :class:`~torch_brain.data.Data` samples
+    into inputs for :meth:`forward`.
 
     Args:
-        num_channels: Number of input channels :math:`C`.
-        num_samples: Number of time samples :math:`T` in an input window.
+        num_channels: Number of EEG channels :math:`C`.
+        num_samples: Number of time samples :math:`T` per window.
         num_classes: Number of output classes.
-        num_temporal_filters: Number of temporal filters :math:`F_1`. Defaults to ``8``.
-        depth_multiplier: Number of spatial filters per temporal filter :math:`D`.
-            Defaults to ``2``.
-        num_pointwise_filters: Number of pointwise filters :math:`F_2`. Defaults to
-            :math:`D \cdot F_1`.
-        kernel_length: Length of the temporal filters (in samples). The paper uses
-            half the sampling rate. Defaults to ``64``.
-        dropout: Dropout rate. The paper uses ``0.5`` for within-subject and ``0.25``
-            for cross-subject classification. Defaults to ``0.5``.
-        max_norm: Maximum L2 norm of each class's weights in the classifier.
+        num_temporal_filters: Number of temporal filters :math:`F_1`.
+            Defaults to ``8``.
+        depth_multiplier: Number of spatial filters :math:`D` per temporal
+            filter. Defaults to ``2``.
+        num_pointwise_filters: Number of pointwise filters :math:`F_2`.
+            Defaults to :math:`D \cdot F_1`.
+        kernel_length: Length of each temporal filter in samples. The paper
+            uses half the sampling rate. Defaults to ``64``.
+        dropout: Dropout probability. The paper uses ``0.5`` for within-subject
+            classification and ``0.25`` for cross-subject classification.
+            Defaults to ``0.5``.
+        max_norm: Maximum L2 norm of the classifier weights for each class.
             Defaults to ``0.25``.
     """
 
@@ -107,21 +111,15 @@ class EEGNet(nn.Module):
         return self.classifier(self.features(x.unsqueeze(1)))
 
     def get_input_fn(self) -> "EEGNetInputFn":
-        r"""Returns the transform that converts a :class:`~torch_brain.data.Data`
-        sample into the input of :meth:`forward`.
+        r"""Returns a transform that prepares one EEG window for :meth:`forward`.
 
-        It is intended to be used as the last transform of a
-        :class:`~torch_brain.datasets.Dataset`, with batches assembled by
-        :func:`~torch_brain.batching.collate`. Resampling, filtering and scaling of
-        the signal are left to earlier transforms.
+        Use it as the last transform of a :class:`~torch_brain.datasets.Dataset`
+        and assemble batches with :func:`~torch_brain.batching.collate`. Apply
+        any filtering, resampling or scaling in earlier transforms.
 
-        Expected attributes of ``data``:
-
-        - ``eeg.signal``: Signal of shape :math:`(T, C)`.
-
-        The transform returns a dict with ``x``, a ``float32`` array of shape
-        :math:`(C, T)`. It raises ``ValueError`` if the shape is not
-        ``(num_channels, num_samples)``.
+        Each sample needs ``data.eeg.signal``, of shape :math:`(T, C)`. The transform
+        returns a dictionary with ``x``, a ``float32`` array of shape :math:`(C, T)`.
+        It raises ``ValueError`` if this shape is not ``(num_channels, num_samples)``.
         """
         return EEGNetInputFn(self.num_channels, self.num_samples)
 
