@@ -90,7 +90,7 @@ class Pipeline(BrainsetPipeline):
         brainset_description = BrainsetDescription(
             id="perich_miller_population_2018",
             origin_version="dandi/000688/draft",
-            derived_version="1.0.0",
+            derived_version="1.0.1",
             source="https://dandiarchive.org/dandiset/000688",
             description="This dataset contains electrophysiology and behavioral data from "
             "three macaques performing either a center-out task or a continuous random "
@@ -256,7 +256,15 @@ def extract_center_out_reaching_trials(nwbfile, cursor):
     trial_table["end"] = trial_grid[1:]
     trial_table["start"] = trial_grid[:-1]
 
-    trials = Interval.from_dataframe(trial_table)
+    timekeys = [
+        "start",
+        "end",
+        "start_time",
+        "stop_time",
+        "target_on_time",
+        "go_cue_time",
+    ]
+    trials = Interval.from_dataframe(trial_table, timekeys=timekeys)
     assert trials.is_disjoint()
 
     # find valid trials
@@ -303,7 +311,8 @@ def extract_random_target_reaching_trials(nwbfile, cursor):
         }
     )
 
-    trials = Interval.from_dataframe(trial_table)
+    timekeys = ["start", "end", "go_cue_time_array"]
+    trials = Interval.from_dataframe(trial_table, timekeys=timekeys)
 
     # find valid trials
     success_mask = trials.result == "R"

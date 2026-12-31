@@ -76,7 +76,7 @@ class Pipeline(BrainsetPipeline):
         brainset_description = BrainsetDescription(
             id=self.brainset_id,
             origin_version="dandi/000941/0.241029.1405",
-            derived_version="1.0.0",
+            derived_version="1.0.1",
             source="https://dandiarchive.org/dandiset/000941",
             description="FALCON M1: threshold crossings from a 64-channel Utah array in "
             "motor cortex of a monkey performing reach-to-grasp, with 16 EMG channels as "
@@ -187,7 +187,15 @@ def extract_trials(nwbfile) -> Interval:
     table = table.drop(
         columns=[c for c in table.columns if table[c].dtype == object], errors="ignore"
     )
-    return Interval.from_dataframe(table)
+    timekeys = [
+        "start",
+        "end",
+        "gocue_time",
+        "move_onset_time",
+        "contact_time",
+        "reward_time",
+    ]
+    return Interval.from_dataframe(table, timekeys=timekeys)
 
 
 def assign_domains(data: Data, split: str) -> None:

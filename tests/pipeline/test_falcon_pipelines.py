@@ -137,8 +137,18 @@ def _make_m1(path):
     _add_eval_mask(nwbfile)
     nwbfile.add_trial_column(name="result", description="free text (dropped)")
     nwbfile.add_trial_column(name="gocue_time", description="numeric (kept)")
-    nwbfile.add_trial(start_time=1.0, stop_time=1.4, result="R", gocue_time=1.1)
-    nwbfile.add_trial(start_time=1.4, stop_time=1.8, result="F", gocue_time=1.5)
+    for name in ("move_onset_time", "contact_time", "reward_time"):
+        nwbfile.add_trial_column(name=name, description="numeric (kept)")
+    for start, result in ((1.0, "R"), (1.4, "F")):
+        nwbfile.add_trial(
+            start_time=start,
+            stop_time=start + 0.4,
+            result=result,
+            gocue_time=start + 0.1,
+            move_onset_time=start + 0.15,
+            contact_time=start + 0.2,
+            reward_time=start + 0.3,
+        )
     return _write(nwbfile, path)
 
 
@@ -289,6 +299,12 @@ def test_m1_extract_trials(tmp_path):
     np.testing.assert_allclose(trials.start, [1.0, 1.4])
     np.testing.assert_allclose(trials.end, [1.4, 1.8])
     np.testing.assert_allclose(trials.gocue_time, [1.1, 1.5])
+    # event times have to follow the origin when slicing
+    sliced = trials.slice(1.4, 1.8)
+    np.testing.assert_allclose(sliced.gocue_time, [0.1])
+    np.testing.assert_allclose(sliced.move_onset_time, [0.15])
+    np.testing.assert_allclose(sliced.contact_time, [0.2])
+    np.testing.assert_allclose(sliced.reward_time, [0.3])
     # free-text columns are dropped when pandas types them as ``object`` (pandas < 3);
     # pandas >= 3 infers a string dtype, which is kept. Either way the result must
     # still be writable to HDF5.
