@@ -56,8 +56,7 @@ class PhysioNetMI2009(MultiChannelDatasetMixin, Dataset):
     **Splits**
 
     All splits are across subjects, and contain the imagined movement trials (4 classes).
-    Rest trials and real movements are not part of any split. Only the recordings of the
-    chosen ``split`` are opened.
+    Rest trials and real movements are not part of any split.
 
     .. list-table::
         :header-rows: 1
