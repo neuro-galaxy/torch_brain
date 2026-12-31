@@ -78,7 +78,7 @@ div.cell > div.cell_input {
   background: none;
 }
 
-html[data-theme] :is(.highlight-pycon, .highlight-python, .highlight-ipython3) div.highlight {
+html[data-theme] :is(.highlight-default, .highlight-pycon, .highlight-python, .highlight-ipython3) div.highlight {
   pre:has(.gp) { color: light-dark(#000, #fff); }
   .gp { color: light-dark(#404c60, #c2ccda); }
   .go { color: light-dark(#6b7078, #868e99); }
