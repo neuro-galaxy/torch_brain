@@ -1,6 +1,9 @@
 TorchBrain documentation
 ========================
 
+.. role:: tb-pill
+.. role:: tb-more
+
 **TorchBrain** is a library for writing training pipelines and deep learning models
 focused on neural data.
 
@@ -14,6 +17,23 @@ It stores neural recordings temporally and is optimized for lazily loading
 arbitrary time-slices.
 Finally, TorchBrain also provides :ref:`a collection of tools <brainsets_guide>`
 to pre-process existing datasets into this data format.
+
+.. card:: Built with TorchBrain
+    :link: projects
+    :link-type: doc
+    :class-card: tb-banner
+
+    Explore the models and benchmarks that use TorchBrain.
+
+    :tb-pill:`POYO`
+    :tb-pill:`POYO+`
+    :tb-pill:`POSSM`
+    :tb-pill:`NuCLR`
+    :tb-pill:`MOJO`
+    :tb-pill:`BEEMO`
+    :tb-pill:`iMINDBench`
+    :tb-pill:`BrainWideBench`
+    :tb-more:`See all →`
 
 If you encounter any bugs or have feature requests, please submit them to our
 `GitHub Issues page <https://github.com/neuro-galaxy/torch_brain/issues>`_.

@@ -1,0 +1,93 @@
+/* Tables on the "Built with TorchBrain" page */
+table.tb-projects {
+    width: 100%;
+    border: 1px solid var(--pst-color-border);
+    border-radius: 0.5rem;
+    border-collapse: separate;
+    border-spacing: 0;
+    overflow: hidden;
+
+    th,
+    td {
+        border: 0;
+        padding: 0.35rem 0.8rem;
+        vertical-align: middle;
+    }
+
+    th {
+        font-size: 0.7rem;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
+        color: var(--pst-color-text-muted);
+    }
+
+    tbody tr {
+        background: transparent !important;
+    }
+
+    tbody td {
+        border-top: 1px solid var(--pst-color-border);
+        font-size: 0.9rem;
+    }
+
+    .line-block {
+        margin: 0;
+    }
+
+    /* Project name, then the small "code" link */
+    .line:first-child a:first-child {
+        font-size: 1rem;
+        font-weight: 700;
+        text-decoration: none;
+    }
+
+    .line:first-child a:not(:first-child) {
+        font-size: 0.75rem;
+    }
+}
+
+.tb-by {
+    margin-left: 0.35rem;
+    font-size: 0.78rem;
+    color: var(--pst-color-text-muted);
+}
+
+.tb-chip,
+.tb-data,
+.tb-neurips,
+.tb-iclr,
+.tb-arxiv {
+    display: inline-block;
+    padding: 0 0.45rem;
+    border: 1px solid var(--pst-color-border);
+    border-radius: 1rem;
+    font-size: 0.7rem;
+    line-height: 1.5;
+    white-space: nowrap;
+}
+
+.tb-chip {
+    font-family: var(--pst-font-family-monospace);
+    background: var(--pst-color-surface);
+}
+
+.tb-neurips,
+.tb-iclr,
+.tb-arxiv {
+    margin: 0 0.3rem;
+    font-weight: 600;
+}
+
+.tb-neurips {
+    color: var(--pst-color-primary);
+    border-color: var(--pst-color-primary);
+}
+
+.tb-iclr {
+    color: var(--pst-color-secondary);
+    border-color: var(--pst-color-secondary);
+}
+
+.tb-arxiv {
+    color: var(--pst-color-text-muted);
+}

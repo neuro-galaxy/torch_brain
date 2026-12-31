@@ -71,6 +71,7 @@ html_theme_options = {
 
 html_static_path = ["_static", "generated/css", "js"]
 html_css_files = ["css/custom.css", "styles/code.css"]
+html_sidebars = {"projects": []}
 templates_path = ["_templates"]
 
 add_module_names = True
@@ -153,6 +154,10 @@ def add_js_css_files(app, pagename, templatename, context, doctree):
         app.add_css_file("styles/api-search.css")
     elif pagename.startswith("generated/api"):
         app.add_css_file("styles/api.css")
+    elif pagename == "projects":
+        app.add_css_file("styles/projects.css")
+    elif pagename == "index":
+        app.add_css_file("styles/landing.css")
 
 
 def _process_bases(app, name, obj, options, bases):

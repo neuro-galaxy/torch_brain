@@ -1,0 +1,65 @@
+/* "Built with TorchBrain" banner on the landing page */
+.sd-card.tb-banner {
+    margin: 1.5rem 0 2rem !important;
+    border: 1px solid color-mix(in srgb, var(--pst-color-primary) 35%, transparent);
+    border-radius: 0.9rem;
+    background: linear-gradient(
+        120deg,
+        color-mix(in srgb, var(--pst-color-primary) 20%, var(--pst-color-background)),
+        color-mix(in srgb, var(--pst-color-secondary) 20%, var(--pst-color-background))
+    );
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+
+    &:hover {
+        transform: translateY(-2px);
+        border-color: var(--pst-color-primary);
+        box-shadow: 0 0.5rem 1.25rem var(--pst-color-shadow) !important;
+    }
+
+    .sd-card-body {
+        padding: 1.6rem 1.8rem;
+        background: transparent; /* let the gradient show */
+    }
+
+    .sd-card-title {
+        margin-bottom: 0.4rem;
+        font-size: 1.6rem;
+        line-height: 1.2;
+    }
+
+    .sd-card-text {
+        margin-bottom: 0.9rem;
+        font-size: 1.05rem;
+    }
+
+    .sd-card-text:last-child {
+        margin-bottom: 0;
+    }
+}
+
+.tb-pill {
+    display: inline-block;
+    margin: 0.15rem 0.2rem 0.15rem 0;
+    padding: 0.15rem 0.75rem;
+    border: 1px solid var(--pst-color-border);
+    border-radius: 1rem;
+    background: var(--pst-color-background);
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+.tb-more {
+    margin-left: 0.4rem;
+    color: var(--pst-color-primary);
+    font-size: 0.95rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sd-card.tb-banner,
+    .sd-card.tb-banner:hover {
+        transform: none;
+        transition: none;
+    }
+}
