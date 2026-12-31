@@ -51,8 +51,8 @@ class Transform:
 def get_dataloader(split: str, model: EEGNet) -> DataLoader:
     dataset = PhysioNetMI2009(
         args.data_root,
-        split=split,
         split_type="cbramod",
+        split=split,
         transform=Transform(model),
     )
     sampler = TrialSampler(
