@@ -1,6 +1,6 @@
 html[data-theme] div.highlight {
   --code-bg: light-dark(#f4f5f7, #232528);
-  --code-fg: light-dark(#343b59, #c0caf5);
+  --code-fg: light-dark(#202933, #e4e9ef);
   --code-muted: light-dark(#5c6583, #919ac0);
   background: var(--code-bg);
   color: var(--code-fg);
@@ -26,11 +26,10 @@ html[data-theme] div.highlight {
     font-style: inherit;
   }
 
-  .n, .nn, .w { color: inherit; }
+  .n, .nn, .w, .o, .p { color: inherit; }
   .k, .kd, .kn, .kp, .kr, .kt, .ow, .nb, .nd, .bp { color: light-dark(#7847a2, #bb9af7); }
   .nc, .ne { color: light-dark(#006c80, #0db9d7); }
   .nf, .fm { color: light-dark(#2959aa, #7aa2f7); }
-  .o, .p, .gp { color: light-dark(#006c86, #89ddff); }
   .na { color: light-dark(#8f5e15, #e0af68); }
   .s, .s1, .s2, .sa, .sb, .sc, .sd, .se, .sh, .si, .sr, .ss, .sx, .dl {
     color: light-dark(#385f0d, #9ece6a);
@@ -41,7 +40,8 @@ html[data-theme] div.highlight {
     font-style: italic;
   }
   .linenos { color: var(--code-muted); }
-  .go { color: light-dark(#515b7a, #a0aaca); }
+  .gp { color: light-dark(#404c60, #c2ccda); }
+  .go { color: light-dark(#6b7078, #868e99); }
   .gr, .err, .gt { color: light-dark(#b52c43, #ffadb9); border: none; }
   .hll { background: light-dark(#e1eaf6, #2a3c50); }
 
@@ -76,12 +76,6 @@ div.literal-block-wrapper,
 div.cell > div.cell_input {
   border: none;
   background: none;
-}
-
-html[data-theme] :is(.highlight-default, .highlight-pycon, .highlight-python, .highlight-ipython3) div.highlight {
-  pre:has(.gp) { color: light-dark(#000, #fff); }
-  .gp { color: light-dark(#404c60, #c2ccda); }
-  .go { color: light-dark(#6b7078, #868e99); }
 }
 
 .cell_input div.highlight {
