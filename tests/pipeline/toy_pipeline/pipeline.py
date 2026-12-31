@@ -94,7 +94,7 @@ class Pipeline(BrainsetPipeline):
         record(self.raw_dir, "process", id)
         print(f"hello from {id}")
         logging.info(f"log from {id}")
-        subprocess.run(["echo", f"subprocess of {id}"], check=True)
+        subprocess.run(f"echo subprocess of {id}", shell=True, check=True)
         if id in self.args.kill:
             if self.args.leave_subprocess:
                 item2_path = self.processed_dir / "item2.h5"

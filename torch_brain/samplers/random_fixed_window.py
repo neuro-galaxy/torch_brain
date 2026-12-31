@@ -1,5 +1,6 @@
 import logging
 import math
+import warnings
 from functools import cached_property
 
 import torch
@@ -14,9 +15,9 @@ class RandomFixedWindowSampler(torch.utils.data.Sampler[DatasetIndex]):
     Given the :obj:`sampling_intervals` dictionary mapping session IDs to
     :class:`torch_brain.data.Interval` objects, this sampler produces
     :class:`~torch_brain.datasets.DatasetIndex` objects for indexing a
-    :class:`~torch_brain.datasets.Dataset`. Each call to :meth:`__iter__` applies a
-    fresh random temporal jitter and re-shuffles the windows, so every epoch explores
-    slightly different positions within each interval.
+    :class:`~torch_brain.datasets.Dataset`. Each pass over
+    the sampler (an epoch) applies a new random temporal jitter and re-shuffles the
+    windows, so every epoch explores slightly different positions within each interval.
 
     In one epoch, the number of samples generated from a single contiguous interval
     of length :math:`L` is:
@@ -29,8 +30,9 @@ class RandomFixedWindowSampler(torch.utils.data.Sampler[DatasetIndex]):
             Typically obtained from
             :meth:`~torch_brain.datasets.Dataset.get_sampling_intervals`.
         window_length: Duration of each sampled window in seconds.
-        generator: Optional RNG used for jitter and
-            shuffling. If ``None`` (default), uses the default global PyTorch generator.
+        seed: Seed for jitter and shuffling. If set, each epoch gets its own
+            reproducible windows. If ``None`` (default), uses PyTorch's global RNG.
+        generator: Deprecated, use :obj:`seed` instead.
         drop_short: If ``True`` (default), intervals shorter than
             :obj:`window_length` are silently skipped with a warning logged. If
             ``False``, a :exc:`ValueError` is raised for any short interval.
@@ -49,6 +51,7 @@ class RandomFixedWindowSampler(torch.utils.data.Sampler[DatasetIndex]):
         >>> sampler = RandomFixedWindowSampler(
         ...     sampling_intervals=sampling_intervals,
         ...     window_length=1.0,
+        ...     seed=123,
         ... )
         >>> len(sampler)
         300
@@ -59,16 +62,28 @@ class RandomFixedWindowSampler(torch.utils.data.Sampler[DatasetIndex]):
         *,
         sampling_intervals: dict[str, Interval],
         window_length: float,
+        seed: int | None = None,
         generator: torch.Generator | None = None,
         drop_short: bool = True,
     ):
         if window_length <= 0:
             raise ValueError("window_length must be greater than 0.")
+        if generator is not None and seed is not None:
+            raise ValueError("generator and seed cannot both be set.")
+        if generator is not None:
+            warnings.warn(
+                "The `generator` argument of `RandomFixedWindowSampler` is deprecated and "
+                "will be removed in a future version. Pass `seed` instead.",
+                DeprecationWarning,
+                stacklevel=2,
+            )
 
         self.sampling_intervals = sampling_intervals
         self.window_length = window_length
         self.generator = generator
         self.drop_short = drop_short
+        self.seed = seed
+        self._epoch = 0
 
     @cached_property
     def _estimated_len(self) -> int:
@@ -103,11 +118,34 @@ class RandomFixedWindowSampler(torch.utils.data.Sampler[DatasetIndex]):
         r"""Returns the estimated number of samples per epoch across all sessions."""
         return self._estimated_len
 
+    def set_epoch(self, epoch: int) -> None:
+        r"""Sets which epoch to sample next.
+
+        Use this when resuming from a checkpoint, and before every epoch in distributed
+        training. Otherwise, the sampler moves to the next epoch on its own.
+        This is a no-op if :obj:`seed` is not set.
+
+        Args:
+            epoch: Epoch number, starting from 0.
+        """
+        self._epoch = epoch
+
+    def _next_generator(self) -> torch.Generator | None:
+        if self.seed is None:
+            return self.generator
+        # Must be on the default device, since that's where torch samples from
+        generator = torch.Generator(device=torch.empty(0).device)
+        generator.manual_seed(self.seed + self._epoch)
+        # Advance before yielding, so that ending an epoch early can't repeat it
+        self._epoch += 1
+        return generator
+
     def __iter__(self):
         r"""Yields shuffled :class:`~torch_brain.datasets.DatasetIndex` objects with random temporal jitter."""
         if len(self) == 0.0:
             raise ValueError("All intervals are too short to sample from.")
 
+        generator = self._next_generator()
         indices = []
         for session_name, sampling_intervals in self.sampling_intervals.items():
             for start, end in sampling_intervals:
@@ -123,7 +161,7 @@ class RandomFixedWindowSampler(torch.utils.data.Sampler[DatasetIndex]):
 
                 # sample a random offset
                 left_offset = (
-                    torch.rand(1, generator=self.generator).item() * self.window_length
+                    torch.rand(1, generator=generator).item() * self.window_length
                 )
 
                 indices_ = [
@@ -160,5 +198,5 @@ class RandomFixedWindowSampler(torch.utils.data.Sampler[DatasetIndex]):
                         )
 
         # shuffle
-        for idx in torch.randperm(len(indices), generator=self.generator):
+        for idx in torch.randperm(len(indices), generator=generator):
             yield indices[idx]

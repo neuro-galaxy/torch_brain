@@ -91,13 +91,22 @@ __api_ref__ = {
     "description": None,
     "sections": [
         {
-            "title": "Base Classes & Mixins",
+            "title": "Base Classes",
             "description": _base_classes_doc,
             "autosummary": [
                 "Dataset",
                 "DatasetIndex",
                 "NestedDataset",
                 "OpenNeuroDataset",
+            ],
+        },
+        {
+            "title": "Mixins",
+            "description": (
+                "Mixin classes add modality-specific functionalities to the "
+                ":class:`Dataset` classes."
+            ),
+            "autosummary": [
                 "SpikingDatasetMixin",
                 "CalciumImagingDatasetMixin",
                 "MultiChannelDatasetMixin",
