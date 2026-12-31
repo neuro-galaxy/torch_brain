@@ -22,7 +22,9 @@ from .utils import _check_hdf5_object, _size_repr
 
 logger = logging.getLogger(__name__)
 
-# Bump only when the on-disk layout changes. Files without it are format version 1.
+# Bump only when older code would fail on or misread existing classes, since it makes
+# older installs refuse the file. Adding a new data class doesn't need a bump.
+# Files without it are format version 1.
 _FORMAT_VERSION = 1
 _FILE_METADATA_KEYS = ("_format_version", "_torch_brain_version")
 
@@ -414,12 +416,11 @@ class Data:
 
         format_version = attrs.get("_format_version", 1)
         if format_version > _FORMAT_VERSION:
-            warnings.warn(
-                f"File was written by torch_brain {attrs.get('_torch_brain_version')} "
-                f"(format version {format_version}), which is newer than the "
-                f"installed torch_brain (format version {_FORMAT_VERSION}). "
-                "Upgrade torch_brain if loading fails.",
-                stacklevel=2,
+            raise ValueError(
+                f"This file uses format version {format_version}, but the installed "
+                f"torch_brain only supports up to {_FORMAT_VERSION}. It was written "
+                f"by torch_brain {attrs.get('_torch_brain_version')}, try upgrading "
+                "torch_brain."
             )
 
         data = {}

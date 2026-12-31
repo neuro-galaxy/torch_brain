@@ -452,7 +452,8 @@ class TestVersionAttrs:
         assert data.x == 1
         assert data.child.y == 2
 
-    def test_load_newer_format_version_warns(self, test_filepath):
+    @pytest.mark.parametrize("lazy", [True, False])
+    def test_load_newer_format_version_raises(self, test_filepath, lazy):
         from torch_brain.data.data import _FORMAT_VERSION
 
         self._make_data().save(test_filepath)
@@ -460,6 +461,5 @@ class TestVersionAttrs:
             f.attrs["_format_version"] = _FORMAT_VERSION + 1
             f.attrs["_torch_brain_version"] = "99.0.0"
 
-        with pytest.warns(UserWarning, match="99.0.0"):
-            data = Data.load(test_filepath, lazy=False)
-        assert data.x == 1
+        with pytest.raises(ValueError, match="99.0.0"):
+            Data.load(test_filepath, lazy=lazy)
