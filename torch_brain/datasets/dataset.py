@@ -1,11 +1,12 @@
 import copy
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
 import h5py
 import numpy as np
 import torch
+from typing_extensions import Self
 
 from torch_brain.data import Data, Interval
 from torch_brain.utils import np_string_prefix
@@ -121,6 +122,69 @@ class Dataset(torch.utils.data.Dataset):
     def recording_ids(self) -> list[str]:
         """Sorted list of recording IDs in the dataset."""
         return self._recording_ids
+
+    def select_recordings(self, recording_ids: Iterable[str]) -> Self:
+        """Return a new dataset with only the given recordings.
+
+        The returned dataset is a shallow copy of this dataset, with recordings limited
+        to ``recording_ids``. Attributes computed in ``__init__`` are copied as is, and
+        not recomputed.
+
+        For example, to split a dataset by recording:
+
+        .. code-block:: python
+
+            ds = Dataset(...)
+            val_rids = ds.recording_ids[:10]
+            train_ds = ds.drop_recordings(val_rids)
+            val_ds = ds.select_recordings(val_rids)
+
+        Args:
+            recording_ids: IDs of the recordings to keep.
+
+        Returns:
+            A new dataset containing only ``recording_ids``.
+
+        Raises:
+            ValueError: If any of the ``recording_ids`` are not in this dataset.
+        """
+        selected = self._validate_recording_ids(recording_ids)
+        ds = copy.copy(self)
+        ds._recording_ids = sorted(selected)
+        if hasattr(self, "_data_objects"):
+            ds._data_objects = {r: self._data_objects[r] for r in ds._recording_ids}
+        else:
+            ds._filepaths = {r: self._filepaths[r] for r in ds._recording_ids}
+        return ds
+
+    def drop_recordings(self, recording_ids: Iterable[str]) -> Self:
+        """Return a new dataset without the given recordings.
+
+        The returned dataset is a shallow copy of this dataset with ``recording_ids``
+        removed. Attributes computed in ``__init__`` are copied as is, and not recomputed.
+
+        Args:
+            recording_ids: IDs of the recordings to leave out.
+
+        Returns:
+            A new dataset containing all recordings except ``recording_ids``.
+
+        Raises:
+            ValueError: If any of the ``recording_ids`` are not in this dataset.
+        """
+        dropped = self._validate_recording_ids(recording_ids)
+        return self.select_recordings(
+            [r for r in self.recording_ids if r not in dropped]
+        )
+
+    def _validate_recording_ids(self, recording_ids: Iterable[str]) -> set[str]:
+        if isinstance(recording_ids, str):
+            raise TypeError("recording_ids must be a list of recording IDs, not a str")
+        unique_ids = set(recording_ids)
+        unknown = sorted(unique_ids - set(self.recording_ids))
+        if unknown:
+            raise ValueError(f"Recordings not found in the dataset: {unknown}")
+        return unique_ids
 
     def get_recording(self, recording_id: str, _namespace: str = "") -> Data:
         """Get lazy-loaded :class:`torch_brain.data.Data` object for a recording.

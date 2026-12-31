@@ -1,4 +1,8 @@
+import copy
+from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping
+
+from typing_extensions import Self
 
 from torch_brain.data import Data, Interval
 from torch_brain.utils import np_string_prefix
@@ -69,6 +73,57 @@ class NestedDataset(Dataset):
     def datasets(self) -> dict[str, Dataset]:
         """The underlying mapping from dataset name to `Dataset`."""
         return self._datasets
+
+    def select_recordings(self, recording_ids: Iterable[str]) -> Self:
+        """Return a new nested dataset with only the given recordings.
+
+        The returned dataset is a shallow copy of this dataset, with recordings limited
+        to ``recording_ids``. The child datasets are also copied, and the originals are
+        not modified. Child datasets with no selected recordings are removed.
+
+        Args:
+            recording_ids: IDs of the recordings to keep, of the form
+                ``"<dataset_name>/<recording_id>"``.
+
+        Returns:
+            A new nested dataset containing only ``recording_ids``.
+
+        Raises:
+            ValueError: If any of the ``recording_ids`` are not in this dataset.
+        """
+        selected = self._validate_recording_ids(recording_ids)
+        child_ids = defaultdict(list)
+        for rid in selected:
+            dataset_name, child_rid = rid.split(_SEPARATOR, 1)
+            child_ids[dataset_name].append(child_rid)
+
+        ds = copy.copy(self)
+        ds._recording_ids = sorted(selected)
+        ds._datasets = {
+            name: child.select_recordings(child_ids[name])
+            for name, child in self.datasets.items()
+            if name in child_ids
+        }
+        return ds
+
+    def drop_recordings(self, recording_ids: Iterable[str]) -> Self:
+        """Return a new nested dataset without the given recordings.
+
+        The returned dataset is a shallow copy of this dataset with ``recording_ids``
+        removed. The child datasets are also copied, and the originals are not modified.
+        Child datasets with no remaining recordings are removed.
+
+        Args:
+            recording_ids: IDs of the recordings to leave out, of the form
+                ``"<dataset_name>/<recording_id>"``.
+
+        Returns:
+            A new nested dataset containing all recordings except ``recording_ids``.
+
+        Raises:
+            ValueError: If any of the ``recording_ids`` are not in this dataset.
+        """
+        return super().drop_recordings(recording_ids)
 
     def get_recording(self, recording_id: str, _namespace: str = "") -> Data:
         """Return a full `Data` recording from the appropriate child dataset.

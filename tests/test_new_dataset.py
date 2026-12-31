@@ -4,6 +4,7 @@ from unittest.mock import patch
 
 import h5py
 import numpy as np
+import pandas as pd
 import pytest
 
 from torch_brain.data import (
@@ -268,6 +269,56 @@ class TestDataset:
         with pytest.raises(KeyError):
             ds.get_recording("illegal_recording_id")
 
+    @pytest.mark.parametrize("keep_files_open", [True, False])
+    def test_select_and_drop_recordings(self, dummy_spiking_brainset, keep_files_open):
+        class ChildDataset(Dataset): ...
+
+        ds = ChildDataset(dummy_spiking_brainset, keep_files_open=keep_files_open)
+        val_rids = ["session3", "session1"]
+        train_ds = ds.drop_recordings(val_rids)
+        val_ds = ds.select_recordings(val_rids)
+
+        assert train_ds.recording_ids == ["session2", "session4"]
+        assert val_ds.recording_ids == ["session1", "session3"]
+        for split_ds in (train_ds, val_ds):
+            assert isinstance(split_ds, ChildDataset)
+            assert list(split_ds.get_sampling_intervals()) == split_ds.recording_ids
+
+        assert val_ds.get_recording("session1").session.id == "session1"
+        with pytest.raises(KeyError):
+            train_ds.get_recording("session1")
+
+        # Original dataset is not modified
+        assert ds.recording_ids == ["session1", "session2", "session3", "session4"]
+        assert ds.get_recording("session1").session.id == "session1"
+
+    def test_select_and_drop_recordings_series(self, dummy_spiking_brainset):
+        # `in` on a Series checks its index, not its values
+        ds = Dataset(dummy_spiking_brainset)
+        rids = pd.Series(["session1", "session3"])
+        assert ds.select_recordings(rids).recording_ids == ["session1", "session3"]
+        assert ds.drop_recordings(rids).recording_ids == ["session2", "session4"]
+
+    def test_select_and_drop_recordings_empty(self, dummy_spiking_brainset):
+        ds = Dataset(dummy_spiking_brainset)
+        for empty_ds in (
+            ds.select_recordings([]),
+            ds.drop_recordings(ds.recording_ids),
+        ):
+            assert empty_ds.recording_ids == []
+            assert empty_ds.get_sampling_intervals() == {}
+
+        assert ds.drop_recordings([]).recording_ids == ds.recording_ids
+
+    def test_select_and_drop_recordings_unknown_id(self, dummy_spiking_brainset):
+        ds = Dataset(dummy_spiking_brainset)
+        with pytest.raises(ValueError, match="nonexistent"):
+            ds.select_recordings(["session1", "nonexistent"])
+        with pytest.raises(ValueError, match="nonexistent"):
+            ds.drop_recordings(["session1", "nonexistent"])
+        with pytest.raises(TypeError, match="not a str"):
+            ds.drop_recordings("session1")
+
 
 class TestNestedDataset:
     def test_init(self, dummy_spiking_brainset):
@@ -300,6 +351,58 @@ class TestNestedDataset:
         # test if input type other than expected:
         with pytest.raises(TypeError):
             NestedDataset(1)
+
+    def test_select_and_drop_recordings(self, dummy_spiking_brainset):
+        ds1 = Dataset(dummy_spiking_brainset, recording_ids=["session1", "session2"])
+        ds2 = Dataset(dummy_spiking_brainset, recording_ids=["session2", "session3"])
+        nested = NestedDataset({"ds1": ds1, "ds2": ds2})
+
+        val_rids = ["ds2/session2", "ds1/session1"]
+        train_ds = nested.drop_recordings(val_rids)
+        val_ds = nested.select_recordings(val_rids)
+
+        assert train_ds.recording_ids == ["ds1/session2", "ds2/session3"]
+        assert val_ds.recording_ids == ["ds1/session1", "ds2/session2"]
+        for split_ds in (train_ds, val_ds):
+            assert isinstance(split_ds, NestedDataset)
+            assert list(split_ds.get_sampling_intervals()) == split_ds.recording_ids
+        assert val_ds.get_recording("ds2/session2").session.id == "session2"
+
+        # Original dataset and its children are not modified
+        assert nested.datasets == {"ds1": ds1, "ds2": ds2}
+        assert len(nested.recording_ids) == 4
+        assert ds1.recording_ids == ["session1", "session2"]
+        assert ds2.recording_ids == ["session2", "session3"]
+
+        # IDs without the dataset prefix are unknown
+        with pytest.raises(ValueError, match="session1"):
+            nested.drop_recordings(["session1"])
+
+    def test_drop_recordings_removes_empty_children(self, dummy_spiking_brainset):
+        ds1 = Dataset(dummy_spiking_brainset, recording_ids=["session1", "session2"])
+        ds2 = Dataset(dummy_spiking_brainset, recording_ids=["session3"])
+        nested = NestedDataset({"ds1": ds1, "ds2": ds2})
+
+        dropped = nested.drop_recordings(["ds1/session1", "ds1/session2"])
+        assert dropped.recording_ids == ["ds2/session3"]
+        assert list(dropped.datasets) == ["ds2"]
+        assert list(nested.datasets) == ["ds1", "ds2"]
+
+    def test_select_and_drop_recordings_multi_level(self, dummy_spiking_brainset):
+        ds = Dataset(dummy_spiking_brainset, recording_ids=["session1", "session2"])
+        nested = NestedDataset({"outer": NestedDataset({"inner": ds}), "flat": ds})
+
+        rids = ["outer/inner/session1", "flat/session2"]
+        selected = nested.select_recordings(rids)
+        dropped = nested.drop_recordings(rids)
+        assert list(selected.get_sampling_intervals()) == [
+            "outer/inner/session1",
+            "flat/session2",
+        ]
+        assert list(dropped.get_sampling_intervals()) == [
+            "outer/inner/session2",
+            "flat/session1",
+        ]
 
 
 class TestSpikingDatasetMixin:
