@@ -25,10 +25,10 @@ from .utils import _check_hdf5_object, _size_repr
 
 logger = logging.getLogger(__name__)
 
-# Bump only when older code would fail on or misread existing classes, since it makes
-# older installs refuse the file. Adding a new data class doesn't need a bump.
-# Files without it are format version 1.
-_FORMAT_VERSION = 1
+# Bump only when older code would fail on or misread existing classes.
+# It makes older torch_brain versions refuse the file.
+# Files without it are assumed to be format version 1.
+_FORMAT_VERSION = 1  # Layout compatibility version.
 _FILE_METADATA_KEYS = ("_format_version", "_torch_brain_version")
 
 
