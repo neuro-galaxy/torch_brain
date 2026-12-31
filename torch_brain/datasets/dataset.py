@@ -98,7 +98,7 @@ class Dataset(torch.utils.data.Dataset):
             recording_ids = [x.stem for x in dataset_dir.glob("*.h5")]
             if len(recording_ids) == 0:
                 raise ValueError(f"No recordings found at {dataset_dir}")
-        self._recording_ids = sorted(recording_ids)
+        self._recording_ids = sorted(set(recording_ids))
 
         fpaths = {r: dataset_dir / f"{r}.h5" for r in self.recording_ids}
         missing_files = [str(p) for p in fpaths.values() if not p.exists()]
