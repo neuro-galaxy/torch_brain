@@ -12,6 +12,7 @@ from pynwb.behavior import BehavioralTimeSeries
 
 from torch_brain.data import Data
 from torch_brain.datasets import KarpowiczPandarinathFalcon2024
+from torch_brain.pipeline import dandi as dandi_pipeline
 
 add_pipelines_to_path()
 from karpowicz_pandarinath_falcon_h1_2024 import (  # noqa: E402  # ty:ignore[unresolved-import]
@@ -257,17 +258,6 @@ def test_parse_filenames():
 # ---------------------------------------------------------------------------
 
 
-def test_h1_extract_spikes(tmp_path):
-    io, nwbfile = _open(_make_h1(tmp_path / H1_NAME))
-    with io:
-        spikes, units = h1.extract_spikes(nwbfile)
-    assert list(units.id.astype(str)) == ["chan000", "chan001", "chan002"]
-    assert list(units.count) == [3, 0, 2]
-    assert spikes.is_sorted()
-    np.testing.assert_allclose(spikes.timestamps, [0.1, 0.5, 0.9, 1.25, 1.3])
-    np.testing.assert_array_equal(spikes.unit_index, [0, 0, 0, 2, 2])
-
-
 def test_m1_extract_emg(tmp_path):
     io, nwbfile = _open(_make_m1(tmp_path / M1_NAME))
     with io:
@@ -382,6 +372,8 @@ def test_process_writes_hdf5(tmp_path, task):
     assert (_inside(data.falcon_eval_intervals, _timestamps()) == EVAL_MASK).all()
 
     if task == "h1":
+        assert list(data.units.id.astype(str)) == ["chan000", "chan001", "chan002"]
+        assert list(data.units.count) == [3, 0, 2]
         assert data.kinematics.pos.shape == data.kinematics.vel.shape == (N_SAMPLES, 7)
         assert list(data.kinematic_dims.name.astype(str)) == list(h1.KINEMATIC_DIMS)
         assert list(data.trials.number) == [1, 2, 3]
@@ -397,18 +389,20 @@ def test_process_writes_hdf5(tmp_path, task):
         assert data.trials.target.shape == (2, 2)
 
 
-def test_assign_domains_per_split():
+def test_h1_split_domains():
     expected = {
         "held_in_calib": ("train",),
         "held_in_minival": ("valid",),
         "held_out_calib": (),
     }
     for split, populated in expected.items():
-        data = Data(domain=h1.mask_to_interval(np.ones(3, bool), np.arange(3) * 0.02))
-        h1.assign_domains(data, split)
+        domain = h1.mask_to_interval(np.ones(3, bool), np.arange(3) * 0.02)
+        domains = h1.get_split_domains(domain, split)
         for name in ("train", "valid", "test"):
-            domain = getattr(data, f"{name}_domain")
-            assert (len(domain.start) == 1) == (name in populated), (split, name)
+            assert (len(domains[f"{name}_domain"].start) == 1) == (name in populated), (
+                split,
+                name,
+            )
 
 
 def test_process_skips_existing_output(tmp_path, capsys):
@@ -435,8 +429,10 @@ def test_manifest_download_process_roundtrip(tmp_path, monkeypatch, task):
     url = f"https://example.invalid/{name}"
     downloads = []
 
+    # H1 is a DandiPipeline, which makes the DANDI calls
+    dandi_module = dandi_pipeline if task == "h1" else module
     monkeypatch.setattr(
-        module,
+        dandi_module,
         "get_nwb_asset_list",
         lambda dandiset_id: [SimpleNamespace(path=f"{sub}/{name}", download_url=url)],
     )
@@ -445,7 +441,7 @@ def test_manifest_download_process_roundtrip(tmp_path, monkeypatch, task):
         downloads.append((path, url_, raw_dir_, overwrite))
         return raw_dir_ / path
 
-    monkeypatch.setattr(module, "download_file", fake_download)
+    monkeypatch.setattr(dandi_module, "download_file", fake_download)
 
     manifest = module.Pipeline.get_manifest(raw_dir, None)
     assert manifest.index.tolist() == [MANIFEST_IDS[task]]
