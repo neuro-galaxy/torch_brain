@@ -26,7 +26,7 @@ html[data-theme] div.highlight {
     font-style: inherit;
   }
 
-  .n, .w { color: inherit; }
+  .n, .no, .w { color: inherit; }
   .k, .kd, .kn, .kp, .kr, .kt, .ow { color: light-dark(#7135b1, #d3b6ff); }
   .nc, .ne { color: light-dark(#125bb1, #89c6ff); }
   .nf, .fm, .nb, .nd { color: light-dark(#7440ae, #c5a6ff); }
@@ -35,7 +35,7 @@ html[data-theme] div.highlight {
   .s, .s1, .s2, .sa, .sb, .sc, .sd, .se, .sh, .si, .sr, .ss, .sx, .dl {
     color: light-dark(#036852, #99dcba);
   }
-  .m, .mb, .mi, .mf, .mh, .mo, .il, .kc, .no { color: light-dark(#a34317, #ffc89c); }
+  .m, .mb, .mi, .mf, .mh, .mo, .il, .kc { color: light-dark(#a34317, #ffc89c); }
   .o, .p { color: light-dark(#4a5f76, #afbed0); }
   .c, .c1, .ch, .cm, .cp, .cpf, .cs, .linenos { color: var(--code-muted); }
   .go { color: light-dark(#4c5d74, #b4c2d3); }
