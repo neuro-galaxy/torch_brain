@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import contextlib
 import copy
 import logging
+import os
 import textwrap
+import uuid
 import warnings
 from collections.abc import Callable
 from pathlib import Path
@@ -522,13 +525,18 @@ class Data:
         if strict:
             raise RuntimeError("No file handle is open")
 
-    def save(self, path: Path | str):
+    def save(self, path: Path | str, *, atomic: bool = True):
         r"""Saves the data object to an HDF5 file (``.h5`` format) at the given path.
 
         If no file extension is provided, the default extension ".h5" is added.
 
         Args:
             path: Destination file path
+            atomic: If :obj:`True`, write the data to a temporary file in the
+                same directory and then rename it to ``path``. If the save fails,
+                any existing file at ``path`` is left untouched. If :obj:`False`,
+                write directly to ``path``. A failed save can then destroy the
+                existing file. Defaults to :obj:`True`.
 
         Example
 
@@ -547,8 +555,38 @@ class Data:
                 f"No file extension provided for saving data. Using: {path}."
             )
 
-        with h5py.File(path, "w") as f:
-            self.to_hdf5(f)
+        if not atomic:
+            with h5py.File(path, "w") as f:
+                self.to_hdf5(f)
+            return
+
+        # Resolve symlinks, otherwise os.replace would replace the link and not its target
+        if path.is_symlink():
+            path = path.resolve()
+
+        if path.exists():
+            # os.replace ignores the file's own permissions, so check them here
+            if not os.access(path, os.W_OK):
+                raise PermissionError(f"Cannot overwrite {path}")
+            old_stat = path.stat()
+        else:
+            old_stat = None
+
+        # Truncate the name to stay within the filename length limit
+        tmp_path = path.with_name(f".{path.name[:50]}.{uuid.uuid4().hex}.tmp")
+        try:
+            with h5py.File(tmp_path, "w") as f:
+                # Set before writing, so data for a private file isn't left exposed
+                if old_stat is not None:
+                    # Best effort: fails if the user isn't in the group, or on Windows
+                    with contextlib.suppress(AttributeError, OSError):
+                        os.chown(tmp_path, -1, old_stat.st_gid)
+                    tmp_path.chmod(old_stat.st_mode & 0o777)
+                self.to_hdf5(f)
+            os.replace(tmp_path, path)
+        except BaseException:
+            tmp_path.unlink(missing_ok=True)
+            raise
 
     def __enter__(self):
         return self
