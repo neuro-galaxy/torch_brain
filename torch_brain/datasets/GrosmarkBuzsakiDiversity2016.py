@@ -12,7 +12,7 @@ class GrosmarkBuzsakiDiversity2016(
 ):
     """
     Simultaneous LFP and sorted units from hippocampal CA1 of four rats running on a
-    novel maze (8 sessions, 35 to 93 minutes each). Recorded with silicon probes in both
+    novel maze (8 sessions, 34 to 93 minutes each). Recorded with silicon probes in both
     hemispheres.
 
     .. admonition:: Preprocessing
