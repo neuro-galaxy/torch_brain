@@ -26,6 +26,7 @@ SPLIT_SUBJECTS = {
     },
 }
 IMAGERY_RUNS = [4, 6, 8, 10, 12, 14]
+WINDOW_LENGTH = 4.0  # in seconds
 
 
 class PhysioNetMI2009(MultiChannelDatasetMixin, Dataset):
@@ -55,8 +56,8 @@ class PhysioNetMI2009(MultiChannelDatasetMixin, Dataset):
 
     **Splits**
 
-    All splits are across subjects, and contain the imagined movement trials (4 classes).
-    Rest trials and real movements are not part of any split.
+    All splits are across subjects, and contain the first 4 s of each imagined movement
+    trial (4 classes). Rest trials and real movements are not part of any split.
 
     .. list-table::
         :header-rows: 1
@@ -148,19 +149,21 @@ class PhysioNetMI2009(MultiChannelDatasetMixin, Dataset):
 
         Returns:
             Dictionary mapping recording IDs to intervals. If the dataset has a ``split``,
-            there is one interval per imagined movement trial. Otherwise, the intervals
-            cover the entire domain of each recording.
+            there is one interval per imagined movement trial, covering its first 4 s.
+            Otherwise, the intervals cover the entire domain of each recording.
         """
         if self.split is None:
             return super().get_sampling_intervals()
 
         return {
-            rid: _movement_trials(self.get_recording(rid).trials)
+            rid: _movement_windows(self.get_recording(rid).trials)
             for rid in self.recording_ids
         }
 
 
-def _movement_trials(trials: Interval) -> Interval:
-    # The last trial of S104R08 is cut short. The papers use 4 s windows, so they drop it.
-    is_complete = np.round(trials.end - trials.start, 2) >= 4.0
-    return trials.select_by_mask(is_complete & (trials.movement != "rest"))
+def _movement_windows(trials: Interval) -> Interval:
+    # The last trial of S104R08 is cut short, so it has no full window
+    is_complete = np.round(trials.end - trials.start, 2) >= WINDOW_LENGTH
+    windows = trials.select_by_mask(is_complete & (trials.movement != "rest"))
+    windows.end = windows.start + WINDOW_LENGTH
+    return windows
