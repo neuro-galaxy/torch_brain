@@ -1,17 +1,16 @@
 """Use Python naming conventions to refine Pygments' generic Name tokens."""
 
 from pygments.lexers import find_lexer_class_by_name
-from pygments.token import Name, Punctuation
+from pygments.token import Keyword, Name, Punctuation
 
 
-def _name_token(word, text, end, in_parens):
-    if word.isupper() and len(word) > 1:
-        return Name.Constant
-    if word[0].isupper() and not word.isupper():
+def _name_token(word, text, end, in_call):
+    is_call = text.startswith("(", end)
+    if word[0].isupper() and (is_call or not word.isupper()):
         return Name.Class
-    if text.startswith("(", end):
+    if is_call:
         return Name.Function
-    if in_parens and text.startswith("=", end) and not text.startswith("==", end):
+    if in_call and text.startswith("=", end) and not text.startswith("==", end):
         return Name.Attribute
     return Name
 
@@ -21,11 +20,18 @@ def _python_lexer(base):
         def get_tokens_unprocessed(self, text, *args, **kwargs):
             tokens = super().get_tokens_unprocessed(text, *args, **kwargs)
             depth = 0
+            in_def = False
             for pos, token, word in tokens:
-                if token is Punctuation:
+                if token is Keyword and word == "def":
+                    in_def = True
+                elif token is Punctuation:
                     depth = max(0, depth + word.count("(") - word.count(")"))
+                    if word == ")" and depth == 0:
+                        in_def = False
                 elif token is Name:
-                    token = _name_token(word, text, pos + len(word), depth > 0)
+                    token = _name_token(
+                        word, text, pos + len(word), depth > 0 and not in_def
+                    )
                 yield pos, token, word
 
     return PythonLexer
