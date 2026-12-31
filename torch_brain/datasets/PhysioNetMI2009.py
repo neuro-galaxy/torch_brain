@@ -29,11 +29,11 @@ IMAGERY_RUNS = [4, 6, 8, 10, 12, 14]
 
 
 class PhysioNetMI2009(MultiChannelDatasetMixin, Dataset):
-    """PhysioNet-MI: real and imagined fist and feet movements, with 64-channel EEG.
+    """The EEG Motor Movement/Imagery Dataset (EEGMMIDB) from PhysioNet.
 
-    This is the EEG Motor Movement/Imagery Dataset (EEGMMIDB) from PhysioNet. It has 109
-    subjects with 14 runs each. Each run is a separate recording, e.g. ``S001R04`` is
-    run 4 of subject 1.
+    Also known as PhysioNet-MI, this is 64-channel EEG of real and imagined fist and feet
+    movements. It has 109 subjects with 14 runs each. Each run is a separate recording,
+    e.g. ``S001R04`` is run 4 of subject 1.
 
     .. admonition:: Preprocessing
 
