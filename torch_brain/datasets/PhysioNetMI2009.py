@@ -47,9 +47,9 @@ class PhysioNetMI2009(MultiChannelDatasetMixin, Dataset):
 
     **Data contents**
 
-    Runs 1 and 2 are baselines with eyes open and eyes closed, respectively.
-    In runs 3-14, movement trials alternate with rest trials. Subjects perform
-    the movements in odd-numbered runs and imagine them in even-numbered runs.
+    Runs 1 and 2 of each subject are baselines with eyes open and eyes closed,
+    respectively. In runs 3-14, movement trials alternate with rest trials. Subjects
+    perform the movements in odd-numbered runs and imagine them in even-numbered runs.
 
     .. list-table::
         :header-rows: 1
