@@ -5,7 +5,6 @@ from collections.abc import Callable, Iterable, Mapping
 from typing_extensions import Self
 
 from torch_brain.data import Data, Interval
-from torch_brain.utils import np_string_prefix
 
 from .dataset import Dataset, DatasetIndex
 from .mixins import SpikingDatasetMixin
@@ -64,7 +63,7 @@ class NestedDataset(Dataset):
         self._datasets = dataset_dict
         rec_ids = []
         for name, dataset in self._datasets.items():
-            rec_ids.extend(np_string_prefix(name + "/", dataset.recording_ids))
+            rec_ids.extend(f"{name}/{rid}" for rid in dataset.recording_ids)
         self._recording_ids = sorted(rec_ids)
 
         self.transform = transform
