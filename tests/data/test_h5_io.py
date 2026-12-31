@@ -439,22 +439,8 @@ class TestVersionAttrs:
 
         with Data.load(test_filepath, lazy=lazy) as data:
             assert sorted(data.keys()) == ["child", "spikes", "x"]
+            assert not hasattr(data, "_format_version")
             assert not hasattr(data, "_torch_brain_version")
-
-    @pytest.mark.parametrize("lazy", [True, False])
-    def test_load_exposes_format_version(self, test_filepath, lazy):
-        from torch_brain.data.data import _FORMAT_VERSION
-
-        data = self._make_data()
-        assert data._format_version is None
-        data.save(test_filepath)
-
-        with Data.load(test_filepath, lazy=lazy) as data:
-            assert data._format_version == _FORMAT_VERSION
-            assert data.slice(0.0, 1.0)._format_version == _FORMAT_VERSION
-            assert data.child._format_version is None
-            assert "_format_version" not in repr(data)
-            assert "_format_version" not in data.to_dict()
 
     def test_load_file_without_version_attrs(self, test_filepath):
         # files written before versioning have no version attrs
@@ -468,7 +454,6 @@ class TestVersionAttrs:
             data = Data.load(test_filepath, lazy=False)
         assert data.x == 1
         assert data.child.y == 2
-        assert data._format_version == 1
 
     @pytest.mark.parametrize("lazy", [True, False])
     def test_load_newer_format_version_raises(self, test_filepath, lazy):

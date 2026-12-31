@@ -139,9 +139,6 @@ class Data:
     _absolute_start = 0.0
     _domain = None
     _file: h5py.File | None = None
-    # Format version of the file this was loaded from. None if not loaded from a file,
-    # and for nested Data objects.
-    _format_version: int | None = None
 
     def __init__(
         self,
@@ -321,7 +318,7 @@ class Data:
 
         info = ""
         for key, value in self.__dict__.items():
-            if key in ("_domain", "_file", "_format_version"):
+            if key in ("_domain", "_file"):
                 pass
             elif isinstance(value, (ArrayDict, Data)):
                 add = key + "=" + repr(value) + ",\n"
@@ -334,11 +331,7 @@ class Data:
 
     def to_dict(self) -> dict[str, Any]:
         r"""Returns a dictionary of stored key/value pairs."""
-        out_dict = {
-            k: v
-            for k, v in self.__dict__.items()
-            if k not in ("_file", "_format_version")
-        }
+        out_dict = {k: v for k, v in self.__dict__.items() if k != "_file"}
         return copy.deepcopy(out_dict)
 
     def to_hdf5(
@@ -474,10 +467,8 @@ class Data:
         # restore the absolute start time
         obj._absolute_start = attrs["absolute_start"]
 
-        if isinstance(file, h5py.File):
-            obj._format_version = int(format_version)
-            if lazy:
-                obj._file = file
+        if lazy and isinstance(file, h5py.File):
+            obj._file = file
 
         return obj
 
