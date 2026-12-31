@@ -98,7 +98,7 @@ class NestedDataset(Dataset):
             child_ids[dataset_name].append(child_rid)
 
         ds = copy.copy(self)
-        ds._recording_ids = [r for r in self.recording_ids if r in selected]
+        ds._recording_ids = sorted(selected)
         ds._datasets = {
             name: child.select_recordings(child_ids[name])
             for name, child in self.datasets.items()

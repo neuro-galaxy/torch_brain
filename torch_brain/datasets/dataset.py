@@ -149,7 +149,7 @@ class Dataset(torch.utils.data.Dataset):
         """
         selected = self._validate_recording_ids(recording_ids)
         ds = copy.copy(self)
-        ds._recording_ids = [r for r in self.recording_ids if r in selected]
+        ds._recording_ids = sorted(selected)
         if hasattr(self, "_data_objects"):
             ds._data_objects = {r: self._data_objects[r] for r in ds._recording_ids}
         else:
