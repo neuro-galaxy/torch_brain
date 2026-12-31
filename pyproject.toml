@@ -92,11 +92,8 @@ python-version = "3.10"
 
 [tool.ty.src]
 include = ["torch_brain/data", "torch_brain/utils", "tests/data"]
-
-[tool.ty.analysis]
-# TODO: Remove this and the `callbacks.py` override below once `callbacks.py` is deprecated.
-# These optional dependencies aren't in the `dev` extra, and only `callbacks.py` uses them.
-allowed-unresolved-imports = ["lightning", "wandb"]
+# TODO: Remove once `callbacks.py` is deprecated
+exclude = ["torch_brain/utils/callbacks.py"]
 
 [tool.ty.rules]
 # Change these to "error" over time
@@ -110,10 +107,3 @@ incompatible-method-override = "ignore"
 invalid-assignment = "ignore"
 not-iterable = "ignore"
 invalid-parameter-default = "ignore"
-
-[[tool.ty.overrides]]
-include = ["torch_brain/utils/callbacks.py"]
-
-[tool.ty.overrides.rules]
-# The callbacks fall back to a dummy base class when `lightning` isn't installed
-unsupported-base = "ignore"
