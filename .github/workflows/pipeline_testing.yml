@@ -122,6 +122,11 @@ jobs:
       continue-on-error: true
       run: brainsets prepare karpowicz_pandarinath_falcon_m2_2024 -s held_in_minival_20201020_run2
 
+    - name: Download salter_marshall_emg2pose_2024
+      id: salter_marshall_emg2pose_2024
+      continue-on-error: true
+      run: brainsets prepare salter_marshall_emg2pose_2024 --mini -s 2022-12-06-1670313600-e3096-cv-emg-pose-train@2-recording-15_left
+
     - name: Check all pipelines passed
       if: always()
       env:
