@@ -9,7 +9,7 @@ from torch.utils.data import DataLoader
 from tqdm import tqdm
 
 from torch_brain.batching import collate
-from torch_brain.data import Data, Interval, RegularTimeSeries
+from torch_brain.data import Data, RegularTimeSeries
 from torch_brain.datasets import PhysioNetMI2009
 from torch_brain.models import EEGNet
 from torch_brain.samplers import TrialSampler
@@ -24,7 +24,7 @@ parser.add_argument("--num-workers", default=8, type=int, help="Dataloader worke
 parser.add_argument("--seed", default=0, type=int, help="Random seed")
 args = parser.parse_args()
 
-WINDOW_LENGTH = 4.0  # in seconds, starting from the cue
+WINDOW_LENGTH = 4.0  # in seconds, same as in the dataset's splits
 SAMPLING_RATE = 128  # in Hz, same as in the EEGNet paper
 NUM_SAMPLES = int(WINDOW_LENGTH * SAMPLING_RATE)
 MOVEMENTS = ["left_fist", "right_fist", "both_fists", "both_feet"]
@@ -50,11 +50,10 @@ class Transform:
 
 def get_dataloader(split: str, model: EEGNet) -> DataLoader:
     dataset = PhysioNetMI2009(args.data_root, split=split, transform=Transform(model))
-    windows = {
-        recording_id: Interval(trials.start, trials.start + WINDOW_LENGTH)
-        for recording_id, trials in dataset.get_sampling_intervals().items()
-    }
-    sampler = TrialSampler(sampling_intervals=windows, shuffle=split == "train")
+    sampler = TrialSampler(
+        sampling_intervals=dataset.get_sampling_intervals(),
+        shuffle=split == "train",
+    )
     return DataLoader(
         dataset,
         sampler=sampler,

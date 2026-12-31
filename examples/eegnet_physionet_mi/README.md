@@ -12,7 +12,7 @@ This example shows how to:
 
 1. Get the train, valid and test splits from `PhysioNetMI2009`.
 2. Preprocess EEG in a transform.
-3. Sample fixed-length windows around trials with `TrialSampler`.
+3. Sample trials with `TrialSampler`.
 
 ## Running the example
 
