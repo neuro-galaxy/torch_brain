@@ -1,6 +1,8 @@
 import os
 from datetime import datetime
+from unittest.mock import patch
 
+import h5py
 import numpy as np
 import pytest
 
@@ -137,6 +139,13 @@ class TestDataset:
         ds = Dataset(dummy_spiking_brainset, recording_ids=["session3", "session1"])
         expected_rec_ids = ["session1", "session3"]
         assert ds.recording_ids == expected_rec_ids
+
+    def test_duplicate_recording_ids(self, dummy_spiking_brainset):
+        rids = ["session3", "session1", "session3"]
+        with patch("torch_brain.datasets.dataset.h5py", wraps=h5py) as mock_h5py:
+            ds = Dataset(dummy_spiking_brainset, recording_ids=rids)
+        assert ds.recording_ids == ["session1", "session3"]
+        assert mock_h5py.File.call_count == 2
 
     def test_incorrect_paths(self, dummy_spiking_brainset):
         with pytest.raises(ValueError, match="No recordings found at"):

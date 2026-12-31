@@ -51,7 +51,8 @@ class Dataset(torch.utils.data.Dataset):
         dataset_dir: Path to the directory containing HDF5 recording files.
         recording_ids: Optional list of recording IDs to include. These correspond to the
             filenames of the HDF5 files in the dataset directory. If ``None``, all
-            ``*.h5`` files in the dataset directory will be used.
+            ``*.h5`` files in the dataset directory will be used. Duplicate IDs are
+            ignored.
         transform: Optional transform to apply to each data sample.
         keep_files_open: If ``True``, keeps HDF5 files open in memory for faster
             access. If ``False``, files are opened on-demand. Default is ``True``.
@@ -98,7 +99,7 @@ class Dataset(torch.utils.data.Dataset):
             recording_ids = [x.stem for x in dataset_dir.glob("*.h5")]
             if len(recording_ids) == 0:
                 raise ValueError(f"No recordings found at {dataset_dir}")
-        self._recording_ids = sorted(recording_ids)
+        self._recording_ids = sorted(set(recording_ids))
 
         fpaths = {r: dataset_dir / f"{r}.h5" for r in self.recording_ids}
         missing_files = [str(p) for p in fpaths.values() if not p.exists()]
@@ -119,7 +120,7 @@ class Dataset(torch.utils.data.Dataset):
 
     @property
     def recording_ids(self) -> list[str]:
-        """Sorted list of recording IDs in the dataset."""
+        """Sorted list of unique recording IDs in the dataset."""
         return self._recording_ids
 
     def get_recording(self, recording_id: str, _namespace: str = "") -> Data:
