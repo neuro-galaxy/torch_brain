@@ -30,12 +30,6 @@ try:
 
     BOTO_AVAILABLE = True
 except ImportError:
-    boto3 = None
-    UNSIGNED = None
-    BaseClient = None
-    Config = None
-    BotoCoreError = None
-    ClientError = None
     BOTO_AVAILABLE = False
 
 
