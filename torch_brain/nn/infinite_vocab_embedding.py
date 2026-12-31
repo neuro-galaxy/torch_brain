@@ -82,8 +82,8 @@ class InfiniteVocabEmbedding(nn.Module):
             >>> vocab = ["apple", "banana", "cherry"]
             >>> embedding.initialize_vocab(vocab)
 
-            >>> embedding.vocab
-            OrderedDict([('NA', 0), ('apple', 1), ('banana', 2), ('cherry', 3)])
+            >>> dict(embedding.vocab)
+            {'NA': 0, 'apple': 1, 'banana': 2, 'cherry': 3}
 
             >>> embedding.weight.shape
             torch.Size([4, 64])
@@ -136,8 +136,8 @@ class InfiniteVocabEmbedding(nn.Module):
             >>> embedding.extend_vocab(new_words)
             InfiniteVocabEmbedding(embedding_dim=64, num_embeddings=7)
 
-            >>> embedding.vocab
-            OrderedDict([('NA', 0), ('apple', 1), ('banana', 2), ('cherry', 3), ('date', 4), ('elderberry', 5), ('fig', 6)])
+            >>> dict(embedding.vocab)
+            {'NA': 0, 'apple': 1, 'banana': 2, 'cherry': 3, 'date': 4, 'elderberry': 5, 'fig': 6}
 
             >>> embedding.weight.shape
             torch.Size([7, 64])
@@ -227,8 +227,8 @@ class InfiniteVocabEmbedding(nn.Module):
             >>> embedding.subset_vocab(selected_words)
             InfiniteVocabEmbedding(embedding_dim=64, num_embeddings=3)
 
-            >>> embedding.vocab
-            OrderedDict([('NA', 0), ('banana', 1), ('cherry', 2)])
+            >>> dict(embedding.vocab)
+            {'NA': 0, 'banana': 1, 'cherry': 2}
 
             >>> embedding.weight.shape
             torch.Size([3, 64])
