@@ -32,9 +32,10 @@ WINDOW_LENGTH = 4.0  # in seconds
 class PhysioNetMI2009(MultiChannelDatasetMixin, Dataset):
     """The EEG Motor Movement/Imagery Dataset (EEGMMIDB) from PhysioNet.
 
-    Also known as PhysioNet-MI, this is 64-channel EEG of real and imagined fist and feet
-    movements. It has 109 subjects with 14 runs each. Each run is a separate recording,
-    e.g. ``S001R04`` is run 4 of subject 1.
+    Also known as PhysioNet-MI, this dataset contains 64-channel EEG from 109
+    subjects performing real and imagined movements of the fists and feet.
+    Each subject did 14 runs. Each run is a separate recording, e.g. ``S001R04``
+    is run 4 of subject 1.
 
     .. admonition:: Preprocessing
 
@@ -46,25 +47,35 @@ class PhysioNetMI2009(MultiChannelDatasetMixin, Dataset):
 
     **Data contents**
 
-    - ``eeg.signal``: EEG in volts. The sampling rate is 160 Hz, except for runs 3-14 of
-      subjects 88, 92 and 100, which are at 128 Hz.
+    Runs 1 and 2 are baselines with eyes open and eyes closed, respectively.
+    In runs 3-14, movement trials alternate with rest trials. Subjects perform
+    the movements in odd-numbered runs and imagine them in even-numbered runs.
+
+    - ``eeg.signal``: EEG in volts, sampled at 160 Hz except for runs 3-14 of
+      subjects 88, 92 and 100, which are sampled at 128 Hz.
     - ``channels.id``: Electrode names in the 10-10 system.
-    - ``trials``: Trials of ~4.1 s, with ``trials.movement`` being one of ``"left_fist"``,
-      ``"right_fist"``, ``"both_fists"``, ``"both_feet"`` or ``"rest"``.
-    - ``run.task``: ``"MOTOR_IMAGERY"``, ``"MOTOR_EXECUTION"``, ``"REST_EYES_OPEN"`` or
-      ``"REST_EYES_CLOSED"``.
+    - ``trials.movement``: One of ``"left_fist"``, ``"right_fist"``,
+      ``"both_fists"``, ``"both_feet"`` or ``"rest"``. Movement trials last
+      ~4.1 s (~5.1 s in the 128 Hz recordings).
+    - ``run.task``: One of ``"MOTOR_IMAGERY"``, ``"MOTOR_EXECUTION"``,
+      ``"REST_EYES_OPEN"`` or ``"REST_EYES_CLOSED"``.
 
     **Splits**
 
-    The splits are for the benchmark used in papers: classifying which of the 4 movements a
-    subject is imagining, on subjects not seen in training. With a ``split``
-    and ``split_type``, only the imagined movement runs of its subjects are loaded, and the
-    sampling intervals are the first 4 s of each movement trial.
+    `CBraMod <https://arxiv.org/abs/2412.07236>`_ and
+    `EEG-FM-Bench <https://arxiv.org/abs/2508.17742>`_ use this dataset to
+    classify which of the 4 movements a subject is imagining. They evaluate
+    on subjects held out from training. The CBraMod split is the most common
+    one in recent papers.
 
-    For anything else (e.g. real movements, or the eyes open/closed runs), leave both
-    as ``None`` and choose your own ``recording_ids``.
+    To load the training set from CBraMod, use
 
-    These are the subjects in each split:
+    .. code:: python
+
+        dataset = PhysioNetMI2009(split="train", split_type="cbramod")
+
+    With a split, the dataset contains only the imagined movement runs
+    (4, 6, 8, 10, 12 and 14) of these subjects:
 
     .. list-table::
         :header-rows: 1
@@ -82,19 +93,27 @@ class PhysioNetMI2009(MultiChannelDatasetMixin, Dataset):
           - 70-88
           - 89-109
 
-    ``"cbramod"`` is from `CBraMod <https://arxiv.org/abs/2412.07236>`_, and is the most
-    common split in recent papers. ``"eeg_fm_bench"`` is from
-    `EEG-FM-Bench <https://arxiv.org/abs/2508.17742>`_.
+    Following the code of both papers, :meth:`get_sampling_intervals` returns
+    the first 4 s of each movement trial. Rest trials are excluded from the
+    sampling intervals. You can still access them with :meth:`get_recording`
+    or by slicing the recording.
+
+    To access all runs, including real movements and the eyes open and closed
+    baselines, leave both ``split`` and ``split_type`` as ``None``. You can
+    select individual runs with ``recording_ids``. The sampling intervals
+    then cover the full recordings.
 
     Args:
-        root: Root directory for the dataset. Defaults to ``processed_dir`` from brainsets config.
-        recording_ids: List of recording IDs to load. Defaults to all recordings of
-            ``split``. If both are given, these must be a part of ``split``.
-        transform: Data transformation to apply.
-        split: One of ``"train"``, ``"valid"`` or ``"test"``, see above. If ``None``
-            (default), all runs and trials are available.
-        split_type: One of ``"cbramod"`` or ``"eeg_fm_bench"``, see above. Must be given
-            together with ``split``. Defaults to ``None``.
+        root: Root directory for the dataset. Defaults to ``processed_dir``
+            from the brainsets config.
+        recording_ids: List of recording IDs to load. Defaults to all recordings
+            in the split, or all recordings in the dataset if no split is given.
+            If a split is given, all IDs must belong to it.
+        transform: Transform to apply to each sample. Defaults to ``None``.
+        split: One of ``"train"``, ``"valid"`` or ``"test"``. Must be given
+            together with ``split_type``. Defaults to ``None``.
+        split_type: One of ``"cbramod"`` or ``"eeg_fm_bench"``. Defaults to
+            ``None``.
         dirname: Subdirectory for the dataset. Defaults to ``"physionet_mi_2009"``.
 
     **References**
@@ -102,9 +121,10 @@ class PhysioNetMI2009(MultiChannelDatasetMixin, Dataset):
     Schalk, G. (2009). EEG Motor Movement/Imagery Dataset. PhysioNet.
     https://doi.org/10.13026/C28G6P
 
-    Schalk, G., McFarland, D. J., Hinterberger, T., Birbaumer, N., & Wolpaw, J. R. (2004).
-    BCI2000: a general-purpose brain-computer interface (BCI) system. IEEE Transactions on
-    Biomedical Engineering, 51(6), 1034-1043. https://doi.org/10.1109/TBME.2004.827072
+    Schalk, G., McFarland, D. J., Hinterberger, T., Birbaumer, N., & Wolpaw, J. R.
+    (2004). BCI2000: a general-purpose brain-computer interface (BCI) system.
+    IEEE Transactions on Biomedical Engineering, 51(6), 1034-1043.
+    https://doi.org/10.1109/TBME.2004.827072
     """
 
     def __init__(
@@ -155,12 +175,13 @@ class PhysioNetMI2009(MultiChannelDatasetMixin, Dataset):
         )
 
     def get_sampling_intervals(self) -> dict[str, Interval]:
-        """Returns the sampling intervals of each recording.
+        """Returns the sampling intervals for each recording.
 
         Returns:
-            Dictionary mapping recording IDs to intervals. If the dataset has a ``split``,
-            there is one interval per imagined movement trial, covering its first 4 s.
-            Otherwise, the intervals cover the entire domain of each recording.
+            A dictionary mapping recording IDs to intervals. With a split,
+            each interval covers the first 4 s of an imagined movement trial.
+            Rest trials and trials shorter than 4 s are excluded. Without a
+            split, the intervals cover the full recordings.
         """
         if self.split is None:
             return super().get_sampling_intervals()
