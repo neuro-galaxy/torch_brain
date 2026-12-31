@@ -28,6 +28,7 @@ dependencies = [
     "prompt_toolkit",
     "ray>=2.30.0",
     "tomli; python_version < \"3.11\"", # tomllib was not part of stddlib before 3.11
+    "typing_extensions>=4.0.0", # TODO: drop with Python 3.10 support, and import Self from typing
 ]
 
 [project.optional-dependencies]
