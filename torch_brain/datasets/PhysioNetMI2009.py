@@ -43,7 +43,7 @@ class PhysioNetMI2009(MultiChannelDatasetMixin, Dataset):
 
             brainsets prepare physionet_mi_2009
 
-    **Contents**
+    **Data contents**
 
     - ``eeg.signal``: EEG in volts. The sampling rate is 160 Hz, except for runs 3-14 of
       subjects 88, 92 and 100, which are at 128 Hz.
