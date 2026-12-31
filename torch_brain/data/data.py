@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import contextlib
 import copy
 import logging
+import os
 import textwrap
+import uuid
 import warnings
 from collections.abc import Callable
 from pathlib import Path
@@ -40,8 +43,9 @@ class Data:
             spikes, lfp, units, trials, metadata).
         domain: An :obj:`Interval` specifying time domain of the data object.
             If ``"auto"``, the domain is computed as the union of the domains
-            of any time-based attributes.
-            Defaults to :obj:`None`.
+            of any time-based attributes, or set to :obj:`None` if there are no
+            such attributes.
+            Defaults to ``"auto"``.
 
     Example
 
@@ -139,22 +143,28 @@ class Data:
     def __init__(
         self,
         *,
-        domain: Interval | Literal["auto"] | None = None,
+        domain: Interval | Literal["auto"] | None = "auto",
         **kwargs,
     ):
         if domain == "auto":
-            # the domain is the union of the domains of the attributes
-            domain = Interval(np.array([]), np.array([]))
-            for _, value in kwargs.items():
-                if isinstance(value, (IrregularTimeSeries, RegularTimeSeries)):
-                    domain = domain | value.domain
+            # the domain is the union of the domains of the time-based attributes,
+            # or None if there are no such attributes
+            domain = None
+            for value in kwargs.values():
                 if isinstance(value, Interval):
-                    domain = domain | value
-                if isinstance(value, Data) and value.domain is not None:
-                    domain = domain | value.domain
+                    value_domain = value
+                elif isinstance(value, (IrregularTimeSeries, RegularTimeSeries, Data)):
+                    value_domain = value.domain
+                else:
+                    continue
+
+                if value_domain is not None:
+                    if domain is None:
+                        domain = Interval([], [])
+                    domain = domain | value_domain
 
         if domain is not None and not isinstance(domain, Interval):
-            raise ValueError("domain must be an Interval object.")
+            raise ValueError("domain must be an Interval object or None.")
 
         self._domain = domain
 
@@ -532,13 +542,18 @@ class Data:
         if strict:
             raise RuntimeError("No file handle is open")
 
-    def save(self, path: Path | str):
+    def save(self, path: Path | str, *, atomic: bool = True):
         r"""Saves the data object to an HDF5 file (``.h5`` format) at the given path.
 
         If no file extension is provided, the default extension ".h5" is added.
 
         Args:
             path: Destination file path
+            atomic: If :obj:`True`, write the data to a temporary file in the
+                same directory and then rename it to ``path``. If the save fails,
+                any existing file at ``path`` is left untouched. If :obj:`False`,
+                write directly to ``path``. A failed save can then destroy the
+                existing file. Defaults to :obj:`True`.
 
         Example
 
@@ -557,10 +572,43 @@ class Data:
                 f"No file extension provided for saving data. Using: {path}."
             )
 
-        with h5py.File(path, "w") as f:
-            self.to_hdf5(f)
-            f.attrs["_format_version"] = _FORMAT_VERSION
-            f.attrs["_torch_brain_version"] = torch_brain.__version__
+        if not atomic:
+            with h5py.File(path, "w") as f:
+                self._write_file(f)
+            return
+
+        # Resolve symlinks, otherwise os.replace would replace the link and not its target
+        if path.is_symlink():
+            path = path.resolve()
+
+        if path.exists():
+            # os.replace ignores the file's own permissions, so check them here
+            if not os.access(path, os.W_OK):
+                raise PermissionError(f"Cannot overwrite {path}")
+            old_stat = path.stat()
+        else:
+            old_stat = None
+
+        # Truncate the name to stay within the filename length limit
+        tmp_path = path.with_name(f".{path.name[:50]}.{uuid.uuid4().hex}.tmp")
+        try:
+            with h5py.File(tmp_path, "w") as f:
+                # Set before writing, so data for a private file isn't left exposed
+                if old_stat is not None:
+                    # Best effort: fails if the user isn't in the group, or on Windows
+                    with contextlib.suppress(AttributeError, OSError):
+                        os.chown(tmp_path, -1, old_stat.st_gid)
+                    tmp_path.chmod(old_stat.st_mode & 0o777)
+                self._write_file(f)
+            os.replace(tmp_path, path)
+        except BaseException:
+            tmp_path.unlink(missing_ok=True)
+            raise
+
+    def _write_file(self, file: h5py.File):
+        self.to_hdf5(file)
+        file.attrs["_format_version"] = _FORMAT_VERSION
+        file.attrs["_torch_brain_version"] = torch_brain.__version__
 
     def __enter__(self):
         return self

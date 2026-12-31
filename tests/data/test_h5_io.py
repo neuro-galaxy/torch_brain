@@ -419,11 +419,12 @@ class TestVersionAttrs:
             domain="auto",
         )
 
-    def test_save_writes_version_attrs(self, test_filepath):
+    @pytest.mark.parametrize("atomic", [True, False])
+    def test_save_writes_version_attrs(self, test_filepath, atomic):
         import torch_brain
         from torch_brain.data.data import _FORMAT_VERSION
 
-        self._make_data().save(test_filepath)
+        self._make_data().save(test_filepath, atomic=atomic)
 
         with h5py.File(test_filepath, "r") as f:
             assert f.attrs["_format_version"] == _FORMAT_VERSION

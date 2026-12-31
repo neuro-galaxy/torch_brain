@@ -2,6 +2,23 @@ table tbody tr:hover td {
     background-color: color-mix(in srgb, var(--pst-color-primary) 15%, transparent) !important;
 }
 
+code.literal {
+    --pst-color-inline-code: light-dark(#202933, #e4e9ef);
+    background-color: light-dark(#eef0f3, #2a3340);
+    border: none;
+    border-radius: 0.31em;
+    padding: 0.115em 0.3em;
+    line-height: 1;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+}
+
+a>code.literal {
+    background: none;
+    padding: 0;
+    font-weight: 600;
+}
+
 /* CLI option styling (used by cli/commands.rst via `.. rst-class:: cli-option`) */
 .cli-option {
     margin-bottom: 0em;
@@ -14,14 +31,13 @@ table tbody tr:hover td {
 }
 
 .cli-option>a:first-child {
-    /* Option name when it is a link; match styling of inline code */
-    color: var(--pst-color-inline-code);
     font-family: var(--pst-font-family-monospace);
     font-size: 0.875em;
-    background: var(--pst-color-surface);
-    padding: 0.1em 0.3em;
-    border-radius: 0.2em;
-    border: 1px solid var(--pst-color-border);
+    font-weight: 600;
+}
+
+.cli-option>a:first-child:not(:hover) {
+    color: var(--pst-color-link-higher-contrast);
 }
 
 .cli-option+blockquote {

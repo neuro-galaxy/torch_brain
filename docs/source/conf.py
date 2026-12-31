@@ -32,6 +32,7 @@ extensions = [
     "sphinxcontrib.sass",
     # see sphinxext/
     "autoshortsummary",
+    "python_highlighting",
 ]
 
 autosummary_generate = True
@@ -69,7 +70,7 @@ html_theme_options = {
 }
 
 html_static_path = ["_static", "generated/css", "js"]
-html_css_files = ["css/custom.css"]
+html_css_files = ["css/custom.css", "styles/code.css"]
 templates_path = ["_templates"]
 
 add_module_names = True

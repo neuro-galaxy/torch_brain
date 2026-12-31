@@ -37,7 +37,6 @@ To save a data object to disk, use the :obj:`~Data.save()` method:
          id=["unit01", "unit02", "unit03"],
          brain_region=["M1", "M1", "PMd"],
         ),
-        domain="auto",
     )
 
     # Save to a HDF5 file on disk

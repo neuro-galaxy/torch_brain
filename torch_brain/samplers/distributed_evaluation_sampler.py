@@ -1,4 +1,5 @@
 import logging
+import warnings
 from collections.abc import Iterator
 
 import torch
@@ -8,6 +9,10 @@ from torch_brain.datasets import DatasetIndex
 
 class DistributedEvaluationSamplerWrapper(torch.utils.data.Sampler[DatasetIndex]):
     r"""Wraps any sampler for use in distributed evaluation without dropping samples.
+
+    .. warning::
+        This class is deprecated. Use :class:`DistributedSamplerWrapper` with
+        ``drop_last=False`` instead.
 
     Unlike the standard distributed samplers from PyTorch and PyTorch Lightning, which
     ensure equal steps per rank by potentially dropping samples, this wrapper preserves
@@ -56,6 +61,14 @@ class DistributedEvaluationSamplerWrapper(torch.utils.data.Sampler[DatasetIndex]
         num_replicas: int | None = None,
         rank: int | None = None,
     ):
+        warnings.warn(
+            "`DistributedEvaluationSamplerWrapper` is deprecated and will be removed in a "
+            "future version. Use `DistributedSamplerWrapper` with `drop_last=False` instead. "
+            "It has no `set_params`: create it after the process group is initialized, or "
+            "pass it `num_replicas` and `rank`.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
         self.sampler = sampler
         self.num_replicas = num_replicas
         self.rank = rank

@@ -688,7 +688,8 @@ class TestDeleteNestedAttribute:
             delattr(data.trials, "_timekeys")
 
 
-def test_data_auto_domain():
+@pytest.mark.parametrize("domain_kwargs", [{}, {"domain": "auto"}])
+def test_data_auto_domain(domain_kwargs):
     data = Data(
         session_id="session_0",
         spikes=IrregularTimeSeries(
@@ -712,11 +713,39 @@ def test_data_auto_domain():
             drifting_gratings_dir=[0, 45, 90],
         ),
         drifting_gratings_imgs=np.zeros((8, 3, 32, 32)),
-        domain="auto",
+        nested=Data(trials=Interval(start=[8.0], end=[9.0])),
+        **domain_kwargs,
     )
 
-    np.testing.assert_allclose(data.domain.start, np.array([0, 5]))
-    np.testing.assert_allclose(data.domain.end, np.array([4, 6]))
+    np.testing.assert_allclose(data.domain.start, np.array([0, 5, 8]))
+    np.testing.assert_allclose(data.domain.end, np.array([4, 6, 9]))
+
+
+@pytest.mark.parametrize("domain_kwargs", [{}, {"domain": "auto"}])
+def test_data_auto_domain_without_time_based_attributes(domain_kwargs):
+    data = Data(id="jenkins", nested=Data(age=5.0), **domain_kwargs)
+    assert data.domain is None
+
+    # the domain is only inferred at construction
+    with pytest.raises(ValueError, match="must have a domain"):
+        data.spikes = IrregularTimeSeries(timestamps=[0.0, 1.0, 2.0])
+
+
+def test_data_auto_domain_with_empty_interval():
+    # an empty Interval is still a time-based attribute, so the domain is not None
+    data = Data(trials=Interval(start=[], end=[]))
+    assert isinstance(data.domain, Interval)
+    assert len(data.domain) == 0
+
+
+def test_data_invalid_domain():
+    trials = Interval(start=[0.0], end=[1.0])
+
+    with pytest.raises(ValueError, match="must have a domain"):
+        Data(trials=trials, domain=None)
+
+    with pytest.raises(ValueError, match="domain must be an Interval"):
+        Data(trials=trials, domain=5)  # ty: ignore[invalid-argument-type]
 
 
 def test_data_save(tmp_path):
@@ -788,6 +817,136 @@ def test_data_save_load_random_extension(tmp_path):
     data_to_save.save(tmp_path / "data_random_extension.data")
     saved_data = Data.load(tmp_path / "data_random_extension.data")
     saved_data.close()
+
+
+class TestAtomicSave:
+    def test_failed_save_keeps_existing_file(self, tmp_path):
+        path = tmp_path / "data.h5"
+        Data(x=np.arange(3)).save(path)
+        original_bytes = path.read_bytes()
+
+        # object arrays have no HDF5 equivalent, so this fails after `x` is written
+        unsaveable = Data(x=np.arange(5), y=np.array([object()]))
+        with pytest.raises(TypeError, match="no native HDF5 equivalent"):
+            unsaveable.save(path)
+
+        assert path.read_bytes() == original_bytes
+        assert list(tmp_path.iterdir()) == [path]  # no leftover temporary file
+
+    def test_open_reader_keeps_seeing_old_data(self, tmp_path):
+        path = tmp_path / "data.h5"
+        old, new = np.full(1000, 1.0), np.full(1000, 2.0)
+        Data(units=ArrayDict(x=old)).save(path)
+
+        with Data.load(path) as reader:
+            Data(units=ArrayDict(x=new)).save(path)
+            np.testing.assert_array_equal(reader.units.x, old)
+
+        with Data.load(path) as reloaded:
+            np.testing.assert_array_equal(reloaded.units.x, new)
+
+    @pytest.mark.parametrize("target_exists", [True, False])
+    def test_save_through_symlink_writes_to_target(self, tmp_path, target_exists):
+        target = tmp_path / "target.h5"
+        link = tmp_path / "link.h5"
+        link.symlink_to(target)
+        if target_exists:
+            Data(x=1).save(target)
+
+        Data(x=2).save(link)
+
+        assert link.is_symlink()
+        assert Data.load(target, lazy=False).x == 2
+
+    def test_nonexistent_parent_raises(self, tmp_path):
+        path = tmp_path / "data.h5"
+        Data(x=1).save(path)
+
+        # `missing/..` must not be simplified away, as that would overwrite data.h5
+        with pytest.raises(FileNotFoundError):
+            Data(x=2).save(tmp_path / "missing" / ".." / "data.h5")
+
+        assert Data.load(path, lazy=False).x == 1
+
+    def test_long_filename(self, tmp_path):
+        # 255 bytes is the filename limit on most filesystems
+        path = tmp_path / ("a" * 252 + ".h5")
+        Data(x=1).save(path)
+        assert Data.load(path, lazy=False).x == 1
+
+    @pytest.mark.skipif(os.name != "posix", reason="Requires POSIX permissions")
+    def test_overwrite_preserves_permissions(self, tmp_path):
+        path = tmp_path / "data.h5"
+        Data(x=1).save(path)
+        path.chmod(0o600)
+
+        Data(x=2).save(path)
+
+        assert path.stat().st_mode & 0o777 == 0o600
+        assert Data.load(path, lazy=False).x == 2
+
+    @pytest.mark.skipif(os.name != "posix", reason="Requires POSIX permissions")
+    def test_overwrite_preserves_group(self, tmp_path):
+        path = tmp_path / "data.h5"
+        Data(x=1).save(path)
+        other_groups = set(os.getgroups()) - {path.stat().st_gid}
+        if not other_groups:
+            pytest.skip("User is only in one group")  # ty: ignore[invalid-argument-type, too-many-positional-arguments]
+        gid = other_groups.pop()
+        os.chown(path, -1, gid)
+
+        Data(x=2).save(path)
+
+        assert path.stat().st_gid == gid
+
+    @pytest.mark.skipif(os.name != "posix", reason="Requires POSIX permissions")
+    def test_overwrite_succeeds_if_group_cannot_be_preserved(
+        self, tmp_path, monkeypatch
+    ):
+        def chown(*args):
+            raise PermissionError
+
+        path = tmp_path / "data.h5"
+        Data(x=1).save(path)
+        monkeypatch.setattr(os, "chown", chown)
+
+        Data(x=2).save(path)
+
+        assert Data.load(path, lazy=False).x == 2
+
+    def test_read_only_file_is_preserved(self, tmp_path):
+        path = tmp_path / "data.h5"
+        Data(x=1).save(path)
+        path.chmod(0o444)
+        if os.access(path, os.W_OK):
+            pytest.skip("Process can write to read-only files")  # ty: ignore[invalid-argument-type, too-many-positional-arguments]
+        original_bytes = path.read_bytes()
+
+        with pytest.raises(PermissionError):
+            Data(x=2).save(path)
+
+        assert path.read_bytes() == original_bytes
+
+    @pytest.mark.skipif(os.name != "posix", reason="Requires POSIX permissions")
+    def test_non_atomic_save_in_read_only_directory(self, tmp_path):
+        # One use-case of non-atomic saves is overwriting a writable file inside a
+        # read-only directory. Atomic saves fail there, since they need to create a
+        # temporary file in the directory. This confirms both behaviors.
+        path = tmp_path / "data.h5"
+        Data(x=1).save(path)
+        tmp_path.chmod(0o555)
+        try:
+            if os.access(tmp_path, os.W_OK):
+                pytest.skip("Process can write to read-only directories")  # ty: ignore[invalid-argument-type, too-many-positional-arguments]
+
+            with pytest.raises(PermissionError):
+                Data(x=2).save(path)
+            assert Data.load(path, lazy=False).x == 1
+
+            Data(x=2).save(path, atomic=False)
+            assert Data.load(path, lazy=False).x == 2
+        finally:
+            tmp_path.chmod(0o755)
 
 
 def test_attribute_error_in_getattribute_reports_inner_name():

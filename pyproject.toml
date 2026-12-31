@@ -24,7 +24,7 @@ dependencies = [
     "tqdm>=4.64.1",
     "click>=8.1.3",
     "pyyaml>=6.0",
-    "uv",
+    "uv>=0.5.2",
     "prompt_toolkit",
     "ray>=2.30.0",
     "tomli; python_version < \"3.11\"", # tomllib was not part of stddlib before 3.11
@@ -38,7 +38,7 @@ dev = [
     "pre-commit>=3.5.0",
     "flake8",
     "tqdm",
-    "pytest-cov",
+    "pytest-cov>=7",
     "scikit-learn>=1.6.1",
     "mne~=1.11.0",
     "boto3~=1.41.0",
@@ -74,6 +74,10 @@ include = ["torch_brain*"]
 
 [project.scripts]
 brainsets = "torch_brain.pipeline._cli:cli"
+
+[tool.coverage.run]
+# Allow coverage measurements from brainsets pipeline runners
+patch = ["subprocess"]
 
 [tool.ruff]
 target-version = "py310"

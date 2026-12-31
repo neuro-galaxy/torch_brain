@@ -8,6 +8,7 @@ from typing import Any
 import h5py
 import numpy as np
 
+from ._lazy_ops import _LazyOps
 from .arraydict import ArrayDict
 from .interval import Interval
 from .irregular_ts import IrregularTimeSeries
@@ -750,7 +751,7 @@ class LazyRegularTimeSeries(RegularTimeSeries):
         array as well as apply any outstanding masks.
     """
 
-    _lazy_ops: dict
+    _lazy_ops: _LazyOps
     _unicode_keys: list[str]
 
     def __init__(self, **kwargs):
@@ -762,20 +763,14 @@ class LazyRegularTimeSeries(RegularTimeSeries):
         if len(self.keys()) == 0:
             return None
         else:
-            # todo check _lazy_ops
             for key in self.keys():
                 value = self.__dict__[key]
                 if isinstance(value, np.ndarray):
                     return value.shape[0]
 
-            if "slice" in self._lazy_ops:
-                # TODO add more constraints to the domain in RegularTimeSeries
-
-                # TODO it is always better to resolve another attribute before timestamps
-                # this is because we are dealing with numerical noise
-                # we know the domain and the sampling rate, we can infer the number of pts
-                domain_length = self.domain.end[-1] - self.domain.start[0]
-                return int(np.round(domain_length * self.sampling_rate))
+            first_dim = self._lazy_ops.maybe_first_dim()
+            if first_dim is not None:
+                return first_dim
 
             # otherwise nothing was loaded, return the first dim of the h5py dataset
             return self.__dict__[self.keys()[0]].shape[0]
@@ -791,11 +786,7 @@ class LazyRegularTimeSeries(RegularTimeSeries):
                     raise ValueError(f"Cannot load {name} as the dataset is closed.")
 
                 # convert into numpy array
-                if "slice" in self._lazy_ops:
-                    idx_l, idx_r = self._lazy_ops["slice"]
-                    out = out[idx_l:idx_r]
-                else:
-                    out = out[:]
+                out = self._lazy_ops.apply(out)
 
                 if name in self._unicode_keys:
                     # convert back to unicode
@@ -875,9 +866,6 @@ class LazyRegularTimeSeries(RegularTimeSeries):
         out = self.__class__.__new__(self.__class__)
         out._sampling_rate = self.sampling_rate
         out._unicode_keys = self._unicode_keys
-        out._lazy_ops = {}
-
-        parent_offset = self._lazy_ops["slice"][0] if "slice" in self._lazy_ops else 0
 
         # Trim leading/trailing gap samples
         leading_trim = int(
@@ -898,10 +886,7 @@ class LazyRegularTimeSeries(RegularTimeSeries):
             else:
                 out.__dict__[key] = self.__dict__[key][start_id:end_id].copy()
 
-        out._lazy_ops["slice"] = (
-            parent_offset + start_id,
-            parent_offset + end_id,
-        )
+        out._lazy_ops = self._lazy_ops.narrow_index(start_id, end_id)
 
         return out
 
@@ -956,7 +941,7 @@ class LazyRegularTimeSeries(RegularTimeSeries):
                 "be made with care to avoid breaking compatibility with torch_brain."
             )
 
-        obj._lazy_ops = {}
+        obj._lazy_ops = _LazyOps()
         obj._sampling_rate = float(attrs["sampling_rate"])
 
         if not obj._sampling_rate > 0:

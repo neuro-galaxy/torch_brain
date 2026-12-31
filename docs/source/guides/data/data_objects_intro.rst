@@ -240,7 +240,6 @@ discussed above:
         spikes=spikes,
         behavior=behavior,
         trials=trials,
-        domain="auto",  # don't worry about this for now; "auto" is the right choice most of the time
     )
 
 Let's say this ``data`` object represents one entire neural recording.

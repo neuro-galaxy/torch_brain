@@ -1,9 +1,7 @@
 # Releasing to PyPI
 
 1. Ensure `main` is ready to release.
-2. Make sure `CHANGELOG.md` is up to date (review commit history to verify, open a Release PR if changes are needed).
-3. Verify the version in `CHANGELOG.md` matches the version you're about to tag.
-4. Create and push the release tag ([see here](#valid-version-numbers-and-their-meaning) for version syntax), by running:
+2. Create and push the release tag ([see here](#valid-version-numbers-and-their-meaning) for version syntax), by running:
 
 ```bash
 git checkout main
@@ -12,8 +10,8 @@ git tag vX.Y.Z
 git push origin vX.Y.Z
 ```
 
-5. Monitor the GitHub Actions workflow to ensure the build and publish succeed.
-6. Add a GitHub Release with a small description of changes from the last release.
+3. Monitor the GitHub Actions workflow to ensure the build and publish succeed.
+4. Add a GitHub Release with a small description of changes from the Conventional Commit log since the last release (see [commit message guidelines](howto/MAINTAIN.md#commit-messages)). Cover _only_ user-facing changes and leave out documentation changes, refactors, or internal chores. Breaking changes (usually with commits marked as `!`) should be emphasized.
 
 **Note:** Tags must start with "v" for the publishing GitHub Action to begin.
 
