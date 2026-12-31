@@ -93,15 +93,22 @@ class PhysioNetMI2009(MultiChannelDatasetMixin, Dataset):
           - 70-88
           - 89-109
 
-    Following the code of both papers, :meth:`get_sampling_intervals` returns
-    the first 4 s of each movement trial. Rest trials are excluded from the
-    sampling intervals. You can still access them with :meth:`get_recording`
-    or by slicing the recording.
+    The 4 s windows are part of the benchmark. Following the code of both papers,
+    :meth:`get_sampling_intervals` returns the first 4 s of each movement trial.
+    Rest trials are not included, but you can still access them with
+    :meth:`get_recording` or by slicing the recording.
 
-    To access all runs, including real movements and the eyes open and closed
-    baselines, leave both ``split`` and ``split_type`` as ``None``. You can
-    select individual runs with ``recording_ids``. The sampling intervals
-    then cover the full recordings.
+    With ``split`` and ``split_type`` set to ``None``, all runs are available,
+    including real movements and the eyes open and closed baselines. The sampling
+    intervals then cover the full recordings.
+
+    For different windows (e.g. 2 s long, or starting before the cue), you can either:
+
+    - Leave both arguments as ``None``, choose subjects and runs with
+      ``recording_ids``, and pass your own intervals to the sampler. You can
+      build them from the ``trials`` of each recording.
+    - Subclass ``PhysioNetMI2009`` and override :meth:`get_sampling_intervals`.
+      This keeps the subjects and runs of the split.
 
     Args:
         root: Root directory for the dataset. Defaults to ``processed_dir``
