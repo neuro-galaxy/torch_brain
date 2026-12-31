@@ -74,9 +74,9 @@ class NestedDataset(Dataset):
     def select_recordings(self, recording_ids: list[str]) -> "NestedDataset":
         """Return a new nested dataset with only the given recordings.
 
-        See :meth:`Dataset.select_recordings`. The selection is applied to each child
-        dataset, and the original child datasets are not modified. A child dataset
-        with no selected recordings is kept, but is empty.
+        The returned dataset is a shallow copy of this dataset, with recordings limited
+        to ``recording_ids``. The child datasets are also copied, and the originals are
+        not modified. A child dataset with no selected recordings is kept, but is empty.
 
         Args:
             recording_ids: IDs of the recordings to keep, of the form

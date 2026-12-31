@@ -125,15 +125,16 @@ class Dataset(torch.utils.data.Dataset):
     def select_recordings(self, recording_ids: list[str]) -> "Dataset":
         """Return a new dataset with only the given recordings.
 
-        The new dataset is a shallow copy: it has the same class and settings, and shares
-        any open files with this dataset. This dataset is not modified.
+        The returned dataset is a shallow copy of this dataset, with recordings limited
+        to ``recording_ids``.
 
         For example, to split a dataset by recording:
 
         .. code-block:: python
 
-            train_ds = ds.drop_recordings(val_ids)
-            val_ds = ds.select_recordings(val_ids)
+            val_rids = ds.recording_ids[:10]
+            train_ds = ds.drop_recordings(val_rids)
+            val_ds = ds.select_recordings(val_rids)
 
         Args:
             recording_ids: IDs of the recordings to keep.
@@ -156,7 +157,8 @@ class Dataset(torch.utils.data.Dataset):
     def drop_recordings(self, recording_ids: list[str]) -> "Dataset":
         """Return a new dataset without the given recordings.
 
-        This is the complement of :meth:`select_recordings`. This dataset is not modified.
+        The returned dataset is a shallow copy of this dataset with ``recording_ids``
+        removed.
 
         Args:
             recording_ids: IDs of the recordings to leave out.
