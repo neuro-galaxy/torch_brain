@@ -53,8 +53,8 @@ class BrainsetDescription(Data):
     source: str
     description: str
     torch_brain_version: str
-    r"""``torch_brain_version`` is set automatically to the version that *created* this
-    description. It's kept as is when the file is re-saved."""
+    r"""Automatically set to the version that *created* this description. It's kept as is
+    when the file is re-saved."""
 
     def __init__(
         self,
