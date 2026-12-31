@@ -1,0 +1,77 @@
+html[data-theme] div.highlight {
+  --code-bg: light-dark(#f3f5f8, #202832);
+  --code-fg: light-dark(#203043, #e1e8ef);
+  --code-muted: light-dark(#59697e, #a0adc1);
+  background: var(--code-bg);
+  color: var(--code-fg);
+  border-radius: 0.5rem;
+
+  pre {
+    background: inherit;
+    color: inherit;
+    border: none;
+    border-radius: inherit;
+    padding: 1rem 1.125rem;
+    line-height: 1.375;
+    scrollbar-width: thin;
+    scrollbar-color: var(--code-muted) transparent;
+  }
+
+  // Keep the end of a long line reachable past the copy button.
+  pre:has(+ .copybtn) { padding-right: 2.75rem; }
+
+  // Pygments adds bold and italic styles to different tokens in each theme.
+  pre span[class] {
+    font-weight: inherit;
+    font-style: inherit;
+  }
+
+  .n, .w { color: inherit; }
+  .k, .kd, .kn, .kp, .kr, .kt, .ow { color: light-dark(#7135b1, #d3b6ff); }
+  .nc, .ne { color: light-dark(#125bb1, #89c6ff); }
+  .nf, .fm, .nb, .nd { color: light-dark(#7440ae, #c5a6ff); }
+  .nn, .bp { color: light-dark(#096478, #70cbda); }
+  .na { color: light-dark(#914271, #eaa8d7); }
+  .s, .s1, .s2, .sa, .sb, .sc, .sd, .se, .sh, .si, .sr, .ss, .sx, .dl {
+    color: light-dark(#036852, #99dcba);
+  }
+  .m, .mb, .mi, .mf, .mh, .mo, .il, .kc, .no { color: light-dark(#a34317, #ffc89c); }
+  .o, .p { color: light-dark(#4a5f76, #afbed0); }
+  .c, .c1, .ch, .cm, .cp, .cpf, .cs, .linenos { color: var(--code-muted); }
+  .go { color: light-dark(#4c5d74, #b4c2d3); }
+  .gp { color: light-dark(#077584, #83cbdd); }
+  .gr, .err, .gt { color: light-dark(#b52c43, #ffadb9); border: none; }
+  .hll { background: light-dark(#e1eaf6, #2a3c50); }
+
+  button.copybtn {
+    top: 9px;
+    right: 9px;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    background: inherit;
+    color: var(--code-muted);
+    opacity: 1;
+
+    svg { width: 19px; height: 19px; padding: 0; }
+    &:hover {
+      background: color-mix(in srgb, var(--code-fg) 8%, var(--code-bg));
+      color: var(--code-fg);
+    }
+    &.success { color: light-dark(#036852, #99dcba); }
+    &::after {
+      background: var(--code-fg);
+      color: var(--code-bg);
+    }
+  }
+
+  @media (max-width: 620px) and (hover: hover) {
+    &:not(:hover):not(:focus-within) button.copybtn { opacity: 0; }
+  }
+}
+
+div.literal-block-wrapper,
+div.cell > div.cell_input {
+  border: none;
+  background: none;
+}
