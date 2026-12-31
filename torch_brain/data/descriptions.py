@@ -38,9 +38,6 @@ def _validate_string_type(v, name: str, allow_none: bool = False):
 class BrainsetDescription(Data):
     r"""A container for storing brainset metadata.
 
-    ``torch_brain_version`` is set automatically to the version that *created* this
-    description. It's kept as is when the file is re-saved.
-
     Args:
         id: Unique identifier for the brainset
         origin_version: Version identifier for the original data source
@@ -56,6 +53,8 @@ class BrainsetDescription(Data):
     source: str
     description: str
     torch_brain_version: str
+    r"""``torch_brain_version`` is set automatically to the version that *created* this
+    description. It's kept as is when the file is re-saved."""
 
     def __init__(
         self,
