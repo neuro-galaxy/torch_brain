@@ -81,7 +81,7 @@ class PhysioNetMI2009(MultiChannelDatasetMixin, Dataset):
 
     .. code:: python
 
-        dataset = PhysioNetMI2009(split="train", split_type="cbramod")
+        dataset = PhysioNetMI2009(split_type="cbramod", split="train")
 
     With a split, the dataset contains only the imagined movement runs
     (4, 6, 8, 10, 12 and 14) of these subjects:
@@ -107,7 +107,7 @@ class PhysioNetMI2009(MultiChannelDatasetMixin, Dataset):
     Rest trials are not included, but you can still access them with
     :meth:`get_recording` or by slicing the recording.
 
-    With ``split`` and ``split_type`` set to ``None``, all runs are available,
+    With ``split_type`` and ``split`` set to ``None``, all runs are available,
     including real movements and the eyes open and closed baselines. The sampling
     intervals then cover the full recordings.
 
@@ -126,10 +126,9 @@ class PhysioNetMI2009(MultiChannelDatasetMixin, Dataset):
             in the split, or all recordings in the dataset if no split is given.
             If a split is given, all IDs must belong to it.
         transform: Transform to apply to each sample. Defaults to ``None``.
-        split: One of ``"train"``, ``"valid"`` or ``"test"``. Must be given
-            together with ``split_type``. Defaults to ``None``.
-        split_type: One of ``"cbramod"`` or ``"eeg_fm_bench"``. Defaults to
-            ``None``.
+        split_type: One of ``"cbramod"`` or ``"eeg_fm_bench"``. Must be given
+            together with ``split``. Defaults to ``None``.
+        split: One of ``"train"``, ``"valid"`` or ``"test"``. Defaults to ``None``.
         dirname: Subdirectory for the dataset. Defaults to ``"physionet_mi_2009"``.
 
     **References**
@@ -148,13 +147,13 @@ class PhysioNetMI2009(MultiChannelDatasetMixin, Dataset):
         root: str | None = None,
         recording_ids: list[str] | None = None,
         transform: Callable | None = None,
-        split: Split | None = None,
         split_type: SplitType | None = None,
+        split: Split | None = None,
         dirname: str = "physionet_mi_2009",
         **kwargs,
     ):
         if (split is None) != (split_type is None):
-            raise ValueError("`split` and `split_type` must be given together.")
+            raise ValueError("`split_type` and `split` must be given together.")
         if split_type is not None and split_type not in get_args(SplitType):
             raise ValueError(
                 f"Invalid split_type '{split_type}'. Must be one of {get_args(SplitType)}."
@@ -163,8 +162,8 @@ class PhysioNetMI2009(MultiChannelDatasetMixin, Dataset):
             raise ValueError(
                 f"Invalid split '{split}'. Must be one of {get_args(Split)}."
             )
-        self.split = split
         self.split_type = split_type
+        self.split = split
 
         if split is not None:
             split_ids = [
