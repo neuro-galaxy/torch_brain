@@ -1,3 +1,4 @@
+import copy
 from collections.abc import Callable, Iterable, Mapping
 
 from torch_brain.data import Data, Interval
@@ -69,6 +70,37 @@ class NestedDataset(Dataset):
     def datasets(self) -> dict[str, Dataset]:
         """The underlying mapping from dataset name to `Dataset`."""
         return self._datasets
+
+    def select_recordings(self, recording_ids: list[str]) -> "NestedDataset":
+        """Return a new nested dataset with only the given recordings.
+
+        See :meth:`Dataset.select_recordings`. The selection is applied to each child
+        dataset, and the original child datasets are not modified. A child dataset
+        with no selected recordings is kept, but is empty.
+
+        Args:
+            recording_ids: IDs of the recordings to keep, of the form
+                ``"<dataset_name>/<recording_id>"``.
+
+        Returns:
+            A new nested dataset containing only ``recording_ids``.
+
+        Raises:
+            ValueError: If any of the ``recording_ids`` are not in this dataset.
+        """
+        self._validate_recording_ids(recording_ids)
+        child_ids = {name: [] for name in self.datasets}
+        for rid in recording_ids:
+            dataset_name, child_rid = rid.split(_SEPARATOR, 1)
+            child_ids[dataset_name].append(child_rid)
+
+        ds = copy.copy(self)
+        ds._recording_ids = sorted(set(recording_ids))
+        ds._datasets = {
+            name: child.select_recordings(child_ids[name])
+            for name, child in self.datasets.items()
+        }
+        return ds
 
     def get_recording(self, recording_id: str, _namespace: str = "") -> Data:
         """Return a full `Data` recording from the appropriate child dataset.

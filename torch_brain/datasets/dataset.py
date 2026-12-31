@@ -122,6 +122,61 @@ class Dataset(torch.utils.data.Dataset):
         """Sorted list of recording IDs in the dataset."""
         return self._recording_ids
 
+    def select_recordings(self, recording_ids: list[str]) -> "Dataset":
+        """Return a new dataset with only the given recordings.
+
+        The new dataset is a shallow copy: it has the same class and settings, and shares
+        any open files with this dataset. This dataset is not modified.
+
+        For example, to split a dataset by recording:
+
+        .. code-block:: python
+
+            train_ds = ds.drop_recordings(val_ids)
+            val_ds = ds.select_recordings(val_ids)
+
+        Args:
+            recording_ids: IDs of the recordings to keep.
+
+        Returns:
+            A new dataset containing only ``recording_ids``.
+
+        Raises:
+            ValueError: If any of the ``recording_ids`` are not in this dataset.
+        """
+        self._validate_recording_ids(recording_ids)
+        ds = copy.copy(self)
+        ds._recording_ids = sorted(set(recording_ids))
+        if hasattr(self, "_data_objects"):
+            ds._data_objects = {r: self._data_objects[r] for r in ds._recording_ids}
+        else:
+            ds._filepaths = {r: self._filepaths[r] for r in ds._recording_ids}
+        return ds
+
+    def drop_recordings(self, recording_ids: list[str]) -> "Dataset":
+        """Return a new dataset without the given recordings.
+
+        This is the complement of :meth:`select_recordings`. This dataset is not modified.
+
+        Args:
+            recording_ids: IDs of the recordings to leave out.
+
+        Returns:
+            A new dataset containing all recordings except ``recording_ids``.
+
+        Raises:
+            ValueError: If any of the ``recording_ids`` are not in this dataset.
+        """
+        self._validate_recording_ids(recording_ids)
+        return self.select_recordings(
+            [r for r in self.recording_ids if r not in recording_ids]
+        )
+
+    def _validate_recording_ids(self, recording_ids: list[str]) -> None:
+        unknown = sorted(set(recording_ids) - set(self.recording_ids))
+        if unknown:
+            raise ValueError(f"Recordings not found in the dataset: {unknown}")
+
     def get_recording(self, recording_id: str, _namespace: str = "") -> Data:
         """Get lazy-loaded :class:`torch_brain.data.Data` object for a recording.
 
