@@ -63,7 +63,9 @@ class NestedDataset(Dataset):
         self._datasets = dataset_dict
         rec_ids = []
         for name, dataset in self._datasets.items():
-            rec_ids.extend(f"{name}/{rid}" for rid in dataset.recording_ids)
+            rec_ids.extend(
+                _join_with_separator(name, rid) for rid in dataset.recording_ids
+            )
         self._recording_ids = sorted(rec_ids)
 
         self.transform = transform
