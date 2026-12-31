@@ -75,3 +75,7 @@ div.cell > div.cell_input {
   border: none;
   background: none;
 }
+
+.cell_input div.highlight {
+  border-left: 3px solid var(--pst-color-primary);
+}
