@@ -431,10 +431,10 @@ class Data:
         format_version = attrs.get("_format_version", 1)
         if format_version > _FORMAT_VERSION:
             raise ValueError(
-                f"This file uses format version {format_version}, but the installed "
-                f"torch_brain only supports up to {_FORMAT_VERSION}. It was written "
-                f"by torch_brain {attrs.get('_torch_brain_version')}, try upgrading "
-                "torch_brain."
+                f"This file was written by torch_brain {attrs.get('_torch_brain_version')} "
+                f"(format version {format_version}), but you have torch_brain "
+                f"{torch_brain.__version__}, which only supports format versions up to "
+                f"{_FORMAT_VERSION}. Try upgrading torch_brain."
             )
 
         data = {}
