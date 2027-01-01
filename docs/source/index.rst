@@ -51,7 +51,7 @@ to pre-process existing datasets into this data format.
 
             2026
 
-            | `BEEMO <https://nerdslab.github.io/beemo>`__
+            | `BeeMO <https://nerdslab.github.io/beemo>`__
             | :tb-venue:`NeurIPS`
 
             | `MOJO <https://mojo-brain.github.io>`__
