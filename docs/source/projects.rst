@@ -72,7 +72,7 @@ Standardized comparisons across datasets.
 
         2027
 
-        | `BrainWideBench <https://brainbench-org.github.io/ibl-bwb>`__ :tb-venue:`ICLR` `code <https://github.com/brainbench-org/ibl-bwb>`__
+        | `BrainWideBench <https://brainbench-org.github.io/ibl-bwb-project/>`__ :tb-venue:`ICLR` `code <https://github.com/brainbench-org/ibl-bwb>`__
         | Pretraining and transfer across animals and regions :tb-by:`Andre*, Mahato* et al. · Spikes`
 
 .. _add_your_project:
