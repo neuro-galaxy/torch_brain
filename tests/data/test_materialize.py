@@ -10,7 +10,10 @@ from torch_brain.data import (
     Data,
     Interval,
     IrregularTimeSeries,
+    LazyArrayDict,
     LazyInterval,
+    LazyIrregularTimeSeries,
+    LazyRegularTimeSeries,
     RegularTimeSeries,
 )
 
@@ -109,3 +112,47 @@ def test_materialize(test_filepath):
     assert not isinstance(data.domain, LazyInterval), (
         "data.domain is still a LazyInterval object"
     )
+
+
+@pytest.mark.parametrize("operation", ["set", "delete"])
+def test_replacing_last_lazy_attribute_delazifies(test_filepath, operation):
+    b = np.arange(5)
+    times = np.arange(5.0)
+    array_dict = ArrayDict(a=np.arange(5), b=b)
+    interval = Interval(start=times, end=times + 0.5, b=b)
+    irregular = IrregularTimeSeries(timestamps=times, b=b)
+    regular = RegularTimeSeries(a=np.arange(5), b=b, sampling_rate=1.0)
+
+    for data, lazy_cls in [
+        (array_dict, LazyArrayDict),
+        (interval, LazyInterval),
+        (irregular, LazyIrregularTimeSeries),
+        (regular, LazyRegularTimeSeries),
+    ]:
+        with h5py.File(test_filepath, "w") as f:
+            data.to_hdf5(f.create_group("original"))
+
+            lazy = lazy_cls.from_hdf5(f["original"])
+            for key in lazy.keys():
+                if key != "b":
+                    getattr(lazy, key)
+            assert type(lazy) is lazy_cls
+
+            if operation == "set":
+                lazy.b = np.zeros(5)
+            else:
+                del lazy.b
+
+            assert type(lazy) is type(data)
+
+
+def test_setting_attribute_that_triggers_delazification(test_filepath):
+    with h5py.File(test_filepath, "w") as f:
+        Interval(start=np.arange(5.0), end=np.arange(5.0) + 0.5).to_hdf5(f)
+
+    with h5py.File(test_filepath, "r") as f:
+        lazy = LazyInterval.from_hdf5(f).slice(1.0, 4.0)
+        assert type(lazy) is LazyInterval
+        lazy.b = np.zeros(3)
+        assert type(lazy) is Interval
+        np.testing.assert_array_equal(lazy.b, np.zeros(3))
