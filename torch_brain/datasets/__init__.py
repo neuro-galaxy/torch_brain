@@ -22,6 +22,7 @@ __all__ = [
     "KochiVisualNamingDS006914",
     "KempSleepEDF2013",
     "KarpowiczPandarinathFalcon2024",
+    "GrosmarkBuzsakiDiversity2016",
     "OpenNeuroDataset",
     "OpenNeuroSplitType",
 ]
@@ -29,6 +30,7 @@ __all__ = [
 from .AllenVisualCodingOphys2016 import AllenVisualCodingOphys2016
 from .ChurchlandShenoyNeural2012 import ChurchlandShenoyNeural2012
 from .dataset import Dataset, DatasetIndex
+from .GrosmarkBuzsakiDiversity2016 import GrosmarkBuzsakiDiversity2016
 from .KarpowiczPandarinathFalcon2024 import KarpowiczPandarinathFalcon2024
 from .KempSleepEDF2013 import KempSleepEDF2013
 from .KlinzingSleepDS005555 import KlinzingSleepDS005555
@@ -123,6 +125,7 @@ __api_ref__ = {
                 "VollanMoserAlternating2025",
                 "ShiraziHBNR1DS005505",
                 "KarpowiczPandarinathFalcon2024",
+                "GrosmarkBuzsakiDiversity2016",
             ],
         },
         {
