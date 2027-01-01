@@ -43,7 +43,7 @@ class KarpowiczPandarinathFalcon2024(SpikingDatasetMixin, Dataset):
     et al. *Few-shot Algorithms for Consistent Neural Decoding (FALCON) Benchmark.*
     NeurIPS 2024 Datasets and Benchmarks Track.
     Dataset: Dandisets
-    `000954 <https://dandiarchive.org/dandiset/000954/draft>`__,
+    `000954 <https://dandiarchive.org/dandiset/000954/0.261228.1506>`__,
     `000941 <https://doi.org/10.48324/dandi.000941/0.241029.1405>`__,
     `000953 <https://dandiarchive.org/dandiset/000953/draft>`__.
 
