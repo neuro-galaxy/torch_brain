@@ -130,7 +130,7 @@ You can opt out of this by passing ``reset_origin=False``:
     >>> sliced.timestamps
     array([2.3, 3.1])
 
-.. TODO Add link to some tutorial explaining timekeys
+If your data has other columns that hold times, see :ref:`timekeys`.
 
 
 .. admonition:: Other constructors
@@ -188,6 +188,44 @@ Trials can also be sliced:
     :class: tip
 
     :obj:`Interval.from_list()`, :obj:`Interval.from_dataframe()`
+
+.. _timekeys:
+
+Timekeys
+~~~~~~~~
+Trials often come with the times of other events, such as a go cue. When slicing
+shifts ``start`` and ``end``, these times have to shift too. Attributes that hold
+times are called *timekeys*. ``start`` and ``end`` (or ``timestamps`` in an
+:obj:`IrregularTimeSeries`) are always timekeys, and you need to list any others:
+
+.. code-block:: pycon
+
+    >>> trials = Interval(
+    ...     start=[0., 2., 4.],
+    ...     end=[1., 3., 5.],
+    ...     go_cue_time=[0.25, 2.25, 4.25],
+    ...     reaction_time=[0.3, 0.2, 0.4],
+    ...     timekeys=["go_cue_time"],
+    ... )
+    >>> sliced = trials.slice(2.0, 4.0)
+    >>> sliced.go_cue_time  # shifted, like start and end
+    array([0.25])
+    >>> sliced.reaction_time  # a duration, so it stays the same
+    array([0.2])
+
+.. warning::
+    If you forget a timekey, there is no error. Here, ``sliced.go_cue_time`` would
+    silently stay at ``2.25``.
+
+To decide whether an attribute is a timekey, ask yourself: *if the recording started
+at a different time, would this value change?*
+
+- **Yes**: it is a timekey, e.g. the time of a go cue, movement onset or reward.
+- **No**: it is not, e.g. a duration such as a reaction time, a label or a position.
+
+When you write a :doc:`pipeline <../pipeline/create_pipeline>`, list the timekeys before
+you split the trials, so that the splits have them too. It is also worth slicing one
+trial to check its event times.
 
 ArrayDict
 ---------
