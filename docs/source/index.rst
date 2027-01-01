@@ -23,14 +23,36 @@ to pre-process existing datasets into this data format.
 
         :doc:`View all projects <projects>`
 
-    `POYO <https://arxiv.org/abs/2310.16046>`__
-    `POYO+ <https://poyo-plus.github.io>`__
-    `POSSM <https://arxiv.org/abs/2506.05320>`__
-    `NuCLR <https://arxiv.org/abs/2512.01199>`__
-    `MOJO <https://arxiv.org/abs/2607.14086>`__
-    `BEEMO <https://arxiv.org/abs/2611.08263>`__
-    `iMINDBench <https://arxiv.org/abs/2609.18104>`__
-    `BrainWideBench <https://arxiv.org/abs/2609.22064>`__
+    .. div:: tb-timeline
+
+        .. div:: tb-year
+
+            2023
+
+            `POYO <https://arxiv.org/abs/2310.16046>`__
+
+        .. div:: tb-year
+
+            2025
+
+            `POYO+ <https://poyo-plus.github.io>`__
+            `POSSM <https://arxiv.org/abs/2506.05320>`__
+            `NuCLR <https://arxiv.org/abs/2512.01199>`__
+
+        .. div:: tb-year
+
+            2026
+
+            `MOJO <https://arxiv.org/abs/2607.14086>`__
+            `BEEMO <https://arxiv.org/abs/2611.08263>`__
+            `iMINDBench <https://arxiv.org/abs/2609.18104>`__
+            `BrainWideBench <https://arxiv.org/abs/2609.22064>`__
+
+        .. div:: tb-year tb-next
+
+            2027
+
+            :ref:`Your project <add_your_project>`
 
 If you encounter any bugs or have feature requests, please submit them to our
 `GitHub Issues page <https://github.com/neuro-galaxy/torch_brain/issues>`_.

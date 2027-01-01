@@ -1,32 +1,13 @@
 /* "Built with TorchBrain" banner on the landing page */
 .tb-banner {
     margin: 1.5rem 0;
-    padding: 1.2rem 1.5rem;
+    padding: 0.85rem 1.25rem;
     border: 1px solid var(--pst-color-border);
     border-left: 4px solid var(--pst-color-primary);
     border-radius: 4px;
 
     p {
         margin: 0;
-    }
-
-    /* Project names */
-    > p {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.3rem 1.6rem;
-        margin-top: 0.7rem;
-
-        a {
-            font-weight: 600;
-            text-decoration: none;
-            color: var(--pst-color-text-base);
-
-            &:hover {
-                color: var(--pst-color-primary);
-                text-decoration: underline;
-            }
-        }
     }
 }
 
@@ -35,13 +16,100 @@
     flex-wrap: wrap;
     justify-content: space-between;
     align-items: baseline;
-    gap: 0 1rem;
 
     strong {
-        font-size: 1.3rem;
+        font-size: 1.1rem;
     }
 
     a {
-        font-size: 0.92rem;
+        font-size: 0.88rem;
+    }
+}
+
+.tb-timeline {
+    display: flex;
+    margin-top: 0.6rem;
+}
+
+.tb-year {
+    position: relative;
+    padding: 0.3rem 1.5rem 0 0;
+    border-top: 2px solid var(--pst-color-primary);
+
+    /* Dot on the line */
+    &::before {
+        content: "";
+        position: absolute;
+        top: -6px;
+        left: 0;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--pst-color-primary);
+    }
+
+    /* Year */
+    > p:first-child {
+        color: var(--pst-color-primary);
+        font-size: 0.85rem;
+        font-weight: 600;
+        line-height: 1.3;
+    }
+
+    /* Projects */
+    > p:last-child {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 1.1rem;
+    }
+
+    a {
+        color: var(--pst-color-text-base);
+        font-size: 0.95rem;
+        font-weight: 600;
+        text-decoration: none;
+
+        &:hover {
+            color: var(--pst-color-primary);
+            text-decoration: underline;
+        }
+    }
+}
+
+/* Open slot for the reader's project */
+.tb-next {
+    flex: 1;
+    padding-right: 0;
+    border-top-style: dashed;
+
+    &::before {
+        border: 2px solid var(--pst-color-primary);
+        background: var(--pst-color-background);
+    }
+
+    a {
+        color: var(--pst-color-primary);
+        text-decoration: underline dashed 1.5px;
+        text-underline-offset: 0.25em;
+    }
+}
+
+/* Vertical timeline on narrow screens */
+@media (max-width: 850px) {
+    .tb-timeline {
+        flex-direction: column;
+        gap: 0.5rem;
+        padding-left: 0.9rem;
+        border-left: 2px solid var(--pst-color-primary);
+    }
+
+    .tb-year {
+        padding: 0;
+        border: 0;
+
+        &::before {
+            top: 0.3rem;
+            left: calc(-0.9rem - 6px);
+        }
     }
 }

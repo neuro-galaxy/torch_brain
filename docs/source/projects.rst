@@ -75,6 +75,10 @@ Standardized comparisons across datasets.
       - :tb-data:`Spikes`
       - :tb-chip:`data` :tb-chip:`samplers`
 
-.. tip::
-    **Using TorchBrain in your work?** Open a pull request adding a row to this page, or
-    tell us on `Discord <https://discord.gg/kQNKA6B8ZC>`__.
+.. _add_your_project:
+
+Add your project
+----------------
+
+Using TorchBrain in your work? Open a pull request adding a row to this page, or tell us
+on `Discord <https://discord.gg/kQNKA6B8ZC>`__.
