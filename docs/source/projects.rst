@@ -44,6 +44,10 @@ Decoders and foundation models.
         | Hybrid state-space model for real-time decoding :tb-by:`Ryoo, Krishna, Mao et al.`
       - :tb-data:`Spikes`
       - :tb-chip:`torch_brain`
+    * - | `Self-supervised iEEG model <https://openreview.net/forum?id=CdP8Y4K4fz>`__ :tb-neurips:`BrainBodyFM @ NeurIPS 2025`
+        | Masked-channel pretraining across participants :tb-by:`Mahato et al.`
+      - :tb-data:`iEEG`
+      - :tb-chip:`POYO+`
     * - | `BEEMO <https://arxiv.org/abs/2611.08263>`__ :tb-neurips:`NeurIPS 2026` `code <https://github.com/nerdslab/beemo>`__
         | Decoupled behavioral pretraining for motor decoding :tb-by:`Lachi, Arora et al.`
       - :tb-data:`Spikes`
