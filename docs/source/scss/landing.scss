@@ -1,10 +1,6 @@
 /* "Built with TorchBrain" banner on the landing page */
 .tb-banner {
-    margin: 1.5rem 0;
-    padding: 0.85rem 1.25rem;
-    border: 1px solid var(--pst-color-border);
-    border-left: 4px solid var(--pst-color-primary);
-    border-radius: 4px;
+    margin: 1.75rem 0;
 
     p {
         margin: 0;
@@ -31,7 +27,7 @@
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
-    margin-top: 0.6rem;
+    margin: 0.6rem 0 0 5px; /* room for the dots */
     padding-left: 0.9rem;
     border-left: 2px solid var(--pst-color-primary);
 }
@@ -115,6 +111,7 @@
     .tb-timeline {
         flex-direction: row;
         gap: 0;
+        margin-left: 0;
         padding-left: 0;
         border-left: 0;
     }
