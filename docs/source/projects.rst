@@ -38,8 +38,8 @@ Decoders and foundation models.
         | `POSSM <https://possm-brain.github.io>`__ :tb-venue:`NeurIPS` `code <https://github.com/neuro-galaxy/torch_brain/tree/possm>`__
         | Hybrid state-space model for real-time decoding :tb-by:`Ryoo*, Krishna*, Mao* et al. · Spikes`
 
-        | `Self-supervised iEEG model <https://openreview.net/forum?id=CdP8Y4K4fz>`__ :tb-venue:`BrainBodyFM @ NeurIPS`
-        | Masked-channel pretraining across participants :tb-by:`Mahato et al. · iEEG`
+        | `Charmander <https://openreview.net/forum?id=CdP8Y4K4fz>`__ :tb-venue:`BrainBodyFM @ NeurIPS`
+        | Masked-channel pretraining across participants :tb-by:`Mahato*, Xiao* et al. · iEEG`
 
     .. div:: tb-projects-year
 
@@ -50,6 +50,9 @@ Decoders and foundation models.
 
         | `MOJO <https://mojo-brain.github.io>`__ :tb-venue:`NeurIPS` `code <https://github.com/mojo-brain/MOJO>`__
         | Self-supervised training on unlabelled neural data :tb-by:`Mao*, Krishna* et al. · Spikes`
+
+        | `iCLR <https://openreview.net/forum?id=SbI1QXoDoK>`__ :tb-venue:`ML4H`
+        | Population-aware channel embeddings across patients :tb-by:`Balaji*, Mahato* et al. · iEEG`
 
 Benchmarks
 ----------
