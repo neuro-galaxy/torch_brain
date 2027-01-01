@@ -4,7 +4,7 @@ Built with TorchBrain
 =====================
 
 Models and benchmarks that use TorchBrain, including ``brainsets`` and
-``temporaldata``, which are now part of it.
+``temporaldata``, which are now part of it. An asterisk (\*) marks equal contribution.
 
 .. Entries are sorted from oldest to newest within each section.
 
@@ -33,7 +33,7 @@ Decoders and foundation models.
       - :tb-data:`Spikes`
       - :tb-chip:`models` :tb-chip:`samplers` :tb-chip:`transforms`
     * - | `POYO+ <https://poyo-plus.github.io>`__ :tb-iclr:`ICLR 2025` `code <https://github.com/nerdslab/poyo_plus>`__
-        | Multi-task decoding across cell types and brain regions :tb-by:`Azabou, Pan et al.`
+        | Multi-task decoding across cell types and brain regions :tb-by:`Azabou*, Pan* et al.`
       - :tb-data:`Calcium`
       - :tb-chip:`models` :tb-chip:`batching` :tb-chip:`brainsets`
     * - | `NuCLR <https://arxiv.org/abs/2512.01199>`__ :tb-neurips:`NeurIPS 2025` `code <https://github.com/nerdslab/nuclr>`__
@@ -41,7 +41,7 @@ Decoders and foundation models.
       - :tb-data:`Spikes`
       - :tb-chip:`samplers` :tb-chip:`data` :tb-chip:`pipeline`
     * - | `POSSM <https://arxiv.org/abs/2506.05320>`__ :tb-neurips:`NeurIPS 2025`
-        | Hybrid state-space model for real-time decoding :tb-by:`Ryoo, Krishna, Mao et al.`
+        | Hybrid state-space model for real-time decoding :tb-by:`Ryoo*, Krishna*, Mao* et al.`
       - :tb-data:`Spikes`
       - :tb-chip:`torch_brain`
     * - | `Self-supervised iEEG model <https://openreview.net/forum?id=CdP8Y4K4fz>`__ :tb-neurips:`BrainBodyFM @ NeurIPS 2025`
@@ -49,11 +49,11 @@ Decoders and foundation models.
       - :tb-data:`iEEG`
       - :tb-chip:`POYO+`
     * - | `BEEMO <https://arxiv.org/abs/2611.08263>`__ :tb-neurips:`NeurIPS 2026` `code <https://github.com/nerdslab/beemo>`__
-        | Decoupled behavioral pretraining for motor decoding :tb-by:`Lachi, Arora et al.`
+        | Decoupled behavioral pretraining for motor decoding :tb-by:`Lachi et al.`
       - :tb-data:`Spikes`
       - :tb-chip:`datasets` :tb-chip:`samplers` :tb-chip:`nn`
     * - | `MOJO <https://arxiv.org/abs/2607.14086>`__ :tb-neurips:`NeurIPS 2026`
-        | Self-supervised training on unlabelled neural data :tb-by:`Mao, Krishna et al.`
+        | Self-supervised training on unlabelled neural data :tb-by:`Mao*, Krishna* et al.`
       - :tb-data:`Spikes`
       - :tb-chip:`POYO` :tb-chip:`POSSM`
 
@@ -75,7 +75,7 @@ Standardized comparisons across datasets.
       - :tb-data:`iEEG`
       - :tb-chip:`brainsets (planned)`
     * - | `BrainWideBench <https://arxiv.org/abs/2609.22064>`__ :tb-iclr:`ICLR 2027`
-        | Pretraining and transfer across animals and regions :tb-by:`Andre, Mahato et al.`
+        | Pretraining and transfer across animals and regions :tb-by:`Andre*, Mahato* et al.`
       - :tb-data:`Spikes`
       - :tb-chip:`data` :tb-chip:`samplers`
 
