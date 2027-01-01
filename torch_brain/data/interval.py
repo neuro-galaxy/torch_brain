@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import copy
-import logging
 
 import h5py
 import numpy as np
@@ -10,7 +9,11 @@ import pandas as pd
 from ._lazy_ops import _LazyOps, _UnresolvedLazyOps
 from .arraydict import ArrayDict
 from .typing import ArrayLike
-from .utils import _check_hdf5_object, _validate_select_by_mask_input
+from .utils import (
+    _check_hdf5_object,
+    _convert_timekey_data_to_float64_array,
+    _validate_select_by_mask_input,
+)
 
 
 class Interval(ArrayDict):
@@ -22,7 +25,7 @@ class Interval(ArrayDict):
         start: an array-like of start times of shape (N,) or a float.
         end: an array-like of end times of shape (N,) or a float.
         timekeys: a list of strings that specify which attributes are time-based
-            attributes.
+            attributes. These attributes are converted to float64.
         **kwargs: array-like objects (e.g. numpy arrays, lists or tuples) that share
             the same first dimension N. Each value is cast to a numpy array internally.
 
@@ -87,43 +90,68 @@ class Interval(ArrayDict):
 
     def __init__(
         self,
-        start: int | float | ArrayLike,
-        end: int | float | ArrayLike,
+        start: int | float | np.number | ArrayLike,
+        end: int | float | np.number | ArrayLike,
         *,
         timekeys=None,
         **kwargs: ArrayLike,
     ):
         # we allow for scalar start and end, since it is common to have a single
         # interval especially when defining a domain
-        if isinstance(start, (int, float)):
-            start = np.array([start], dtype=np.float64)
+        start = np.asarray(start)
+        if start.ndim == 0:
+            start = start.reshape(1)
 
-        if isinstance(end, (int, float)):
-            end = np.array([end], dtype=np.float64)
+        end = np.asarray(end)
+        if end.ndim == 0:
+            end = end.reshape(1)
 
-        super().__init__(start=start, end=end, **kwargs)
-
-        # time keys
         if timekeys is None:
             timekeys = []
         if "start" not in timekeys:
             timekeys.append("start")
         if "end" not in timekeys:
             timekeys.append("end")
+
+        # must be set before the attributes, so that __setattr__ converts timekeys
+        self._timekeys = timekeys
+        super().__init__(start=start, end=end, **kwargs)
+
         for key in timekeys:
             assert key in self.keys(), f"Time attribute {key} not found in data."
-
-        self._timekeys = timekeys
 
     def timekeys(self):
         r"""Returns a list of all time-based attributes."""
         return self._timekeys
 
     def register_timekey(self, timekey: str):
-        r"""Register a new time-based attribute."""
+        r"""Register a new time-based attribute, converting it to float64 if needed.
+
+        Attributes that have not been loaded yet (lazy objects) are not converted,
+        and must already be stored as float64.
+
+        Args:
+            timekey: Name of an existing attribute.
+
+        Raises:
+            ValueError: If the attribute has not been loaded yet and is not stored
+                as float64.
+        """
         if timekey not in self.keys():
             raise ValueError(f"'{timekey}' cannot be found in \n {self}.")
         if timekey not in self._timekeys:
+            value = self.__dict__[timekey]
+            if isinstance(value, h5py.Dataset):
+                if value.dtype != np.float64:
+                    raise ValueError(
+                        f"Cannot register '{timekey}' as a time attribute: it is "
+                        f"stored as {value.dtype}, not float64, and has not been "
+                        "loaded yet. Access it first so it can be converted."
+                    )
+            else:
+                self.__dict__[timekey] = _convert_timekey_data_to_float64_array(
+                    value, timekey
+                )
             self._timekeys.append(timekey)
 
     def __delattr__(self, name):
@@ -136,16 +164,14 @@ class Interval(ArrayDict):
             self._timekeys.remove(name)
 
     def __setattr__(self, name, value):
+        if not name.startswith("_") and name in self._timekeys:
+            value = _convert_timekey_data_to_float64_array(value, name)
         super().__setattr__(name, value)
 
         if name == "start" or name == "end":
             value = self.__dict__[name]
             assert value.ndim == 1, f"{name} must be 1D."
             assert ~np.isnan(value).any(), f"{name} cannot contain NaNs."
-            if value.dtype != np.float64:
-                logging.warning(
-                    f"Interval {name} is of type {value.dtype} not of type float64."
-                )
             # start or end have been updated, we no longer know whether it is sorted
             # or not
             self._sorted = None

@@ -313,10 +313,8 @@ def test_precision(caplog):
             waveforms=np.zeros((6, 48)),
             domain="auto",
         )
-    assert (
-        f"timestamps is of type {spikes.timestamps.dtype} not of type float64."
-        in caplog.text
-    )
+    assert caplog.text == ""
+    assert spikes.timestamps.dtype == np.float64
 
     with caplog.at_level(logging.WARNING):
         trials = Interval(
@@ -325,9 +323,8 @@ def test_precision(caplog):
             go_cue_time=[0.5, 1.5, 2.5],
             drifting_gratings_dir=[0, 45, 90],
         )
-        assert (
-            f"start is of type {trials.start.dtype} not of type float64." in caplog.text
-        )
+    assert caplog.text == ""
+    assert trials.start.dtype == np.float64
 
     lfp = RegularTimeSeries(
         raw=np.zeros((1000, 3)),

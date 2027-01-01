@@ -12,7 +12,11 @@ from ._lazy_ops import _LazyOps, _UnresolvedLazyOps
 from .arraydict import ArrayDict
 from .interval import Interval
 from .typing import ArrayLike
-from .utils import _check_hdf5_object, _validate_select_by_mask_input
+from .utils import (
+    _check_hdf5_object,
+    _convert_timekey_data_to_float64_array,
+    _validate_select_by_mask_input,
+)
 
 
 class IrregularTimeSeries(ArrayDict):
@@ -25,7 +29,7 @@ class IrregularTimeSeries(ArrayDict):
         timestamps: an array-like of timestamps of shape (N,).
         timekeys: a list of strings that specify which attributes are time-based
             attributes, this ensures that these attributes are updated appropriately
-            when slicing.
+            when slicing. These attributes are converted to float64.
         domain: an :obj:`Interval` object that defines the domain over which the
             timeseries is defined. If set to :obj:`"auto"`, the domain will be
             automatically the interval defined by the minimum and maximum timestamps.
@@ -89,18 +93,16 @@ class IrregularTimeSeries(ArrayDict):
         domain: Interval | Literal["auto"] = "auto",
         **kwargs: ArrayLike,
     ):
-        super().__init__(timestamps=timestamps, **kwargs)
-
-        # timekeys
         if timekeys is None:
             timekeys = []
         if "timestamps" not in timekeys:
             timekeys.append("timestamps")
 
+        self._timekeys = timekeys
+        super().__init__(timestamps=timestamps, **kwargs)
+
         for key in timekeys:
             assert key in self.keys(), f"Time attribute {key} does not exist."
-
-        self._timekeys = timekeys
 
         # domain
         if domain == "auto":
@@ -133,10 +135,33 @@ class IrregularTimeSeries(ArrayDict):
         return self._timekeys
 
     def register_timekey(self, timekey: str):
-        r"""Register a new time-based attribute."""
+        r"""Register a new time-based attribute, converting it to float64 if needed.
+
+        Attributes that have not been loaded yet (lazy objects) are not converted,
+        and must already be stored as float64.
+
+        Args:
+            timekey: Name of an existing attribute.
+
+        Raises:
+            ValueError: If the attribute has not been loaded yet and is not stored
+                as float64.
+        """
         if timekey not in self.keys():
             raise ValueError(f"'{timekey}' cannot be found in \n {self}.")
         if timekey not in self._timekeys:
+            value = self.__dict__[timekey]
+            if isinstance(value, h5py.Dataset):
+                if value.dtype != np.float64:
+                    raise ValueError(
+                        f"Cannot register '{timekey}' as a time attribute: it is "
+                        f"stored as {value.dtype}, not float64, and has not been "
+                        "loaded yet. Access it first so it can be converted."
+                    )
+            else:
+                self.__dict__[timekey] = _convert_timekey_data_to_float64_array(
+                    value, timekey
+                )
             self._timekeys.append(timekey)
 
     def __delattr__(self, name):
@@ -165,14 +190,14 @@ class IrregularTimeSeries(ArrayDict):
             object.__setattr__(self, "_domain", value)
             return
 
+        if not name.startswith("_") and name in self._timekeys:
+            value = _convert_timekey_data_to_float64_array(value, name)
         super().__setattr__(name, value)
 
         if name == "timestamps":
             value = self.__dict__[name]
             assert value.ndim == 1, "timestamps must be 1D."
             assert ~np.isnan(value).any(), "timestamps cannot contain NaNs."
-            if value.dtype != np.float64:
-                logging.warning(f"{name} is of type {value.dtype} not of type float64.")
             self._sorted = None
 
     def is_sorted(self):
