@@ -61,7 +61,7 @@ to pre-process existing datasets into this data format.
 
             2027
 
-            | `BrainWideBench <https://brainbench-org.github.io/ibl-bwb>`__
+            | `BrainWideBench <https://brainbench-org.github.io/ibl-bwb-project/>`__
             | :tb-venue:`ICLR`
 
         .. div:: tb-year tb-next
