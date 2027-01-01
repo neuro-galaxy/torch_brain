@@ -200,14 +200,14 @@ times are called *timekeys*. ``start`` and ``end`` (or ``timestamps`` in an
 
 .. code-block:: pycon
 
-    >>> trials = Interval(
+    >>> reaches = Interval(
     ...     start=[0., 2., 4.],
     ...     end=[1., 3., 5.],
     ...     go_cue_time=[0.25, 2.25, 4.25],
     ...     reaction_time=[0.3, 0.2, 0.4],
     ...     timekeys=["go_cue_time"],
     ... )
-    >>> sliced = trials.slice(2.0, 4.0)
+    >>> sliced = reaches.slice(2.0, 4.0)
     >>> sliced.go_cue_time  # shifted, like start and end
     array([0.25])
     >>> sliced.reaction_time  # a duration, so it stays the same
