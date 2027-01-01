@@ -104,8 +104,9 @@ class PhysioNetMI2009(MultiChannelDatasetMixin, Dataset):
 
     The 4 s windows are part of the benchmark. Following the code of both papers,
     :meth:`get_sampling_intervals` returns the first 4 s of each movement trial.
-    Rest trials are not included, but you can still access them with
-    :meth:`get_recording` or by slicing the recording.
+    Each interval is already one window, so use them with
+    :class:`~torch_brain.samplers.TrialSampler`. Rest trials are not included, but
+    you can still access them with :meth:`get_recording` or by slicing the recording.
 
     With ``split_type`` and ``split`` set to ``None``, all runs are available,
     including real movements and the eyes open and closed baselines. The sampling
