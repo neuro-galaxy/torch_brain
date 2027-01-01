@@ -122,6 +122,11 @@ jobs:
       continue-on-error: true
       run: brainsets prepare karpowicz_pandarinath_falcon_m2_2024 -s held_in_minival_20201020_run2
 
+    - name: Download pizzolato_atzori_ninapro_db5_2017
+      id: pizzolato_atzori_ninapro_db5_2017
+      continue-on-error: true
+      run: brainsets prepare pizzolato_atzori_ninapro_db5_2017 -s s1
+
     - name: Check all pipelines passed
       if: always()
       env:
