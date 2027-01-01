@@ -310,6 +310,9 @@ def run():
         raw_dir=raw_dir,
         args=pipeline_args,
     )
+    if not manifest.index.is_unique:
+        duplicates = manifest.index[manifest.index.duplicated()].unique().tolist()
+        raise ValueError(f"Manifest index must be unique. Duplicated ids: {duplicates}")
     print(f"Discovered {len(manifest)} manifest items.")
 
     if args.list:

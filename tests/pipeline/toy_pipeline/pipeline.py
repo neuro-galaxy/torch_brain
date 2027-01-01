@@ -29,6 +29,8 @@ parser.add_argument("--kill", nargs="*", default=[])  # ids that kill their work
 parser.add_argument("--leave-subprocess", action="store_true")
 # Kill the first worker as soon as it is spawned, i.e. before it reads the manifest
 parser.add_argument("--kill-starting-worker", action="store_true")
+# Repeat the first id in the manifest
+parser.add_argument("--duplicate-id", action="store_true")
 # Add a manifest column with instances of a class defined in this file
 parser.add_argument("--typed-manifest", action="store_true")
 # Simulates `kill <runner pid>`, many times in a row: items send this signal (e.g.
@@ -73,6 +75,8 @@ class Pipeline(BrainsetPipeline):
     def get_manifest(cls, raw_dir, args):
         record(raw_dir, "manifest")
         ids = [f"item{i}" for i in range(args.n)]
+        if args.duplicate_id:
+            ids.append(ids[0])
         manifest = pd.DataFrame({"id": ids}).set_index("id")
         if args.kill_starting_worker:
             kill_starting_worker()

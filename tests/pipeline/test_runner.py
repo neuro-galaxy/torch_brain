@@ -129,6 +129,14 @@ def test_unknown_pipeline_arg(tmp_path):
     assert r.events("manifest") == []
 
 
+def test_duplicate_ids(tmp_path):
+    # Should fail before running any items
+    r = run_prepare(tmp_path, "--duplicate-id")
+    assert r.returncode != 0
+    assert "Duplicated ids: ['item0']" in r.stderr
+    assert r.downloaded() == []
+
+
 def test_dirs_from_config(tmp_path):
     # Confirm that brainsets picks up raw/processed dirs from config.
     config = {
