@@ -243,6 +243,28 @@ def test_array_dict_from_dataframe():
     assert not hasattr(a_with_non_ascii_col, "col1")
 
 
+def test_array_dict_from_dataframe_strings_roundtrip(test_filepath):
+    a = ArrayDict.from_dataframe(pd.DataFrame({"unit_id": ["unit01", "unit02"]}))
+    assert a.unit_id.dtype.kind == "U"
+
+    with h5py.File(test_filepath, "w") as f:
+        a.to_hdf5(f)
+
+    with h5py.File(test_filepath, "r") as f:
+        for cls in (ArrayDict, LazyArrayDict):
+            unit_id = cls.from_hdf5(f).unit_id
+            assert unit_id.dtype.kind == "U"
+            np.testing.assert_array_equal(unit_id, np.array(["unit01", "unit02"]))
+
+
+@pytest.mark.parametrize("missing", [None, np.nan])
+def test_array_dict_from_dataframe_keeps_missing_strings(missing):
+    a = ArrayDict.from_dataframe(pd.DataFrame({"region": ["M1", missing]}))
+
+    assert a.region[0] == "M1"
+    assert pd.isna(a.region[1])
+
+
 class TestArrayDictCoercion:
     def test_list(self):
         data = ArrayDict(
