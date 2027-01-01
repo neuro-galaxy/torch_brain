@@ -260,6 +260,7 @@ def test_array_dict_from_dataframe_strings_roundtrip(test_filepath):
 
 def test_array_dict_from_dataframe_strings_non_ascii_name(test_filepath):
     a = ArrayDict.from_dataframe(pd.DataFrame({"région": ["M1", "S1"]}))
+    assert a.région.tolist() == ["M1", "S1"]
 
     with h5py.File(test_filepath, "w") as f:
         a.to_hdf5(f)
@@ -272,13 +273,11 @@ class Region(str, Enum):
 
 @pytest.mark.parametrize("values", [["M1", None], [Region.MOTOR, Region.VISUAL]])
 def test_array_dict_from_dataframe_strings_not_corrupted(values):
-    df = pd.DataFrame({"region": values})
+    df = pd.DataFrame({"region": values}, dtype=object)
     a = ArrayDict.from_dataframe(df)
 
     assert a.region.dtype == object
-    pd.testing.assert_series_equal(
-        pd.Series(a.region), df["region"], check_names=False, check_dtype=False
-    )
+    assert a.region.tolist() == values
 
 
 class TestArrayDictCoercion:
