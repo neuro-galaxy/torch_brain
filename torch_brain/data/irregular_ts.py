@@ -421,10 +421,11 @@ class IrregularTimeSeries(ArrayDict):
         for key, value in file.items():
             # skip timestamp_indices_1s since we're not lazy loading here
             if key not in ["timestamp_indices_1s", "domain"]:
-                data[key] = value[:]
+                array = value[:]
                 # if the values were originally unicode but stored as UTF-8 bytes
                 if key in _unicode_keys:
-                    data[key] = np.char.decode(data[key], "utf-8")
+                    array = np.char.decode(array, "utf-8")
+                data[key] = array
 
         timekeys = attrs["timekeys"].astype(str).tolist()
         domain = Interval.from_hdf5(file["domain"])

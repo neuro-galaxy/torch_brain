@@ -285,10 +285,11 @@ class ArrayDict:
 
         data = {}
         for key, value in file.items():
-            data[key] = value[:]
+            array = value[:]
             # if the values were originally unicode but stored as UTF-8 bytes
             if key in _unicode_keys:
-                data[key] = np.char.decode(data[key], "utf-8")
+                array = np.char.decode(array, "utf-8")
+            data[key] = array
         obj = cls(**data)
 
         return obj

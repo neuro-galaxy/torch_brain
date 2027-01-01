@@ -520,10 +520,11 @@ class RegularTimeSeries(ArrayDict):
         data = {}
         for key, value in file.items():
             if key != "domain":
-                data[key] = value[:]
+                array = value[:]
                 # if the values were originally unicode but stored as UTF-8 bytes
                 if key in _unicode_keys:
-                    data[key] = np.char.decode(data[key], "utf-8")
+                    array = np.char.decode(array, "utf-8")
+                data[key] = array
 
         domain = Interval.from_hdf5(file["domain"])
         obj = cls(
