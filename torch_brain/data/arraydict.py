@@ -205,14 +205,18 @@ class ArrayDict:
                         f"The ndarrays in column '{column}' do not all have the same shape. Skipping."
                     )
             elif isinstance(df[column].iloc[0], str):
+                values = df[column].to_numpy()
                 try:  # try to see if unicode strings can be converted to fixed length ASCII bytes
-                    df[column].to_numpy(dtype="S")
+                    values.astype("S")
                 except UnicodeEncodeError:
                     logging.warning(
                         f"Unable to convert column '{column}' to a numpy array. Skipping."
                     )
                 else:
-                    data[column] = df[column].to_numpy()
+                    # astype("U") would turn missing values into the text "nan" or "None"
+                    if all(isinstance(value, str) for value in values):
+                        values = values.astype("U")
+                    data[column] = values
 
             else:
                 logging.warning(
