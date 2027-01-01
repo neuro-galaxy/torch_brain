@@ -33,7 +33,7 @@ Decoders and foundation models.
         | Multi-task decoding across cell types and brain regions :tb-by:`Azabou*, Pan* et al. · Calcium`
 
         | `NuCLR <https://nerdslab.github.io/nuclr>`__ :tb-venue:`NeurIPS` `code <https://github.com/nerdslab/nuclr>`__
-        | Self-supervised neuron identity from population context :tb-by:`Arora et al. · Spikes`
+        | Self-supervised neuron identity from population context :tb-by:`Arora et al. · Spikes, Calcium`
 
         | `POSSM <https://possm-brain.github.io>`__ :tb-venue:`NeurIPS` `code <https://github.com/neuro-galaxy/torch_brain/tree/possm>`__
         | Hybrid state-space model for real-time decoding :tb-by:`Ryoo*, Krishna*, Mao* et al. · Spikes`
