@@ -22,6 +22,7 @@ __all__ = [
     "KochiVisualNamingDS006914",
     "KempSleepEDF2013",
     "KarpowiczPandarinathFalcon2024",
+    "SivakumarMandelEmg2Qwerty2024",
     "OpenNeuroDataset",
     "OpenNeuroSplitType",
 ]
@@ -45,6 +46,7 @@ from .OpenNeuroDataset import OpenNeuroDataset, OpenNeuroSplitType
 from .PeiPandarinathNLB2021 import PeiPandarinathNLB2021
 from .PerichMillerPopulation2018 import PerichMillerPopulation2018
 from .ShiraziHBNR1DS005505 import ShiraziHBNR1DS005505
+from .SivakumarMandelEmg2Qwerty2024 import SivakumarMandelEmg2Qwerty2024
 from .VollanMoserAlternating2025 import VollanMoserAlternating2025
 
 _base_classes_doc = """
@@ -145,6 +147,13 @@ __api_ref__ = {
             "template": "dataset.rst",
             "autosummary": [
                 "KlinzingSleepDS005555",
+            ],
+        },
+        {
+            "title": "EMG Datasets",
+            "template": "dataset.rst",
+            "autosummary": [
+                "SivakumarMandelEmg2Qwerty2024",
             ],
         },
         {

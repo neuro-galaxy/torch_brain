@@ -122,6 +122,12 @@ jobs:
       continue-on-error: true
       run: brainsets prepare karpowicz_pandarinath_falcon_m2_2024 -s held_in_minival_20201020_run2
 
+    # Only downloads the first ~150MB of the archive
+    - name: Download sivakumar_mandel_emg2qwerty_2024
+      id: sivakumar_mandel_emg2qwerty_2024
+      continue-on-error: true
+      run: brainsets prepare sivakumar_mandel_emg2qwerty_2024 --max-sessions 1
+
     - name: Check all pipelines passed
       if: always()
       env:
