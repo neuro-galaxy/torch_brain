@@ -352,6 +352,16 @@ class TestNestedDataset:
         with pytest.raises(TypeError):
             NestedDataset(1)
 
+    def test_init_with_empty_dataset(self, dummy_spiking_brainset):
+        ds = Dataset(dummy_spiking_brainset, recording_ids=["session1"])
+        empty_ds = Dataset(dummy_spiking_brainset, recording_ids=[])
+
+        nested = NestedDataset({"ds": ds, "empty": empty_ds})
+        assert nested.recording_ids == ["ds/session1"]
+        assert list(nested.get_sampling_intervals()) == ["ds/session1"]
+
+        assert NestedDataset({"empty": empty_ds}).recording_ids == []
+
     def test_select_and_drop_recordings(self, dummy_spiking_brainset):
         ds1 = Dataset(dummy_spiking_brainset, recording_ids=["session1", "session2"])
         ds2 = Dataset(dummy_spiking_brainset, recording_ids=["session2", "session3"])
