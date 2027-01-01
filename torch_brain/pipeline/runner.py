@@ -36,7 +36,7 @@ import pandas as pd
 from rich.console import Console
 from rich.live import Live
 
-from .pipeline import BrainsetPipeline
+from .pipeline import BrainsetPipeline, _redirect_stdio
 
 
 def import_pipeline_cls_from_file(pipeline_filepath: Path) -> type[BrainsetPipeline]:
@@ -105,8 +105,11 @@ def _run_worker(
     # Receive before importing: the import could start a subprocess that inherits the pipe,
     # and if this worker then died, the supervisor would be stuck sending.
     init_data = conn.recv_bytes()
-    # Import before unpickling: the manifest can have objects of classes defined there
-    pipeline_cls = import_pipeline_cls_from_file(pipeline_file)
+    # Import before unpickling: the manifest can have objects of classes defined there.
+    # Why redirect stdio: Avoid repeated prints to console. Main process has already shown
+    # anything this prints.
+    with _redirect_stdio(os.devnull, os.devnull):
+        pipeline_cls = import_pipeline_cls_from_file(pipeline_file)
     manifest, kwargs = pickle.loads(init_data)
     pipeline = pipeline_cls(**kwargs)
     pipeline._statuses = statuses

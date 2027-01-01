@@ -19,6 +19,7 @@ import pandas as pd
 from torch_brain.pipeline import BrainsetPipeline
 
 logging.basicConfig(level=logging.INFO)
+print("importing the toy pipeline")
 
 parser = ArgumentParser()
 parser.add_argument("--n", type=int, default=3)

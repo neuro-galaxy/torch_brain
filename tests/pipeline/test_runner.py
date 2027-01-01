@@ -200,6 +200,9 @@ class TestParallel:
             assert f"from {id}" not in r.stdout + r.stderr
             assert f"subprocess of {id}" not in r.stdout + r.stderr
 
+        # Each worker imports the pipeline file too, but only the main process shows it
+        assert r.stdout.count("importing the toy pipeline") == 1
+
         # Items run in more than one worker process, none of them the main one
         (manifest,) = r.events("manifest")
         worker_pids = {e["pid"] for e in r.events("process")}
