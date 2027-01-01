@@ -45,7 +45,7 @@ Decoders and foundation models.
 
         2026
 
-        | `BEEMO <https://nerdslab.github.io/beemo>`__ :tb-venue:`NeurIPS` `code <https://github.com/nerdslab/beemo>`__
+        | `BeeMO <https://nerdslab.github.io/beemo>`__ :tb-venue:`NeurIPS` `code <https://github.com/nerdslab/beemo>`__
         | Decoupled behavioral pretraining for motor decoding :tb-by:`Lachi et al. · Spikes`
 
         | `MOJO <https://mojo-brain.github.io>`__ :tb-venue:`NeurIPS` `code <https://github.com/mojo-brain/MOJO>`__
