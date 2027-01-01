@@ -206,21 +206,13 @@ class ArrayDict:
                     )
             elif isinstance(df[column].iloc[0], str):
                 values = df[column].to_numpy()
-                try:  # try to see if unicode strings can be converted to fixed length ASCII bytes
-                    values.astype("S")
-                except UnicodeEncodeError:
-                    logging.warning(
-                        f"Unable to convert column '{column}' to a numpy array. Skipping."
-                    )
-                else:
-                    # to_hdf5 can't save "U" arrays if their name is not ASCII
-                    if column.isascii() and all(isinstance(v, str) for v in values):
-                        strings = values.astype("U")
-                        # some str subclasses (e.g. enums) don't convert to their value
-                        if np.array_equal(strings, values):
-                            values = strings
-                    data[column] = values
-
+                # to_hdf5 can't save "U" arrays if their name is not ASCII
+                if column.isascii() and all(isinstance(v, str) for v in values):
+                    strings = values.astype("U")
+                    # some str subclasses (e.g. enums) don't convert to their value
+                    if np.array_equal(strings, values):
+                        values = strings
+                data[column] = values
             else:
                 logging.warning(
                     f"Unable to convert column '{column}' to a numpy array. Skipping."
@@ -255,16 +247,9 @@ class ArrayDict:
         for key in self.keys():
             value = getattr(self, key)
 
-            if value.dtype.kind == "U":  # if its a unicode string type
-                try:
-                    # convert string arrays to fixed length ASCII bytes
-                    value = value.astype("S")
-                except UnicodeEncodeError as err:
-                    raise NotImplementedError(
-                        f"Unable to convert column '{key}' from numpy 'U' string type "
-                        "to fixed-length ASCII (np.dtype('S')). HDF5 does not support "
-                        "numpy 'U' strings."
-                    ) from err
+            if value.dtype.kind == "U":
+                # HDF5 does not support numpy 'U' strings, so store them as UTF-8 bytes
+                value = np.char.encode(value, "utf-8")
                 # keep track of the keys of the arrays that were originally unicode
                 _unicode_keys.append(key)
             file.create_dataset(key, data=value)
@@ -301,9 +286,9 @@ class ArrayDict:
         data = {}
         for key, value in file.items():
             data[key] = value[:]
-            # if the values were originally unicode but stored as fixed length ASCII bytes
+            # if the values were originally unicode but stored as UTF-8 bytes
             if key in _unicode_keys:
-                data[key] = data[key].astype("U")
+                data[key] = np.char.decode(data[key], "utf-8")
         obj = cls(**data)
 
         return obj
@@ -391,7 +376,7 @@ class LazyArrayDict(ArrayDict):
 
                 # if the array was originally unicode, convert it back to unicode
                 if name in self._unicode_keys:
-                    out = out.astype("U")
+                    out = np.char.decode(out, "utf-8")
 
                 # store it, now the array is loaded
                 self.__dict__[name] = out

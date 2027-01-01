@@ -223,25 +223,12 @@ def test_array_dict_from_dataframe():
     np.testing.assert_array_equal(a_unsigned.col1, np.array([1, 2, 3], dtype=np.int32))
     np.testing.assert_array_equal(a_unsigned.col2, np.array([4, 5, 6], dtype=np.int32))
 
-    df_non_ascii = pd.DataFrame(
-        {
-            "col1": [
-                "Ä",
-                "é",
-                "é",
-            ],  # not ASCII, should catch thsi and not convert to ndarray
-            "col2": [
-                "d",
-                "e",
-                "f",
-            ],  # should be converted to fixed length ASCII "S" type ndarray
-        }
-    )
+    df_non_ascii = pd.DataFrame({"col1": ["Ä", "é", "é"], "col2": ["d", "e", "f"]})
 
-    a_with_non_ascii_col = ArrayDict.from_dataframe(df_non_ascii)
+    a_non_ascii = ArrayDict.from_dataframe(df_non_ascii)
 
-    assert hasattr(a_with_non_ascii_col, "col2")
-    assert not hasattr(a_with_non_ascii_col, "col1")
+    np.testing.assert_array_equal(a_non_ascii.col1, np.array(["Ä", "é", "é"]))
+    np.testing.assert_array_equal(a_non_ascii.col2, np.array(["d", "e", "f"]))
 
 
 def test_array_dict_from_dataframe_strings_roundtrip(test_filepath):
