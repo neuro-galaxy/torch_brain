@@ -31,7 +31,7 @@ to pre-process existing datasets into this data format.
 
             2023
 
-            | `POYO <https://arxiv.org/abs/2310.16046>`__
+            | `POYO <https://poyo-brain.github.io>`__
             | :tb-venue:`NeurIPS`
 
         .. div:: tb-year
@@ -41,27 +41,27 @@ to pre-process existing datasets into this data format.
             | `POYO+ <https://poyo-plus.github.io>`__
             | :tb-venue:`ICLR`
 
-            | `NuCLR <https://arxiv.org/abs/2512.01199>`__
+            | `NuCLR <https://nerdslab.github.io/nuclr>`__
             | :tb-venue:`NeurIPS`
 
-            | `POSSM <https://arxiv.org/abs/2506.05320>`__
+            | `POSSM <https://possm-brain.github.io>`__
             | :tb-venue:`NeurIPS`
 
         .. div:: tb-year
 
             2026
 
-            | `BEEMO <https://arxiv.org/abs/2611.08263>`__
+            | `BEEMO <https://nerdslab.github.io/beemo>`__
             | :tb-venue:`NeurIPS`
 
-            | `MOJO <https://arxiv.org/abs/2607.14086>`__
+            | `MOJO <https://mojo-brain.github.io>`__
             | :tb-venue:`NeurIPS`
 
         .. div:: tb-year
 
             2027
 
-            | `BrainWideBench <https://arxiv.org/abs/2609.22064>`__
+            | `BrainWideBench <https://brainbench-org.github.io/ibl-bwb>`__
             | :tb-venue:`ICLR`
 
         .. div:: tb-year tb-next
