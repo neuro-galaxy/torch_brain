@@ -213,19 +213,9 @@ times are called *timekeys*. ``start`` and ``end`` (or ``timestamps`` in an
     >>> sliced.reaction_time  # a duration, so it stays the same
     array([0.2])
 
-.. warning::
-    If you forget a timekey, there is no error. Here, ``sliced.go_cue_time`` would
-    silently stay at ``2.25``.
-
-To decide whether an attribute is a timekey, ask yourself: *if the recording started
-at a different time, would this value change?*
-
-- **Yes**: it is a timekey, e.g. the time of a go cue, movement onset or reward.
-- **No**: it is not, e.g. a duration such as a reaction time, a label or a position.
-
-When you write a :doc:`pipeline <../pipeline/create_pipeline>`, list the timekeys before
-you split the trials, so that the splits have them too. It is also worth slicing one
-trial to check its event times.
+To decide if an attribute is a timekey, ask: *if the recording started at a different
+time, would this value change?* If yes (e.g. a go cue or reward time), list it. If you
+forget one, it is not shifted and there is no error.
 
 ArrayDict
 ---------
