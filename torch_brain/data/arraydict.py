@@ -213,9 +213,12 @@ class ArrayDict:
                         f"Unable to convert column '{column}' to a numpy array. Skipping."
                     )
                 else:
-                    # astype("U") would turn missing values into the text "nan" or "None"
-                    if all(isinstance(value, str) for value in values):
-                        values = values.astype("U")
+                    # to_hdf5 can't save "U" arrays if their name is not ASCII
+                    if column.isascii() and all(isinstance(v, str) for v in values):
+                        strings = values.astype("U")
+                        # some str subclasses (e.g. enums) don't convert to their value
+                        if np.array_equal(strings, values):
+                            values = strings
                     data[column] = values
 
             else:

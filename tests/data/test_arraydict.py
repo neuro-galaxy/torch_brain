@@ -1,5 +1,6 @@
 import os
 import tempfile
+from enum import Enum
 
 import h5py
 import numpy as np
@@ -257,12 +258,27 @@ def test_array_dict_from_dataframe_strings_roundtrip(test_filepath):
             np.testing.assert_array_equal(unit_id, np.array(["unit01", "unit02"]))
 
 
-@pytest.mark.parametrize("missing", [None, np.nan])
-def test_array_dict_from_dataframe_keeps_missing_strings(missing):
-    a = ArrayDict.from_dataframe(pd.DataFrame({"region": ["M1", missing]}))
+def test_array_dict_from_dataframe_strings_non_ascii_name(test_filepath):
+    a = ArrayDict.from_dataframe(pd.DataFrame({"région": ["M1", "S1"]}))
 
-    assert a.region[0] == "M1"
-    assert pd.isna(a.region[1])
+    with h5py.File(test_filepath, "w") as f:
+        a.to_hdf5(f)
+
+
+class Region(str, Enum):
+    MOTOR = "M1"
+    VISUAL = "V1"
+
+
+@pytest.mark.parametrize("values", [["M1", None], [Region.MOTOR, Region.VISUAL]])
+def test_array_dict_from_dataframe_strings_not_corrupted(values):
+    df = pd.DataFrame({"region": values})
+    a = ArrayDict.from_dataframe(df)
+
+    assert a.region.dtype == object
+    pd.testing.assert_series_equal(
+        pd.Series(a.region), df["region"], check_names=False, check_dtype=False
+    )
 
 
 class TestArrayDictCoercion:
