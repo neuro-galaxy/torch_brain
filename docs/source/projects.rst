@@ -68,7 +68,7 @@ Standardized comparisons across datasets.
 
         2026
 
-        | `iMINDBench <https://imindbench.github.io>`__ :tb-venue:`BrainBodyFM @ NeurIPS`
+        | `iMINDBench <https://imindbench.github.io>`__ :tb-venue:`BrainBodyFM @ NeurIPS` `code <https://github.com/imindbench/iMINDBench>`__
         | Multi-institution iEEG decoding benchmark :tb-by:`Chau et al. · iEEG`
 
     .. div:: tb-projects-year
