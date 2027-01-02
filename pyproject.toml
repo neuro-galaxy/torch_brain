@@ -92,7 +92,9 @@ ignore = ["E501"]
 python-version = "3.10"
 
 [tool.ty.src]
-include = ["torch_brain/data", "tests/data"]
+include = ["torch_brain/data", "torch_brain/utils", "tests/data"]
+# TODO: Remove once `callbacks.py` is deprecated
+exclude = ["torch_brain/utils/callbacks.py"]
 
 [tool.ty.rules]
 # Change these to "error" over time

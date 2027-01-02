@@ -34,7 +34,6 @@ try:
 
     MNE_AVAILABLE = True
 except ImportError:
-    mne = None
     MNE_AVAILABLE = False
 
 

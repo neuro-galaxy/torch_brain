@@ -21,7 +21,7 @@ import numpy as np
 import tqdm
 from scipy import signal
 
-from torch_brain.data import ArrayDict, Data, IrregularTimeSeries
+from torch_brain.data import ArrayDict, IrregularTimeSeries
 
 
 def downsample_wideband(
@@ -121,7 +121,7 @@ def extract_bands(
 
 def cube_to_long(
     ts: np.ndarray, cube: np.ndarray, channel_prefix="chan"
-) -> tuple[list[IrregularTimeSeries], Data]:
+) -> tuple[list[IrregularTimeSeries], ArrayDict]:
     """Convert a cube of threshold crossings to a list of trials and units."""
     assert cube.shape[1] == len(ts)
     assert cube.ndim == 3

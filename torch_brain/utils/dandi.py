@@ -55,15 +55,16 @@ def extract_subject_from_nwb(nwbfile: NWBFile):
     # - species: either a latin binomial or NCBI taxonomic identifier.
     # - sex: must be "M", "F", "O" (other), or "U" (unknown).
     # - date_of_birth or age: this does not appear to be enforced, so will be skipped.
-    species = nwbfile.subject.species
+    subject = nwbfile.subject  # ty: ignore[missing-attribute]
+    species = subject.species
 
     if "NCBITaxon" in species:
         species = "NCBITaxon_" + species.split("_")[-1]
 
     return SubjectDescription(
-        id=nwbfile.subject.subject_id.lower(),
+        id=subject.subject_id.lower(),
         species=species,
-        sex=nwbfile.subject.sex,
+        sex=subject.sex,
     )
 
 

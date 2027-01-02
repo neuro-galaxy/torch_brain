@@ -15,7 +15,7 @@ def np_string_prefix(prefix: str, array: np.ndarray) -> np.ndarray:
     if np.lib.NumpyVersion(np.__version__) >= "2.0.0":
         return np.strings.add(prefix, array)
     else:
-        return np.core.defchararray.add(prefix, array)
+        return np.char.add(prefix, array)
 
 
 def calculate_sampling_rate(timestamps: np.ndarray, rtol: float = 1e-3) -> float:

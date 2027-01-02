@@ -121,7 +121,7 @@ def fetch_participants_tsv(dataset_id: str) -> pd.DataFrame | None:
     )
 
 
-def fetch_species(dataset_id: str) -> str:
+def fetch_species(dataset_id: str) -> str | None:
     """Fetch species metadata for an OpenNeuro dataset from GraphQL.
 
     Args:
@@ -259,13 +259,15 @@ def download_dataset_description(
     Raises:
         RuntimeError: If download fails or file doesn't exist on S3
     """
-    return download_meta(
+    path = download_meta(
         dataset_id,
         target_dir,
         "dataset_description.json",
         redownload=redownload,
         required=True,
     )
+    assert path is not None  # guaranteed by required=True
+    return path
 
 
 def download_participants_tsv(

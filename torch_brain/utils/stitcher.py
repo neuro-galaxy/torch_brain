@@ -61,7 +61,7 @@ def stitch(
             )
 
         # 1. Construct a N x C class-wise vote tensor
-        votes = values.new_zeros((len(unique_timestamps), values.max() + 1))
+        votes = values.new_zeros((len(unique_timestamps), int(values.max()) + 1))
         votes.index_put_((indices, values), torch.ones_like(indices), accumulate=True)
         # 2. Mode class is the one with most votes
         mode_values = votes.argmax(dim=-1)

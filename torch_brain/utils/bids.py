@@ -44,10 +44,6 @@ try:
 
     MNE_BIDS_AVAILABLE = True
 except ImportError:
-    get_bids_path_from_fname = None
-    get_entities_from_fname = None
-    get_entity_vals = None
-    BIDSPath = None
     MNE_BIDS_AVAILABLE = False
 
 # BIDS EEG supported formats (BIDS v1.10.1):
@@ -90,7 +86,7 @@ BIDS_ENTITY_SHORT_NAMES = {
 }
 
 _SUPPORTED_MODALITIES = ["eeg", "ieeg"]
-_ModalityLiteral = Literal[_SUPPORTED_MODALITIES]
+_ModalityLiteral = Literal["eeg", "ieeg"]
 
 
 def _check_mne_bids_available(func_name: str) -> None:
@@ -103,7 +99,7 @@ def _check_mne_bids_available(func_name: str) -> None:
 
 
 def fetch_eeg_recordings(
-    source: BIDSPath | Path | str | list[BIDSPath | Path | str],
+    source: "BIDSPath | Path | str | list[BIDSPath | Path | str]",
 ) -> list[dict]:
     """Discover all EEG recordings inside a BIDS dataset or list of files.
 
@@ -135,7 +131,7 @@ def fetch_eeg_recordings(
 
 
 def fetch_ieeg_recordings(
-    source: BIDSPath | Path | str | list[BIDSPath | Path | str],
+    source: "BIDSPath | Path | str | list[BIDSPath | Path | str]",
 ) -> list[dict]:
     """Discover all iEEG recordings inside a BIDS dataset or list of files.
 
@@ -300,7 +296,7 @@ def build_bids_path(
     bids_root: str | Path,
     recording_id: str,
     modality: _ModalityLiteral,
-) -> BIDSPath:
+) -> "BIDSPath":
     """Build a mne_bids.BIDSPath for a given recording_id, modality, and BIDS root directory.
 
     Note: The BIDS root directory is the top-level folder of a BIDS dataset.
@@ -350,7 +346,7 @@ def build_bids_path(
     )
 
 
-def load_json_sidecar(bids_path: BIDSPath) -> dict:
+def load_json_sidecar(bids_path: "BIDSPath") -> dict:
     """Load the JSON sidecar file for a given BIDS file.
 
     The JSON sidecar file contains metadata and additional annotations about a BIDS recording,
@@ -507,7 +503,7 @@ def get_subject_info(
 
 
 def _fetch_recordings(
-    source: BIDSPath | Path | str | list[BIDSPath | Path | str],
+    source: "BIDSPath | Path | str | list[BIDSPath | Path | str]",
     extensions: set[str],
     modality: _ModalityLiteral,
 ) -> list[dict]:
