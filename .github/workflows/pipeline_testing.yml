@@ -9,6 +9,7 @@ on:
       - "torch_brain/utils/**"
       - "pyproject.toml"
       - ".github/workflows/pipeline_testing*.yml"
+      - "scripts/check_timekeys.py"
   pull_request:
     branches: [ "**" ]
     paths:
@@ -17,6 +18,7 @@ on:
       - "torch_brain/utils/**"
       - "pyproject.toml"
       - ".github/workflows/pipeline_testing*.yml"
+      - "scripts/check_timekeys.py"
   schedule:
     # Weekly run to catch upstream breakage (data servers, external deps)
     - cron: "0 6 * * 1"
@@ -122,6 +124,11 @@ jobs:
       continue-on-error: true
       run: brainsets prepare karpowicz_pandarinath_falcon_m2_2024 -s held_in_minival_20201020_run2
 
+    - name: Check for event times that are not timekeys
+      id: check_timekeys
+      continue-on-error: true
+      run: python src/scripts/check_timekeys.py data/processed
+
     - name: Check all pipelines passed
       if: always()
       env:
@@ -129,7 +136,7 @@ jobs:
       run: |
         failed=$(echo "$STEPS_JSON" | jq -r 'to_entries[] | select(.value.outcome == "failure") | .key')
         if [ -n "$failed" ]; then
-          echo "The following pipelines failed:"
+          echo "The following steps failed:"
           echo "$failed" | sed 's/^/  - /'
           exit 1
         fi
