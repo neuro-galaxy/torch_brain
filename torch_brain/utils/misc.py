@@ -1,5 +1,4 @@
 import numpy as np
-from packaging import version
 
 
 def np_string_prefix(prefix: str, array: np.ndarray) -> np.ndarray:
@@ -13,7 +12,7 @@ def np_string_prefix(prefix: str, array: np.ndarray) -> np.ndarray:
     Returns:
         np.ndarray: New array with the prefix added to each element.
     """
-    if version.parse(np.__version__) >= version.parse("2.0"):
+    if np.lib.NumpyVersion(np.__version__) >= "2.0.0":
         return np.strings.add(prefix, array)
     else:
         return np.core.defchararray.add(prefix, array)
