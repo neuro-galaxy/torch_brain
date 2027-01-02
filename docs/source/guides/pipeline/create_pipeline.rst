@@ -22,8 +22,7 @@ A brainset pipeline is written as a class with one method for each of these step
 |get_manifest|, |download| and |process|. The ``brainsets`` command first calls
 ``get_manifest()``, which returns the *manifest*: a list of work items, typically one for each
 recording. It then splits these items across parallel worker processes. For each item, a
-worker calls ``download()``, then passes its output to ``process()``. The manifest itself is a
-``pandas.DataFrame``, with one row for each item.
+worker calls ``download()``, then passes its output to ``process()``.
 
 .. figure:: static/pipeline_flow.svg
     :width: 100%
@@ -74,9 +73,10 @@ Here is what one looks like, without the details of any particular dataset:
             data = Data(...)
             data.save(self.processed_dir / f"{recording_id}.h5")
 
-- The index of the manifest holds a unique string ID for each recording. The columns are up
-  to you. They usually hold the location of the raw files, and any metadata that ``process()``
-  needs, such as the subject. A recording with several files still has one row.
+- The manifest is a ``pandas.DataFrame`` with one row for each recording, even if it has
+  several files. The index holds a unique string ID for each recording. The columns are up to
+  you. They usually hold the location of the raw files, and any metadata that ``process()``
+  needs, such as the subject.
 - ``download()`` receives one row of the manifest as a named tuple, and ``process()`` receives
   whatever ``download()`` returns. For files that are already on your computer, the manifest can
   hold their paths, and ``download()`` only returns them.
