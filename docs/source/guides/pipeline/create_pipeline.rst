@@ -33,70 +33,53 @@ worker calls |download|, then passes its output to |process|. The manifest itsel
     How the ``brainsets`` command runs the three methods of a pipeline.
 
 
-The shape of a pipeline
------------------------
+The pipeline in code
+--------------------
 
-To write a pipeline, create a directory with a ``pipeline.py`` file in it. In this file,
-define a subclass of |BrainsetPipeline| named ``Pipeline``:
+Here is how the diagram looks in code. Create a directory, for example ``my_pipeline``, with
+a ``pipeline.py`` file in it. In this file, define a subclass of |BrainsetPipeline| named
+``Pipeline``:
 
 .. code-block:: python
-
-    # /// brainset-pipeline
-    # python-version = "3.11"
-    # dependencies = ["mne==1.11.0"]
-    # ///
-
-    from argparse import ArgumentParser
 
     import pandas as pd
 
     from torch_brain.data import Data
     from torch_brain.pipeline import BrainsetPipeline
 
-    parser = ArgumentParser()
-    parser.add_argument("--reprocess", action="store_true")
-
 
     class Pipeline(BrainsetPipeline):
         brainset_id = "my_brainset"  # names the output directory
-        parser = parser
 
         @classmethod
         def get_manifest(cls, raw_dir, args):
-            # Runs once. List the recordings, one per row.
             return pd.DataFrame(
                 {"url": ["https://...", "https://..."]},
                 index=["recording_1", "recording_2"],
             )
 
         def download(self, manifest_item):
-            # Runs for each recording. Save its files in self.raw_dir.
             recording_id = manifest_item.Index
-            path = self.raw_dir / f"{recording_id}.edf"
+            path = self.raw_dir / recording_id
+            # Download manifest_item.url to path
             ...
             return recording_id, path
 
         def process(self, download_output):
-            # Runs for each recording, with what download returned.
             recording_id, path = download_output
-            output_path = self.processed_dir / f"{recording_id}.h5"
-            if output_path.exists() and not self.args.reprocess:
-                return
-
+            # Read the raw file, and build a Data object
             data = Data(...)
-            data.save(output_path)
+            data.save(self.processed_dir / f"{recording_id}.h5")
 
-- |get_manifest| returns the manifest. Its index holds a unique string ID for each
-  recording. You choose the columns: they hold what you need to find the raw files, such as
-  a URL or a path, and any metadata that |process| needs, such as the subject. If a
-  recording has several files, put them all in the same row.
-- |download| receives one row of the manifest as a named tuple, so the ID is in
-  ``manifest_item.Index`` and a ``url`` column is in ``manifest_item.url``. It fetches the
-  files, and returns whatever |process| needs. If your files are already on your computer,
-  put their paths in the manifest and return them here.
-- |process| receives the output of |download|, builds the :obj:`Data` object and saves
-  it. :doc:`../data/data_objects_intro` shows which objects to use for spikes, continuous
-  signals, trials, etc.
+- The index of the manifest holds a unique string ID for each recording. You choose the
+  columns: they hold what you need to find the raw files, and any metadata that |process|
+  needs, such as the subject. If a recording has several files, put them all in the same
+  row.
+- |download| receives one row of the manifest as a named tuple, and |process| receives
+  whatever |download| returns. If your files are already on your computer, put their paths
+  in the manifest and return them from |download|.
+- To build the :obj:`Data` object, see :doc:`../data/data_objects_intro`. It shows which
+  objects to use for spikes, continuous signals, trials, etc.
 
 .. important::
 
@@ -130,10 +113,19 @@ with ``--raw-dir`` and ``--processed-dir``.
 Dependencies and isolated environments
 --------------------------------------
 
-The comment block at the top of ``pipeline.py`` lists the packages that your pipeline needs.
-When it is there, ``brainsets`` runs the pipeline in a temporary environment with these
-packages, so they never conflict with the ones you use for training. TorchBrain is always
-included. ``python-version`` must be a single version, not a range.
+If your pipeline needs other packages, list them in a comment block at the top of
+``pipeline.py``:
+
+.. code-block:: python
+
+    # /// brainset-pipeline
+    # python-version = "3.11"
+    # dependencies = ["mne==1.11.0"]
+    # ///
+
+``brainsets`` then runs the pipeline in a temporary environment with these packages, so they
+never conflict with the ones you use for training. TorchBrain is always included.
+``python-version`` must be a single version, not a range.
 
 While developing, you can pass ``--use-active-env`` to run in your current environment
 instead.
@@ -142,10 +134,30 @@ instead.
 Adding your own options
 -----------------------
 
-Any option that you add to ``parser`` can be passed to ``brainsets prepare``. Its value is
-in ``args`` in |get_manifest|, and in ``self.args`` in |download| and |process|. Most of our
-pipelines have two: ``--redownload`` and ``--reprocess``, to redo work even if the files
-already exist.
+To add options to ``brainsets prepare``, set ``parser`` on your class. For example, this
+pipeline skips the recordings that are already processed, unless you pass ``--reprocess``:
+
+.. code-block:: python
+
+    from argparse import ArgumentParser
+
+    parser = ArgumentParser()
+    parser.add_argument("--reprocess", action="store_true")
+
+
+    class Pipeline(BrainsetPipeline):
+        parser = parser
+        ...
+
+        def process(self, download_output):
+            recording_id, path = download_output
+            output_path = self.processed_dir / f"{recording_id}.h5"
+            if output_path.exists() and not self.args.reprocess:
+                return
+            ...
+
+The values are in ``args`` in |get_manifest|, and in ``self.args`` in |download| and
+|process|. Most of our pipelines have ``--reprocess``, and a similar ``--redownload``.
 
 
 Parallel runs
