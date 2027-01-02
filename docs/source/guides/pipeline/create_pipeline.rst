@@ -20,10 +20,10 @@ Datasets come in many formats, but preparing one usually comes down to three ste
 
 A brainset pipeline is written as a class with one method for each of these steps:
 |get_manifest|, |download| and |process|. The ``brainsets`` command first calls
-|get_manifest|, which returns the *manifest*: a list of work items, typically one for each
+``get_manifest()``, which returns the *manifest*: a list of work items, typically one for each
 recording. It then splits these items across parallel worker processes. For each item, a
-worker calls |download|, then passes its output to |process|. The manifest itself is a
-:obj:`pandas.DataFrame`, with one row for each item.
+worker calls ``download()``, then passes its output to ``process()``. The manifest itself is a
+``pandas.DataFrame``, with one row for each item.
 
 .. figure:: static/pipeline_flow.svg
     :width: 100%
@@ -68,11 +68,11 @@ what one looks like, without the details of any particular dataset:
             data.save(self.processed_dir / f"{recording_id}.h5")
 
 - The index of the manifest holds a unique string ID for each recording. The columns are up
-  to you. They usually hold the location of the raw files, and any metadata that |process|
+  to you. They usually hold the location of the raw files, and any metadata that ``process()``
   needs, such as the subject. A recording with several files still has one row.
-- |download| receives one row of the manifest as a named tuple, and |process| receives
-  whatever |download| returns. For files that are already on your computer, the manifest can
-  hold their paths, and |download| only returns them.
+- ``download()`` receives one row of the manifest as a named tuple, and ``process()`` receives
+  whatever ``download()`` returns. For files that are already on your computer, the manifest can
+  hold their paths, and ``download()`` only returns them.
 - The contents of the :obj:`Data` object depend on the dataset.
   :doc:`../data/data_objects_intro` explains the objects for spikes, continuous signals,
   trials, etc.
@@ -154,8 +154,8 @@ For example, this one skips the recordings that are already processed, unless
                 return
             ...
 
-The values are in ``args`` in |get_manifest|, and in ``self.args`` in |download| and
-|process|. Most of our pipelines have ``--reprocess``, and a similar ``--redownload``.
+The values are in ``args`` in ``get_manifest()``, and in ``self.args`` in ``download()`` and
+``process()``. Most of our pipelines have ``--reprocess``, and a similar ``--redownload``.
 
 
 Parallel runs
@@ -165,9 +165,9 @@ The number of workers is set with ``--cores``, and is 4 by default. Each worker 
 process, which has two consequences:
 
 - Recordings can finish in any order, so one cannot depend on the output of another.
-- Each worker imports ``pipeline.py`` again. Anything that |download| and |process| need from
-  |get_manifest| has to be in the manifest. Global variables and class attributes that are
-  set in |get_manifest| do not reach the workers.
+- Each worker imports ``pipeline.py`` again. Anything that ``download()`` and ``process()``
+  need from ``get_manifest()`` has to be in the manifest. Global variables and class
+  attributes that are set in ``get_manifest()`` do not reach the workers.
 
 While a pipeline runs, the terminal shows the status of each recording. A pipeline can set
 this status with ``self.update_status("Loading")``. If a recording fails, the others keep
