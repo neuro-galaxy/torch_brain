@@ -25,10 +25,10 @@ A pipeline has three methods:
 .. figure:: static/pipeline_flow.svg
     :width: 100%
     :align: center
-    :alt: get_manifest runs in the main process and splits into N recordings. Each recording runs download, then process, on one of K workers.
+    :alt: get_manifest runs in the main process and splits into N recordings. Each recording runs download, then process, on one of the parallel workers.
 
     ``get_manifest`` runs once, in the main process. The recordings are then split across
-    K worker processes (set with ``--cores``). Each worker downloads and processes one
+    parallel workers (``--cores`` sets how many). Each worker downloads and processes one
     recording at a time.
 
 To write one, create a directory with a ``pipeline.py`` file in it. This file defines a subclass
