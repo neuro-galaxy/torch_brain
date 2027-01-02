@@ -32,9 +32,16 @@ worker calls ``download()``, then passes its output to ``process()``. The manife
 
     How the ``brainsets`` command runs the three methods of a pipeline.
 
-In code, a pipeline is a subclass of |BrainsetPipeline|. The class is always named
-``Pipeline``, and it lives in a file named ``pipeline.py``, in a directory of its own. Here is
-what one looks like, without the details of any particular dataset:
+Each pipeline has its own directory, with a ``pipeline.py`` file in it:
+
+.. code-block:: text
+
+    my_pipeline/
+    ├── pipeline.py
+    └── ...              # optional: data files, such as a list of recordings
+
+``pipeline.py`` defines a subclass of |BrainsetPipeline|, which is always named ``Pipeline``.
+Here is what one looks like, without the details of any particular dataset:
 
 .. code-block:: python
 
