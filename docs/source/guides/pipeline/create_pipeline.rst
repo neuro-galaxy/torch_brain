@@ -29,7 +29,7 @@ worker calls ``download()``, then passes its output to ``process()``.
 .. figure:: static/pipeline_flow.svg
     :width: 100%
     :align: center
-    :alt: get_manifest runs in the main process and splits into N recordings. Each recording runs download, then process, on one of the parallel workers.
+    :alt: get_manifest runs once in the main process, and returns the manifest, a list of work items. Parallel workers split the items, here N recordings, and run download, then process, on each one.
 
     How the ``brainsets`` command runs the three methods of a pipeline.
 
