@@ -55,10 +55,11 @@ Here is what one looks like, without the details of any particular dataset:
 
         @classmethod
         def get_manifest(cls, raw_dir, args):
-            return pd.DataFrame(
-                {"url": ["https://...", "https://..."]},
-                index=["recording_1", "recording_2"],
-            )
+            recordings = [
+                {"recording_id": "recording_1", "url": "https://..."},
+                {"recording_id": "recording_2", "url": "https://..."},
+            ]
+            return pd.DataFrame(recordings).set_index("recording_id")
 
         def download(self, manifest_item):
             recording_id = manifest_item.Index
