@@ -84,9 +84,11 @@ Here is what one looks like, without the details of any particular dataset:
             data = Data(...)  # build it from the raw files
             data.save(self.processed_dir / f"{recording_id}.h5")
 
-:bold-code:`get_manifest()` returns a ``pandas.DataFrame`` with one row for each recording.
-Its index must hold a unique string ID for each one. The columns are up to you, and usually
-say where to find the raw files.
+:bold-code:`get_manifest()` fetches information about the dataset, and returns the manifest.
+The manifest contains all the work that can be done in parallel, usually one item for each
+recording. It is represented as a ``pandas.DataFrame``, with one row for each item. The index
+must hold a unique string ID for each row. The columns are up to you, and usually say where to
+find the raw files.
 
 :bold-code:`download()` receives one row of the manifest, with the ID in
 ``manifest_item.Index``. It can return anything that ``process()`` needs, usually the paths
