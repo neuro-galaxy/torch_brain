@@ -104,8 +104,9 @@ Running a pipeline
 ------------------
 
 Pipelines run with the ``brainsets prepare`` command. By default, it takes the name of a
-pipeline included in TorchBrain. With ``--local``, it takes the path to a pipeline directory
-instead, which is how you run your own:
+pipeline included in TorchBrain, as explained in :doc:`using_existing_data`. With
+``--local``, it takes the path to a pipeline directory instead, which is how you run your
+own:
 
 .. code-block:: shell
 
