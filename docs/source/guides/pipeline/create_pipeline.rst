@@ -99,6 +99,10 @@ object, and saves it in ``self.processed_dir``. What goes in this object depends
 dataset. :doc:`../data/data_objects_intro` explains the objects for spikes, continuous
 signals, trials, etc.
 
+The `brainsets-pipelines <https://github.com/neuro-galaxy/torch_brain/tree/main/torch_brain/pipeline/brainsets-pipelines>`__
+directory has all the pipelines included in TorchBrain. It is a good source of starter code
+for your own.
+
 
 Running a pipeline
 ------------------
@@ -179,39 +183,3 @@ For example, this one skips the recordings that are already processed, unless
 
 The values are in ``args`` in ``get_manifest()``, and in ``self.args`` in ``download()`` and
 ``process()``. Most of our pipelines have ``--reprocess``, and a similar ``--redownload``.
-
-
-Parallel runs
--------------
-
-The number of workers is set with ``--cores``, and is 4 by default. Each worker is a separate
-process, which has two consequences:
-
-- Recordings can finish in any order, so one cannot depend on the output of another.
-- Each worker imports ``pipeline.py`` again. Anything that ``download()`` and ``process()``
-  need from ``get_manifest()`` has to be in the manifest. Global variables and class
-  attributes that are set in ``get_manifest()`` do not reach the workers.
-
-While a pipeline runs, the terminal shows the status of each recording. A pipeline can set
-this status with ``self.update_status("Loading")``. If a recording fails, the others keep
-going, and its error is saved in ``pipeline_logs/<recording_id>.err`` in the output
-directory.
-
-
-Examples to start from
-----------------------
-
-Here are two complete pipelines, which are simplified versions of ones that we include:
-
-.. dropdown:: Spikes: monkeys reaching to targets (DANDI, NWB files)
-
-    .. literalinclude:: examples/spikes/pipeline.py
-
-.. dropdown:: EEG: people sleeping through the night (PhysioNet, EDF files)
-
-    .. literalinclude:: examples/eeg/pipeline.py
-
-All the pipelines included in TorchBrain are in
-`brainsets-pipelines <https://github.com/neuro-galaxy/torch_brain/tree/main/torch_brain/pipeline/brainsets-pipelines>`__.
-The one that is closest to your dataset is a good base for your own pipeline. If your dataset
-is public, we welcome a pull request that adds its pipeline there!
