@@ -41,6 +41,9 @@ Decoders and foundation models.
         | `Charmander <https://openreview.net/forum?id=CdP8Y4K4fz>`__ :tb-venue:`BrainBodyFM @ NeurIPS`
         | Masked-channel pretraining across participants :tb-by:`Mahato*, Xiao* et al. · iEEG`
 
+        | `SCAPOYO <https://openreview.net/forum?id=bM3ZR0MK0f>`__ :tb-venue:`BrainBodyFM @ NeurIPS`
+        | Joint pretraining on electrophysiology and calcium imaging :tb-by:`Knight et al. · Spikes, Calcium`
+
     .. div:: tb-projects-year
 
         2026
