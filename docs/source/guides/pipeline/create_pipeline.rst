@@ -104,9 +104,8 @@ Running a pipeline
 ------------------
 
 Pipelines run with the ``brainsets prepare`` command. By default, it takes the name of a
-pipeline included in TorchBrain, as explained in :doc:`using_existing_data`. With
-``--local``, it takes the path to a pipeline directory instead, which is how you run your
-own:
+pipeline included in TorchBrain. With ``--local``, it takes the path to a pipeline directory
+instead, which is how you run your own:
 
 .. code-block:: shell
 
@@ -125,7 +124,10 @@ Other useful options while developing the pipeline:
     # Run all recordings, with 8 parallel workers
     brainsets prepare ./my_pipeline --local --cores 8
 
-The :doc:`CLI reference </cli/commands>` lists all the options.
+See also:
+
+- :doc:`using_existing_data`
+- :doc:`/cli/commands`
 
 
 Dependencies and isolated environments
