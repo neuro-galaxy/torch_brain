@@ -106,13 +106,14 @@ def _run_worker(
     # Receive before importing: the import could start a subprocess that inherits the pipe,
     # and if this worker then died, the supervisor would be stuck sending.
     init_data = conn.recv_bytes()
+    # Default level, set before the import so that the pipeline can change it
+    logging.getLogger().setLevel(logging.INFO)
     # Import before unpickling: the manifest can have objects of classes defined there.
     # Why redirect stdio: Avoid repeated prints to console. Main process has already shown
     # anything this prints.
     with _redirect_stdio(os.devnull, os.devnull):
         pipeline_cls = import_pipeline_cls_from_file(pipeline_file)
-    # After the import, so that a pipeline can still set up its own logging
-    logging.basicConfig(level=logging.INFO)
+    logging.basicConfig()  # no-op if the pipeline already set up its own logging
     manifest, kwargs = pickle.loads(init_data)
     pipeline = pipeline_cls(**kwargs)
     pipeline._statuses = statuses
@@ -300,8 +301,10 @@ def run():
     )
     args, remaining_args = parser.parse_known_args()
 
+    # Default level, set before the import so that the pipeline can change it
+    logging.getLogger().setLevel(logging.INFO)
     pipeline_cls = import_pipeline_cls_from_file(args.pipeline_file)
-    logging.basicConfig(level=logging.INFO)
+    logging.basicConfig()  # no-op if the pipeline already set up its own logging
 
     # Parse pipeline specific arguments
     pipeline_args = None

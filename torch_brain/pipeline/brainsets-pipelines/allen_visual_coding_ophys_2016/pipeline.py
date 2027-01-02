@@ -48,7 +48,6 @@ from torch_brain.data import (
 )
 from torch_brain.pipeline import BrainsetPipeline
 
-logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 parser = ArgumentParser()
