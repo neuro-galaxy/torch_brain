@@ -55,42 +55,35 @@ Here is what one looks like, without the details of any particular dataset:
 
         @classmethod
         def get_manifest(cls, raw_dir, args):
+            # One row for each recording. The columns are up to you, and usually
+            # say where to find the raw files.
             recordings = [
                 {"id": "recording_1", "url": "https://..."},
                 {"id": "recording_2", "url": "https://..."},
             ]
+            # The index must hold a unique string ID for each recording.
             return pd.DataFrame(recordings).set_index("id")
 
         def download(self, manifest_item):
+            # manifest_item is one row of the manifest, as a named tuple.
             recording_id = manifest_item.Index
+            url = manifest_item.url
+
             path = self.raw_dir / recording_id
-            # Download manifest_item.url to path
-            ...
+            ...  # download the url to this path
+
+            # Return anything that process() needs, usually the paths of the files.
             return recording_id, path
 
         def process(self, download_output):
+            # download_output is what download() returned.
             recording_id, path = download_output
-            # Read the raw file, and build a Data object
-            data = Data(...)
+
+            data = Data(...)  # build it from the raw files
             data.save(self.processed_dir / f"{recording_id}.h5")
 
-- The manifest is a ``pandas.DataFrame`` with one row for each recording, even if it has
-  several files. The index holds a unique string ID for each recording. The columns are up to
-  you. They usually hold the location of the raw files, and any metadata that ``process()``
-  needs, such as the subject.
-- ``download()`` receives one row of the manifest as a named tuple, and ``process()`` receives
-  whatever ``download()`` returns. For files that are already on your computer, the manifest can
-  hold their paths, and ``download()`` only returns them.
-- The contents of the :obj:`Data` object depend on the dataset.
-  :doc:`../data/data_objects_intro` explains the objects for spikes, continuous signals,
-  trials, etc.
-
-.. important::
-
-    All times in a :obj:`Data` object must be in seconds and on the same clock. Additional
-    columns that hold times (e.g. the go cue of each trial) must be listed in the
-    ``timekeys`` of their object. Otherwise, their values will be wrong after slicing, and
-    there is no error.
+What goes in the :obj:`Data` object depends on the dataset. :doc:`../data/data_objects_intro`
+explains the objects for spikes, continuous signals, trials, etc.
 
 
 Running a pipeline
