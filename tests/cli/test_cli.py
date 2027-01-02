@@ -15,6 +15,7 @@ from torch_brain.pipeline._cli.cli_completion import (
     SHELL_COMPLETION_FILENAMES,
     _detect_shell,
 )
+from torch_brain.pipeline._cli.cli_prepare import _torch_brain_in_dependencies
 from torch_brain.pipeline.config import CONFIG_FILE
 
 
@@ -647,3 +648,22 @@ class TestPrepareCommand:
 
             assert "--unknown" in command[-2]
             assert "option" in command[-1]
+
+
+@pytest.mark.parametrize(
+    "dependency, expected",
+    [
+        ("torch_brain", True),
+        ("torch-brain", True),
+        ("torch-brain==0.2.0", True),
+        ("Torch.Brain[dev]>=0.2", True),
+        ("torch-brain @ git+https://github.com/user/fork", True),
+        ("git+https://github.com/neuro-galaxy/torch_brain@main", True),
+        ("./torch_brain", True),
+        ("torch", False),
+        ("torch_brain-plugin", False),
+        ("plugin @ git+https://github.com/user/torch_brain", False),
+    ],
+)
+def test_torch_brain_in_dependencies(dependency, expected):
+    assert _torch_brain_in_dependencies(["numpy", dependency]) is expected
