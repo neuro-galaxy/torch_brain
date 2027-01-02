@@ -8,9 +8,9 @@ Writing a preprocessing pipeline
 .. |process| replace:: :meth:`~torch_brain.pipeline.BrainsetPipeline.process`
 
 In TorchBrain, each recording is one HDF5 file that holds a :obj:`Data` object. We call a
-collection of these recordings a *brainset*, and the code that turns a raw dataset into
-one a *pipeline*. In this guide, you will learn how to write a pipeline for your own
-dataset.
+collection of these recordings a *brainset*, and the code that creates it from a raw
+dataset a *brainset pipeline*. In this guide, you will learn how to write a pipeline for
+your own dataset.
 
 Datasets come in many formats, but preparing one usually comes down to three steps:
 
