@@ -8,19 +8,27 @@ Writing a preprocessing pipeline
 .. |process| replace:: :meth:`~torch_brain.pipeline.BrainsetPipeline.process`
 
 In TorchBrain, each recording is one HDF5 file that holds a :obj:`Data` object. We call a
-collection of these recordings a *brainset*. A *pipeline* is the code that downloads the
-raw files of a dataset and turns them into a brainset. You write what happens to *one*
-recording, and the ``brainsets`` command runs it for all of them.
+collection of these recordings a *brainset*, and the code that turns a raw dataset into
+one a *pipeline*. In this guide, you will learn how to write a pipeline for your own
+dataset.
 
 Before writing one, run ``brainsets list`` to check if we already have a pipeline for your
 dataset (see :doc:`using_existing_data`). For EEG and iEEG datasets on OpenNeuro,
 :doc:`openneuro_pipeline` needs much less code.
 
 
-The shape of a pipeline
------------------------
+What is involved in preprocessing a dataset?
+--------------------------------------------
 
-A pipeline has three methods:
+Datasets come in many formats, but preparing one usually comes down to three steps:
+
+1. **List the recordings**, with the metadata that you need to find and describe each one.
+2. **Download** the raw files for each recording.
+3. **Process** these files into a :obj:`Data` object, and save it.
+
+A pipeline has one method for each of these steps. You write the three methods, and the
+``brainsets`` command runs them for you. It lists the recordings once, then downloads and
+processes many of them in parallel:
 
 .. figure:: static/pipeline_flow.svg
     :width: 100%
@@ -29,7 +37,11 @@ A pipeline has three methods:
 
     Each worker downloads and processes one recording at a time.
 
-To write one, create a directory with a ``pipeline.py`` file in it. This file defines a subclass
+
+The shape of a pipeline
+-----------------------
+
+A pipeline is a directory with a ``pipeline.py`` file in it. This file defines a subclass
 of |BrainsetPipeline|, which has to be named ``Pipeline``:
 
 .. code-block:: python
