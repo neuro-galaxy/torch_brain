@@ -141,9 +141,9 @@ Dependencies and isolated environments
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Different datasets need different packages to read their files. ``brainsets`` can run each
-pipeline in a temporary environment with its own packages, so that they don't conflict with
-the ones in your research environment. To use this, add a comment block like this one at the
-top of ``pipeline.py``:
+pipeline in a temporary, isolated environment with its own packages, so that they don't
+conflict with the ones in your research environment. To use this, add a comment block like
+this one at the top of ``pipeline.py``:
 
 .. code-block:: python
 
