@@ -23,12 +23,12 @@ The shape of a pipeline
 A pipeline has three methods:
 
 .. figure:: static/pipeline_flow.svg
-    :width: 90%
+    :width: 100%
     :align: center
-    :alt: get_manifest splits into one branch per recording. Each branch runs download, then process.
+    :alt: get_manifest runs in the main process and splits into N recordings. Each recording runs download, then process, on one of K workers.
 
-    ``get_manifest`` runs once. Then each recording is downloaded and processed on its
-    own, in parallel with the others.
+    ``get_manifest`` runs once, in the main process. The recordings are then split across
+    K worker processes. Each worker downloads and processes one recording at a time.
 
 To write one, create a directory with a ``pipeline.py`` file in it. This file defines a subclass
 of |BrainsetPipeline|, which has to be named ``Pipeline``:
