@@ -162,9 +162,9 @@ this one at the top of ``pipeline.py``:
 Custom options
 ~~~~~~~~~~~~~~
 
-A pipeline can add its own options to ``brainsets prepare``, with the ``parser`` attribute.
-For example, this one skips the recordings that are already processed, unless
-``--reprocess`` is passed:
+A pipeline can have its own command-line options, for example to redo the recordings that are
+already processed. To use this, define an ``ArgumentParser``, and set it as the ``parser`` of
+your class:
 
 .. code-block:: python
 
@@ -181,9 +181,21 @@ For example, this one skips the recordings that are already processed, unless
         def process(self, download_output):
             recording_id, path = download_output
             output_path = self.processed_dir / f"{recording_id}.h5"
+
+            # Skip the recording if it is already processed
             if output_path.exists() and not self.args.reprocess:
                 return
             ...
 
-The values are in ``args`` in ``get_manifest()``, and in ``self.args`` in ``download()`` and
-``process()``. Most of our pipelines have ``--reprocess``, and a similar ``--redownload``.
+The option can then be passed to ``brainsets prepare``:
+
+.. code-block:: shell
+
+    brainsets prepare ./my_pipeline --local --reprocess
+
+**Notes:**
+
+- ``download()`` and ``process()`` read the options from ``self.args``. ``get_manifest()``
+  receives them as ``args``.
+- Most pipelines included in TorchBrain have ``--reprocess``, and ``--redownload`` to download
+  the raw files again.
