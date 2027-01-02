@@ -57,7 +57,7 @@ Here is what one looks like, without the details of any particular dataset:
 
         @classmethod
         def get_manifest(cls, raw_dir, args):
-            # List the recordings, and where to find their raw files.
+            # Return a table of work items, usually one per recording.
             recordings = [
                 {"id": "recording_1", "url": "https://..."},
                 {"id": "recording_2", "url": "https://..."},
