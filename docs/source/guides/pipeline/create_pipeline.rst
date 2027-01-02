@@ -152,10 +152,10 @@ this one at the top of ``pipeline.py``:
     # dependencies = ["mne==1.11.0"]
     # ///
 
-.. note::
+**Notes:**
 
-    - TorchBrain is always included, so you don't need to list it.
-    - ``python-version`` must be a single version, not a range.
+- TorchBrain is always included, so you don't need to list it.
+- ``python-version`` must be a single version, not a range.
 
 Custom options
 ~~~~~~~~~~~~~~
