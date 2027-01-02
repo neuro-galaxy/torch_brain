@@ -162,15 +162,16 @@ this one at the top of ``pipeline.py``:
 Custom options
 ~~~~~~~~~~~~~~
 
-A pipeline can have its own command-line options, for example to redo the recordings that are
-already processed. To use this, define an ``ArgumentParser``, and set it as the ``parser`` of
-your class:
+A pipeline can have its own command-line options, for example to set the cutoff frequency of a
+filter, or to redo the recordings that are already processed. To use this, define an
+``ArgumentParser``, and set it as the ``parser`` of your class:
 
 .. code-block:: python
 
     from argparse import ArgumentParser
 
     parser = ArgumentParser()
+    parser.add_argument("--lowpass", type=float, default=100.0, help="Cutoff in Hz")
     parser.add_argument("--reprocess", action="store_true")
 
 
@@ -185,13 +186,16 @@ your class:
             # Skip the recording if it is already processed
             if output_path.exists() and not self.args.reprocess:
                 return
+
+            signal = ...  # read it from the raw files
+            signal = lowpass_filter(signal, cutoff=self.args.lowpass)
             ...
 
-The option can then be passed to ``brainsets prepare``:
+The options can then be passed to ``brainsets prepare``:
 
 .. code-block:: shell
 
-    brainsets prepare ./my_pipeline --local --reprocess
+    brainsets prepare ./my_pipeline --local --lowpass 40 --reprocess
 
 **Notes:**
 
