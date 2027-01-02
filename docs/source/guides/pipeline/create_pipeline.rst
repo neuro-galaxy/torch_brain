@@ -19,9 +19,12 @@ Datasets come in many formats, but preparing one usually comes down to three ste
 3. **Process** these files into a :obj:`Data` object, and save it.
 
 A brainset pipeline is written as a class with one method for each of these steps:
-|get_manifest|, |download| and |process|. The ``brainsets`` command calls |get_manifest|
-once, and splits the recordings that it returns across parallel worker processes. For each
-recording, a worker calls |download|, then passes its output to |process|.
+|get_manifest|, |download| and |process|. The ``brainsets`` command first calls
+|get_manifest|, which returns the *manifest*: a :obj:`pandas.DataFrame` with one row per
+recording. Its index holds a unique ID for each recording, and its columns hold what you
+need to find the raw files, such as a URL or a path. The rows are then split across parallel
+worker processes. For each row, a worker passes the row to |download|, and the output of
+|download| to |process|.
 
 .. figure:: static/pipeline_flow.svg
     :width: 100%
@@ -88,13 +91,13 @@ define a subclass of |BrainsetPipeline| named ``Pipeline``:
             data = Data(...)
             data.save(output_path)
 
-- |get_manifest| returns the *manifest*: a :obj:`pandas.DataFrame` with one row per
-  recording. The index holds a unique string ID for each recording. The columns hold
-  whatever you need to find its files. If a recording has several files, put them all in
-  the same row.
-- |download| receives one row of the manifest, fetches its files, and returns whatever
-  |process| needs. If your files are already on your computer, put their paths in the
-  manifest and return them here.
+- |get_manifest| returns the manifest. The IDs in its index must be strings. You choose the
+  columns, and can also use them for metadata that |process| needs, such as the subject. If
+  a recording has several files, put them all in the same row.
+- |download| receives one row of the manifest as a named tuple, so the ID is in
+  ``manifest_item.Index`` and a ``url`` column is in ``manifest_item.url``. It fetches the
+  files, and returns whatever |process| needs. If your files are already on your computer,
+  put their paths in the manifest and return them here.
 - |process| receives the output of |download|, builds the :obj:`Data` object and saves
   it. :doc:`../data/data_objects_intro` shows which objects to use for spikes, continuous
   signals, trials, etc.
