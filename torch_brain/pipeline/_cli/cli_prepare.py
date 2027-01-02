@@ -262,10 +262,15 @@ def prepare(
 
 
 def _torch_brain_in_dependencies(dependencies: list[str]) -> bool:
-    """Check if any dependency refers to torch_brain."""
-    for line in dependencies:
-        stripped = line.strip()
-        if stripped and re.search(r"\btorch_brain\b", stripped, re.IGNORECASE):
+    """Check if any dependency is torch_brain, in any spelling that pip accepts."""
+    for dep in dependencies:
+        name = re.match(r"\s*([A-Za-z0-9._-]+)\s*(?:$|[\[(<>=!~;@])", dep)
+        if name is None:
+            # Bare URLs and paths don't state a package name, so search all of it.
+            if re.search(r"\btorch[-_.]brain\b", dep, re.IGNORECASE):
+                return True
+        # Package names ignore case and treat "-", "_" and "." as equal (PEP 503).
+        elif re.sub(r"[-_.]+", "-", name[1]).lower() == "torch-brain":
             return True
 
     return False
