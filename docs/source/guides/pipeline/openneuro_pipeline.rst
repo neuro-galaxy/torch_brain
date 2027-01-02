@@ -390,6 +390,6 @@ What's Next?
 5. ✅ Run: ``uv run brainsets prepare <my_brainset_id>``
 6. ✅ Done!
 
-For more details, check the base class docstrings in the :mod:`brainsets.utils.openneuro.pipeline` module.
+For more details, check the base class docstrings in the :mod:`torch_brain.pipeline.openneuro` module.
 
-See also: :doc:`Creating a BrainsetPipeline <create_pipeline>` for general pipeline information.
+For a general introduction to writing pipelines, see :doc:`create_pipeline`.
