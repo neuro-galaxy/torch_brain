@@ -154,6 +154,8 @@ this one at the top of ``pipeline.py``:
 
 **Notes:**
 
+- This format is similar to `PEP 723 <https://peps.python.org/pep-0723/>`__, the standard for
+  listing the dependencies of a Python script.
 - TorchBrain is always included, so you don't need to list it.
 - ``python-version`` must be a single version, not a range.
 
