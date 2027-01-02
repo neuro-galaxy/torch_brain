@@ -1,0 +1,67 @@
+/* Timelines on the "Built with TorchBrain" page */
+.tb-projects {
+    margin: 1.25rem 0 1.25rem 5px; /* room for the dots */
+    padding-left: 1.2rem;
+    border-left: 2px solid var(--pst-color-primary);
+}
+
+.tb-projects-year {
+    position: relative;
+    margin-bottom: 1rem;
+
+    &:last-child {
+        margin-bottom: 0;
+    }
+
+    /* Dot on the line */
+    &::before {
+        content: "";
+        position: absolute;
+        top: 0.45rem;
+        left: calc(-1.2rem - 6px);
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--pst-color-primary);
+    }
+
+    /* Year */
+    > p {
+        margin: 0;
+        color: var(--pst-color-primary);
+        font-weight: 600;
+    }
+
+    /* One project: name, venue and code, then description and authors */
+    .line-block {
+        margin: 0.25rem 0 0.6rem;
+        font-size: 0.95rem;
+        line-height: 1.5;
+    }
+
+    .line:first-child a:first-child {
+        color: var(--pst-color-text-base);
+        font-weight: 700;
+        text-decoration: none;
+
+        &:hover {
+            color: var(--pst-color-primary);
+            text-decoration: underline;
+        }
+    }
+
+    .line:first-child a:not(:first-child) {
+        margin-left: 0.35rem;
+        font-size: 0.8rem;
+    }
+}
+
+.tb-by,
+.tb-venue {
+    color: var(--pst-color-text-muted);
+    font-size: 0.85rem;
+}
+
+.tb-by {
+    display: inline-block; /* wrap as one piece */
+}

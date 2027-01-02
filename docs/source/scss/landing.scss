@@ -1,0 +1,144 @@
+/* "Built with TorchBrain" timeline on the landing page */
+.tb-built-with {
+    margin: 1.75rem 0;
+
+    p {
+        margin: 0;
+    }
+}
+
+.tb-built-with-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+
+    strong {
+        font-size: 1.1rem;
+    }
+
+    a {
+        font-size: 0.88rem;
+    }
+}
+
+/* Vertical on narrow screens, horizontal on wide ones */
+.tb-timeline {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin: 0.6rem 0 0 5px; /* room for the dots */
+    padding-left: 0.9rem;
+    border-left: 2px solid var(--pst-color-primary);
+}
+
+.tb-year {
+    position: relative;
+
+    /* Dot on the line */
+    &::before {
+        content: "";
+        position: absolute;
+        top: 0.3rem;
+        left: calc(-0.9rem - 6px);
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--pst-color-primary);
+    }
+
+    /* Year */
+    > p {
+        color: var(--pst-color-primary);
+        font-size: 0.85rem;
+        font-weight: 600;
+        line-height: 1.3;
+    }
+
+    /* One project: name, then venue */
+    .line-block {
+        display: inline-block;
+        margin: 0 0.9rem 0 0;
+        vertical-align: top;
+
+        &:last-child {
+            margin-right: 0;
+        }
+    }
+
+    a {
+        color: var(--pst-color-text-base);
+        font-size: 0.95rem;
+        font-weight: 600;
+        text-decoration: none;
+
+        &:hover {
+            color: var(--pst-color-primary);
+            text-decoration: underline;
+        }
+    }
+}
+
+.tb-venue {
+    display: block;
+    color: var(--pst-color-text-muted);
+    font-size: 0.75rem;
+    line-height: 1.1;
+}
+
+/* Open slot for the reader's project */
+.tb-next {
+    &::before {
+        border: 2px solid var(--pst-color-primary);
+        background: var(--pst-color-background);
+    }
+
+    a {
+        display: inline-block;
+        padding: 0 0.6rem;
+        border: 1.5px dashed var(--pst-color-primary);
+        border-radius: 4px;
+        color: var(--pst-color-primary);
+
+        &:hover {
+            border-style: solid;
+            text-decoration: none;
+        }
+    }
+}
+
+@media (min-width: 851px) {
+    .tb-timeline {
+        flex-direction: row;
+        gap: 0;
+        margin-left: 0;
+        padding-left: 0;
+        border-left: 0;
+    }
+
+    .tb-year {
+        padding-right: 1.5rem;
+
+        /* The line runs under the year, up to the next one */
+        > p {
+            margin: 0 -1.5rem 0.4rem 0;
+            padding-bottom: 0.4rem;
+            border-bottom: 2px solid var(--pst-color-primary);
+        }
+
+        &::before {
+            top: calc(1.105rem + 0.4rem - 4px);
+            left: 0;
+        }
+    }
+
+    .tb-next {
+        flex: 1;
+        padding-right: 0;
+
+        > p {
+            margin-right: 0;
+            border-bottom-style: dashed;
+        }
+    }
+}
