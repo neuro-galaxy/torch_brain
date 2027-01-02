@@ -6,6 +6,8 @@ Writing a brainset pipeline
 .. |get_manifest| replace:: :meth:`~torch_brain.pipeline.BrainsetPipeline.get_manifest`
 .. |download| replace:: :meth:`~torch_brain.pipeline.BrainsetPipeline.download`
 .. |process| replace:: :meth:`~torch_brain.pipeline.BrainsetPipeline.process`
+.. role:: bold-code(literal)
+    :class: fw-bold
 
 In TorchBrain, each recording is one HDF5 file that holds a :obj:`Data` object. We call a
 collection of these recordings a *brainset*, and the code that creates it from a raw
@@ -82,17 +84,18 @@ Here is what one looks like, without the details of any particular dataset:
             data = Data(...)  # build it from the raw files
             data.save(self.processed_dir / f"{recording_id}.h5")
 
-Each method receives what the previous one returned:
+:bold-code:`get_manifest()` returns a ``pandas.DataFrame`` with one row for each recording.
+Its index must hold a unique string ID for each one. The columns are up to you, and usually
+say where to find the raw files.
 
-- ``get_manifest()`` returns a ``pandas.DataFrame`` with one row for each recording. Its index
-  must hold a unique string ID for each one. The columns are up to you, and usually say where
-  to find the raw files.
-- ``download()`` receives one row of the manifest, with the ID in ``manifest_item.Index``. It
-  can return anything that ``process()`` needs, usually the paths of the downloaded files.
-- ``process()`` receives what ``download()`` returned. It builds the :obj:`Data` object, and
-  saves it in ``self.processed_dir``. What goes in this object depends on the dataset.
-  :doc:`../data/data_objects_intro` explains the objects for spikes, continuous signals,
-  trials, etc.
+:bold-code:`download()` receives one row of the manifest, with the ID in
+``manifest_item.Index``. It can return anything that ``process()`` needs, usually the paths
+of the downloaded files.
+
+:bold-code:`process()` receives what ``download()`` returned. It builds the :obj:`Data`
+object, and saves it in ``self.processed_dir``. What goes in this object depends on the
+dataset. :doc:`../data/data_objects_intro` explains the objects for spikes, continuous
+signals, trials, etc.
 
 
 Running a pipeline
