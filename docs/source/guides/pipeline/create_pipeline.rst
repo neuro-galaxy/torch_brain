@@ -112,10 +112,7 @@ own:
 
     brainsets prepare ./my_pipeline --local
 
-This runs the pipeline on all the recordings. The files are saved in the directories set with
-``brainsets config set``, or passed with ``--raw-dir`` and ``--processed-dir``.
-
-Other options control what runs. The first two are useful while developing a pipeline:
+Other useful options while developing the pipeline:
 
 .. code-block:: shell
 
