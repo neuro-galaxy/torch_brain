@@ -162,9 +162,8 @@ this one at the top of ``pipeline.py``:
 Custom options
 ~~~~~~~~~~~~~~
 
-A pipeline can have its own command-line options, for example to set the cutoff frequency of a
-filter, or to redo the recordings that are already processed. To use this, define an
-``ArgumentParser``, and set it as the ``parser`` of your class:
+A pipeline can have its own command-line options. To use this, define an ``ArgumentParser``,
+and set it as the ``parser`` of your class:
 
 .. code-block:: python
 
