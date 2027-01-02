@@ -14,6 +14,8 @@ from typing import TYPE_CHECKING, Any, Literal
 import h5py
 import numpy as np
 
+import torch_brain
+
 from .arraydict import ArrayDict, LazyArrayDict  # noqa: F401
 from .interval import Interval, LazyInterval  # noqa: F401
 from .irregular_ts import IrregularTimeSeries, LazyIrregularTimeSeries  # noqa: F401
@@ -22,6 +24,12 @@ from .serialization import _DEFAULT_SERIALIZE_FN_MAP
 from .utils import _check_hdf5_object, _size_repr
 
 logger = logging.getLogger(__name__)
+
+# Bump only when older code would fail on or misread existing classes.
+# It makes older torch_brain versions refuse the file.
+# Files without it are assumed to be format version 1.
+_FORMAT_VERSION = 1  # Layout compatibility version.
+_FILE_METADATA_KEYS = ("_format_version", "_torch_brain_version")
 
 
 class Data:
@@ -359,6 +367,10 @@ class Data:
         if serialize_fn_map is None:
             serialize_fn_map = _DEFAULT_SERIALIZE_FN_MAP
 
+        if isinstance(file, h5py.File):
+            file.attrs["_format_version"] = _FORMAT_VERSION
+            file.attrs["_torch_brain_version"] = torch_brain.__version__
+
         for key in self.keys():
             value = getattr(self, key)
             if isinstance(value, (Data, ArrayDict)):
@@ -416,6 +428,15 @@ class Data:
         attrs = dict(file.attrs) if _attrs is None else _attrs
         _check_hdf5_object(attrs, "Data")
 
+        format_version = attrs.get("_format_version", 1)
+        if format_version > _FORMAT_VERSION:
+            raise ValueError(
+                f"This file was written by torch_brain {attrs.get('_torch_brain_version')} "
+                f"(format version {format_version}), but you have torch_brain "
+                f"{torch_brain.__version__}, which only supports format versions up to "
+                f"{_FORMAT_VERSION}. Try upgrading torch_brain."
+            )
+
         data = {}
         for key, value in file.items():
             if isinstance(value, h5py.Group):
@@ -437,7 +458,7 @@ class Data:
                 data[key] = value[:]
 
         for key, value in attrs.items():
-            if key == "object" or key == "absolute_start":
+            if key in ("object", "absolute_start", *_FILE_METADATA_KEYS):
                 continue
             data[key] = value
 
