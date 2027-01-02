@@ -57,13 +57,13 @@ Here is what one looks like, without the details of any particular dataset:
 
         @classmethod
         def get_manifest(cls, raw_dir, args):
-            # One row for each recording. The columns are up to you, and usually
-            # say where to find the raw files.
+            # List the recordings, and where to find their raw files.
             recordings = [
                 {"id": "recording_1", "url": "https://..."},
                 {"id": "recording_2", "url": "https://..."},
             ]
-            # The index must hold a unique string ID for each recording.
+
+            # The index holds a unique ID for each recording.
             return pd.DataFrame(recordings).set_index("id")
 
         def download(self, manifest_item):
