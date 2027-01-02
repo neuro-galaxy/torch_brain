@@ -1,7 +1,7 @@
 Using the brainsets CLI
 =======================
 
-The ``brainsets`` command runs the preprocessing pipelines included with TorchBrain.
+The ``brainsets`` command runs the brainset pipelines included with TorchBrain.
 To prepare your own dataset, see :doc:`create_pipeline`.
 
 Enabling tab completion

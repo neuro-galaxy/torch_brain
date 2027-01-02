@@ -1,5 +1,5 @@
-Writing a preprocessing pipeline
-================================
+Writing a brainset pipeline
+===========================
 
 .. currentmodule:: torch_brain.data
 .. |BrainsetPipeline| replace:: :class:`~torch_brain.pipeline.BrainsetPipeline`
@@ -18,16 +18,17 @@ Datasets come in many formats, but preparing one usually comes down to three ste
 2. **Download** the raw files for each recording.
 3. **Process** these files into a :obj:`Data` object, and save it.
 
-A pipeline has one method for each of these steps. You write the three methods, and the
-``brainsets`` command runs them for you. It lists the recordings once, then downloads and
-processes many of them in parallel:
+A brainset pipeline is written as a class with one method for each of these steps:
+|get_manifest|, |download| and |process|. The ``brainsets`` command calls |get_manifest|
+once, and splits the recordings that it returns across parallel worker processes. For each
+recording, a worker calls |download|, then passes its output to |process|.
 
 .. figure:: static/pipeline_flow.svg
     :width: 100%
     :align: center
     :alt: get_manifest runs in the main process and splits into N recordings. Each recording runs download, then process, on one of the parallel workers.
 
-    Each worker downloads and processes one recording at a time.
+    How the ``brainsets`` command runs the three methods of a pipeline.
 
 Before writing a pipeline, run ``brainsets list`` to check if we already have one for your
 dataset (see :doc:`using_existing_data`). For EEG and iEEG datasets on OpenNeuro,
@@ -37,8 +38,8 @@ dataset (see :doc:`using_existing_data`). For EEG and iEEG datasets on OpenNeuro
 The shape of a pipeline
 -----------------------
 
-A pipeline is a directory with a ``pipeline.py`` file in it. This file defines a subclass
-of |BrainsetPipeline|, which has to be named ``Pipeline``:
+To write a pipeline, create a directory with a ``pipeline.py`` file in it. In this file,
+define a subclass of |BrainsetPipeline| named ``Pipeline``:
 
 .. code-block:: python
 
@@ -89,11 +90,14 @@ of |BrainsetPipeline|, which has to be named ``Pipeline``:
 
 - |get_manifest| returns the *manifest*: a :obj:`pandas.DataFrame` with one row per
   recording. The index holds a unique string ID for each recording. The columns hold
-  whatever you need to find its files. If a recording has several files, put them all in the same row.
-- |download| fetches the files of one recording. If your files are already on your
-  computer, put their paths in the manifest and return them here.
-- |process| builds the :obj:`Data` object and saves it. :doc:`../data/data_objects_intro`
-  shows which objects to use for spikes, continuous signals, trials, etc.
+  whatever you need to find its files. If a recording has several files, put them all in
+  the same row.
+- |download| receives one row of the manifest, fetches its files, and returns whatever
+  |process| needs. If your files are already on your computer, put their paths in the
+  manifest and return them here.
+- |process| receives the output of |download|, builds the :obj:`Data` object and saves
+  it. :doc:`../data/data_objects_intro` shows which objects to use for spikes, continuous
+  signals, trials, etc.
 
 .. important::
 
@@ -120,8 +124,8 @@ Start with one recording, and run the others once it looks right:
     brainsets prepare ./my_pipeline --local --cores 8
 
 ``--local`` runs a pipeline from a directory, instead of one included in TorchBrain. The
-files are saved in the directories that you set with
-``brainsets config set``, or pass with ``--raw-dir`` and ``--processed-dir``.
+files are saved in the directories that you set with ``brainsets config set``, or pass
+with ``--raw-dir`` and ``--processed-dir``.
 
 
 Dependencies and isolated environments
@@ -148,7 +152,8 @@ already exist.
 Parallel runs
 -------------
 
-Recordings are processed in parallel by separate worker processes (4 by default):
+By default, there are 4 workers. Use ``--cores`` to change this. Since each one is a
+separate process, there are two things to keep in mind:
 
 - Recordings can finish in any order, so one should not depend on the output of another.
 - Each worker imports ``pipeline.py`` again. If |get_manifest| computes something that
