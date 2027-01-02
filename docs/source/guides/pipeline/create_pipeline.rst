@@ -103,23 +103,31 @@ signals, trials, etc.
 Running a pipeline
 ------------------
 
-``brainsets prepare`` runs a pipeline on all the recordings. While developing, it is useful to
-list them first, or to run a single one:
+Pipelines run with the ``brainsets prepare`` command. By default, it takes the name of a
+pipeline included in TorchBrain. With ``--local``, it takes the path to a pipeline directory
+instead, which is how you run your own:
 
 .. code-block:: shell
 
-    # List the recordings
+    brainsets prepare ./my_pipeline --local
+
+This runs the pipeline on all the recordings. The files are saved in the directories set with
+``brainsets config set``, or passed with ``--raw-dir`` and ``--processed-dir``.
+
+Other options control what runs. The first two are useful while developing a pipeline:
+
+.. code-block:: shell
+
+    # Print the manifest, without processing anything
     brainsets prepare ./my_pipeline --local --list
 
-    # Run a single recording
+    # Run a single recording, using its ID in the manifest
     brainsets prepare ./my_pipeline --local -s recording_1
 
-    # Run all recordings, 8 at a time
+    # Run all recordings, with 8 parallel workers
     brainsets prepare ./my_pipeline --local --cores 8
 
-``--local`` means that ``./my_pipeline`` is a directory with a ``pipeline.py`` file, and not
-the name of a pipeline included in TorchBrain. The files are saved in the directories set with
-``brainsets config set``, or passed with ``--raw-dir`` and ``--processed-dir``.
+The :doc:`CLI reference </cli/commands>` lists all the options.
 
 
 Dependencies and isolated environments
