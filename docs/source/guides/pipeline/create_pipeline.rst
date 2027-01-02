@@ -140,8 +140,10 @@ More features
 Dependencies and isolated environments
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Different datasets need different packages to read their files. A pipeline lists the ones it
-needs in a comment block at the top of ``pipeline.py``:
+Different datasets need different packages to read their files. ``brainsets`` can run each
+pipeline in a temporary environment with its own packages, so that they don't conflict with
+the ones in your research environment. To use this, add a comment block like this one at the
+top of ``pipeline.py``:
 
 .. code-block:: python
 
@@ -150,12 +152,8 @@ needs in a comment block at the top of ``pipeline.py``:
     # dependencies = ["mne==1.11.0"]
     # ///
 
-``brainsets`` then runs the pipeline in a temporary environment with these packages, so they
-never conflict with the ones you use for training. TorchBrain is always included.
-``python-version`` must be a single version, not a range.
-
-With ``--use-active-env``, the pipeline runs in your current environment instead. This is
-useful while developing.
+TorchBrain is always included, so you don't need to list it. ``python-version`` must be a
+single version, not a range.
 
 Custom options
 ~~~~~~~~~~~~~~
