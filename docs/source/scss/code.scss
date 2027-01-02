@@ -81,3 +81,46 @@ div.cell > div.cell_input {
 .cell_input div.highlight {
   border-left: 3px solid var(--pst-color-primary);
 }
+
+// Code with notes beside it: a container that alternates code blocks and paragraphs.
+// Each paragraph is placed next to the code block before it.
+html[data-theme] :has(> .annotated-code) { container-type: inline-size; }
+
+html[data-theme] .annotated-code {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 12.5rem;
+  gap: 1.1rem 1rem;
+  margin: 1.5rem 0;
+  padding: 1rem 1.125rem;
+  border-radius: 0.5rem;
+  background: light-dark(#f4f5f7, #232528);
+
+  > div[class*="highlight-"] { grid-column: 1; margin: 0; }
+  div.highlight { background: none; border-radius: 0; }
+  div.highlight pre { margin: 0; padding: 0; font-size: 0.8rem; }
+  .copybtn { display: none; }
+
+  > p {
+    grid-column: 2;
+    align-self: start;
+    margin: 0;
+    padding-left: 0.75rem;
+    border-left: 3px solid var(--note-color, light-dark(#c3c8d0, #565d68));
+    font-size: 0.8rem;
+    line-height: 1.4;
+    user-select: none; // selecting the code leaves out the notes
+
+    code.literal { background: none; padding: 0; }
+  }
+
+  // Darker versions of the box colors in guides/pipeline/static/pipeline_flow.svg
+  .note-manifest { --note-color: #e3b341; }
+  .note-download { --note-color: #6ea3d8; }
+  .note-process { --note-color: #e08e8e; }
+
+  // Too narrow for two columns: each note goes below its code
+  @container (max-width: 710px) {
+    grid-template-columns: minmax(0, 1fr);
+    > p { grid-column: 1; }
+  }
+}

@@ -42,48 +42,91 @@ Each pipeline has its own directory, with a ``pipeline.py`` file in it:
 ``pipeline.py`` defines a subclass of |BrainsetPipeline|, which is always named ``Pipeline``.
 Here is what one looks like, without the details of any particular dataset:
 
-.. code-block:: python
+.. An option such as :dedent: 0 makes Sphinx keep the indentation of the code.
 
-    import pandas as pd
+.. container:: annotated-code
 
-    from torch_brain.data import Data
-    from torch_brain.pipeline import BrainsetPipeline
+    .. code-block:: python
 
+        import pandas as pd
 
-    class Pipeline(BrainsetPipeline):
-        brainset_id = "my_brainset"  # names the output directory
+        from torch_brain.data import Data
+        from torch_brain.pipeline import BrainsetPipeline
 
-        @classmethod
-        def get_manifest(cls, raw_dir, args):
-            # One row for each recording. The columns are up to you, and usually
-            # say where to find the raw files.
-            recordings = [
-                {"id": "recording_1", "url": "https://..."},
-                {"id": "recording_2", "url": "https://..."},
-            ]
-            # The index must hold a unique string ID for each recording.
-            return pd.DataFrame(recordings).set_index("id")
+    .. code-block:: python
 
-        def download(self, manifest_item):
-            # manifest_item is one row of the manifest, as a named tuple.
-            recording_id = manifest_item.Index
-            url = manifest_item.url
+        class Pipeline(BrainsetPipeline):
+            brainset_id = "my_brainset"
 
-            path = self.raw_dir / recording_id
-            ...  # download the url to this path
+    ``brainset_id`` names the output directory.
 
-            # Return anything that process() needs, usually the paths of the files.
-            return recording_id, path
+    .. code-block:: python
+        :dedent: 0
 
-        def process(self, download_output):
-            # download_output is what download() returned.
-            recording_id, path = download_output
+            @classmethod
+            def get_manifest(cls, raw_dir, args):
+                recordings = [
+                    {"id": "recording_1", "url": "https://..."},
+                    {"id": "recording_2", "url": "https://..."},
+                ]
 
-            data = Data(...)  # build it from the raw files
-            data.save(self.processed_dir / f"{recording_id}.h5")
+    .. rst-class:: note-manifest
 
-What goes in the :obj:`Data` object depends on the dataset. :doc:`../data/data_objects_intro`
-explains the objects for spikes, continuous signals, trials, etc.
+    The manifest has one row for each recording. The columns are up to you, and usually
+    say where to find the raw files.
+
+    .. code-block:: python
+        :dedent: 0
+
+                return pd.DataFrame(recordings).set_index("id")
+
+    .. rst-class:: note-manifest
+
+    The index must hold a unique string ID for each recording.
+
+    .. code-block:: python
+        :dedent: 0
+
+            def download(self, manifest_item):
+                recording_id = manifest_item.Index
+                url = manifest_item.url
+
+                path = self.raw_dir / recording_id
+                ...  # download the url to this path
+
+    .. rst-class:: note-download
+
+    ``manifest_item`` is one row of the manifest, as a named tuple.
+
+    .. code-block:: python
+        :dedent: 0
+
+                return recording_id, path
+
+    .. rst-class:: note-download
+
+    Return what ``process()`` needs, usually file paths.
+
+    .. code-block:: python
+        :dedent: 0
+
+            def process(self, download_output):
+                recording_id, path = download_output
+
+    .. rst-class:: note-process
+
+    ``download_output`` is what ``download()`` returned.
+
+    .. code-block:: python
+        :dedent: 0
+
+                data = Data(...)  # build it from the raw files
+                data.save(self.processed_dir / f"{recording_id}.h5")
+
+    .. rst-class:: note-process
+
+    What goes in the :obj:`Data` object depends on the dataset. See
+    :doc:`../data/data_objects_intro`.
 
 
 Running a pipeline
