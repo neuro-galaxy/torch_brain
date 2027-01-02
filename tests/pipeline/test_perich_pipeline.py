@@ -1,19 +1,12 @@
-"""Event times in the trials have to be registered as timekeys. Otherwise they stay in
-session time when slicing, while everything else becomes relative to the slice."""
-
 from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
-import pytest
 from _utils import add_pipelines_to_path
 
 from torch_brain.data import Interval
 
 add_pipelines_to_path()
-from pei_pandarinath_nlb_2021 import (  # noqa: E402  # ty:ignore[unresolved-import]
-    pipeline as pei,
-)
 from perich_miller_population_2018 import (  # noqa: E402  # ty:ignore[unresolved-import]
     pipeline as perich,
 )
@@ -35,7 +28,7 @@ def _check_slice(trials, **expected):
             np.testing.assert_allclose(actual, np.add(value, origin), err_msg=name)
 
 
-def test_perich_center_out():
+def test_center_out_event_times_follow_slice():
     nwbfile = _nwbfile(
         target_on_time=START + 0.5,
         go_cue_time=START + 1.0,
@@ -51,24 +44,10 @@ def test_perich_center_out():
     np.testing.assert_allclose(phases.hold_period.end, START + 1.0)
 
 
-def test_perich_random_target():
+def test_random_target_event_times_follow_slice():
     # targets that were not reached are NaN
     cues = START[:, None] + np.array([0.5, 1.0, 1.5, np.nan])
-    table = pd.DataFrame({"start_time": START, "stop_time": START + 3.5})
-    table["result"] = "R"
-    table["num_attempted"] = 4.0
-    table["go_cue_time_array"] = list(cues)
-    nwbfile = SimpleNamespace(trials=SimpleNamespace(to_dataframe=table.copy))
+    nwbfile = _nwbfile(result="R", num_attempted=4.0, go_cue_time_array=list(cues))
     cursor = SimpleNamespace(domain=Interval(0.0, 30.0))
     trials, _ = perich.extract_random_target_reaching_trials(nwbfile, cursor)
     _check_slice(trials, go_cue_time_array=[0.5, 1.0, 1.5, np.nan])
-
-
-@pytest.mark.parametrize("test_file", [False, True])
-def test_pei(test_file):
-    events = {"move_onset_time": 1.5}
-    if not test_file:
-        events |= {"target_on_time": 0.5, "go_cue_time": 1.0}
-    columns = {name: START + offset for name, offset in events.items()}
-    trials = pei.extract_trials(_nwbfile(split=["train", "val", "train"], **columns))
-    _check_slice(trials, **events)

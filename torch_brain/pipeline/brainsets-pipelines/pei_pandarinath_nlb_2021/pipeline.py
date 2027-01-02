@@ -65,7 +65,7 @@ class Pipeline(BrainsetPipeline):
         brainset_description = BrainsetDescription(
             id=self.brainset_id,
             origin_version="dandi/000140/0.220113.0408",
-            derived_version="2.0.1",
+            derived_version="3.0.0",
             source="https://dandiarchive.org/dandiset/000140",
             description="This dataset contains sorted unit spiking times and behavioral"
             " data from a macaque performing a delayed reaching task. The experimental task"
