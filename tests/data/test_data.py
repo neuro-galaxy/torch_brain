@@ -336,8 +336,17 @@ def test_precision(caplog):
     assert lfp.timestamps.dtype == np.float64
 
 
-def test_unicode_arrays(test_filepath):
-    unicode_array = np.array(["value%", "a.b-c/d_", "a\tb\nc"])
+@pytest.mark.parametrize(
+    "strings",
+    [
+        ["value%", "a.b-c/d_", "a\tb\nc"],
+        ["été", "garçon", "the"],
+        ["你好", "", "😀"],
+    ],
+    ids=["ascii", "french", "chinese-and-emoji"],
+)
+def test_unicode_arrays(test_filepath, strings):
+    unicode_array = np.array(strings)
 
     a = ArrayDict(x=unicode_array)
     b = Interval(
@@ -368,6 +377,10 @@ def test_unicode_arrays(test_filepath):
     del data
 
     with Data.load(test_filepath, lazy=True) as lazy_data:
+        empty = lazy_data.c_timeseries.slice(10.0, 11.0)
+        assert len(empty.x) == 0
+        assert empty.x.dtype.kind == "U"
+
         np.testing.assert_array_equal(lazy_data.a_arraydict.x[:], unicode_array)
         np.testing.assert_array_equal(lazy_data.b_intervals.x[:], unicode_array)
         np.testing.assert_array_equal(lazy_data.c_timeseries.x[:], unicode_array)

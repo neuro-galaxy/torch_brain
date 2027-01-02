@@ -733,16 +733,9 @@ class Interval(ArrayDict):
         for key in self.keys():
             value = getattr(self, key)
 
-            if value.dtype.kind == "U":  # if its a unicode string type
-                try:
-                    # convert string arrays to fixed length ASCII bytes
-                    value = value.astype("S")
-                except UnicodeEncodeError as err:
-                    raise NotImplementedError(
-                        f"Unable to convert column '{key}' from numpy 'U' string type "
-                        "to fixed-length ASCII (np.dtype('S')). HDF5 does not support "
-                        "numpy 'U' strings."
-                    ) from err
+            if value.dtype.kind == "U":
+                # HDF5 does not support numpy 'U' strings, so store them as UTF-8 bytes
+                value = np.char.encode(value, "utf-8")
                 # keep track of the keys of the arrays that were originally unicode
                 _unicode_keys.append(key)
             file.create_dataset(key, data=value)
@@ -776,10 +769,11 @@ class Interval(ArrayDict):
         data = {}
         _unicode_keys = attrs["_unicode_keys"].astype(str).tolist()
         for key, value in file.items():
-            data[key] = value[:]
-            # if the values were originally unicode but stored as fixed length ASCII bytes
+            array = value[:]
+            # if the values were originally unicode but stored as UTF-8 bytes
             if key in _unicode_keys:
-                data[key] = data[key].astype("U")
+                array = np.char.decode(array, "utf-8")
+            data[key] = array
         timekeys = attrs["timekeys"].astype(str).tolist()
         obj = cls(**data, timekeys=timekeys)
 
@@ -962,7 +956,7 @@ class LazyInterval(Interval):
 
                 if name in self._unicode_keys:
                     # convert back to unicode
-                    out = out.astype("U")
+                    out = np.char.decode(out, "utf-8")
 
                 # store it
                 self.__dict__[name] = out
