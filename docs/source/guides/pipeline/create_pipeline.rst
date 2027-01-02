@@ -134,8 +134,8 @@ See also:
 - :doc:`/cli/commands`
 
 
-Optional features
------------------
+More features
+-------------
 
 Dependencies and isolated environments
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
