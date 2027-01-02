@@ -35,7 +35,7 @@ from torch_brain.utils.split import (
     generate_string_kfold_assignment,
 )
 
-logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 CHANNEL_TYPE_REMAPPING = {
     "EEG": ["EEG Fpz-Cz", "EEG Pz-Oz"],
@@ -143,19 +143,19 @@ class Pipeline(BrainsetPipeline):
         psg_local.parent.mkdir(parents=True, exist_ok=True)
 
         if not psg_local.exists() or self.args.redownload:
-            logging.info(f"Downloading PSG: {Path(psg_key).name}")
+            logger.info(f"Downloading PSG: {Path(psg_key).name}")
             s3.download_file(self.bucket, psg_key, str(psg_local))
         else:
-            logging.info(f"Skipping PSG download, file exists: {psg_local}")
+            logger.info(f"Skipping PSG download, file exists: {psg_local}")
 
         hypnogram_local = self.raw_dir / Path(hypnogram_key).relative_to(self.prefix)
         hypnogram_local.parent.mkdir(parents=True, exist_ok=True)
 
         if not hypnogram_local.exists() or self.args.redownload:
-            logging.info(f"Downloading Hypnogram: {Path(hypnogram_key).name}")
+            logger.info(f"Downloading Hypnogram: {Path(hypnogram_key).name}")
             s3.download_file(self.bucket, hypnogram_key, str(hypnogram_local))
         else:
-            logging.info(f"Skipping Hypnogram download, file exists: {hypnogram_local}")
+            logger.info(f"Skipping Hypnogram download, file exists: {hypnogram_local}")
 
         return psg_local, hypnogram_local
 
@@ -169,7 +169,7 @@ class Pipeline(BrainsetPipeline):
         output_path = self.processed_dir / f"{base_name}.h5"
         if output_path.exists() and not self.args.reprocess:
             self.update_status("Skipped Processing")
-            logging.info(f"Skipping processing, file exists: {output_path}")
+            logger.info(f"Skipping processing, file exists: {output_path}")
             return
 
         brainset_description = BrainsetDescription(
@@ -181,7 +181,7 @@ class Pipeline(BrainsetPipeline):
             "polysomnographic sleep recordings with EEG, EOG, EMG, and sleep stage annotations.",
         )
 
-        logging.info(f"Processing file: {psg_path}")
+        logger.info(f"Processing file: {psg_path}")
 
         self.update_status("Loading EDF")
         raw_psg = mne.io.read_raw_edf(str(psg_path), preload=True, verbose=False)
@@ -255,7 +255,7 @@ class Pipeline(BrainsetPipeline):
         self.update_status("Storing")
         data.save(output_path)
 
-        logging.info(f"Saved processed data to: {output_path}")
+        logger.info(f"Saved processed data to: {output_path}")
 
 
 def parse_subject_metadata(raw: mne.io.Raw) -> tuple[int | None, str | None]:
@@ -269,7 +269,7 @@ def parse_subject_metadata(raw: mne.io.Raw) -> tuple[int | None, str | None]:
         if age_str is not None:
             age = int(age_str.replace("yr", ""))
     except (ValueError, AttributeError):
-        logging.warning(f"Could not parse age from last_name: {age_str}, setting to 0")
+        logger.warning(f"Could not parse age from last_name: {age_str}, setting to 0")
         age = 0
 
     sex = subject_info.get("sex")
@@ -360,12 +360,12 @@ def create_splits(
         raise ValueError("No stages provided for splitting")
 
     chopped = stages.subdivide(step=epoch_duration, drop_short=True)
-    logging.info(f"Chopped {len(stages)} stages into {len(chopped)} epochs")
+    logger.info(f"Chopped {len(stages)} stages into {len(chopped)} epochs")
 
     UNKNOWN_STAGE_ID = 6
     mask = ~np.isin(chopped.id, [UNKNOWN_STAGE_ID])
     filtered = chopped.select_by_mask(mask)
-    logging.info(f"Filtered out unknown stages, {len(filtered)} epochs remaining")
+    logger.info(f"Filtered out unknown stages, {len(filtered)} epochs remaining")
 
     for stage_id, count in zip(
         *np.unique(filtered.id, return_counts=True), strict=True
@@ -373,7 +373,7 @@ def create_splits(
         if count < n_folds:
             mask = ~np.isin(filtered.id, [stage_id])
             filtered = filtered.select_by_mask(mask)
-            logging.info(
+            logger.info(
                 f"Filtered out stage {stage_id}, {len(filtered)} epochs remaining"
             )
 
@@ -387,7 +387,7 @@ def create_splits(
         val_ratio=0.2,
         seed=seed,
     )
-    logging.info(f"Generated {n_folds} stratified folds")
+    logger.info(f"Generated {n_folds} stratified folds")
 
     folds_dict = {f"fold_{i}": fold for i, fold in enumerate(folds)}
     splits = Data(**folds_dict, domain=filtered)

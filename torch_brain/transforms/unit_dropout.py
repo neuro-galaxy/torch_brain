@@ -4,6 +4,8 @@ import numpy as np
 
 from torch_brain.data import Data, IrregularTimeSeries, RegularTimeSeries
 
+logger = logging.getLogger(__name__)
+
 
 class TriangleDistribution:
     r"""Triangular distribution with a peak at mode_units, going from min_units to
@@ -98,7 +100,7 @@ class TriangleDistribution:
                 return x
             num_attempts += 1
             if num_attempts > self.max_attempts:
-                logging.warning(
+                logger.warning(
                     f"Could not sample from distribution after {num_attempts} attempts,"
                     " using all units."
                 )

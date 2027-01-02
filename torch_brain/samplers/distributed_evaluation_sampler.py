@@ -6,6 +6,8 @@ import torch
 
 from torch_brain.datasets import DatasetIndex
 
+logger = logging.getLogger(__name__)
+
 
 class DistributedEvaluationSamplerWrapper(torch.utils.data.Sampler[DatasetIndex]):
     r"""Wraps any sampler for use in distributed evaluation without dropping samples.
@@ -80,7 +82,7 @@ class DistributedEvaluationSamplerWrapper(torch.utils.data.Sampler[DatasetIndex]
             num_replicas: Total number of processes participating in evaluation.
             rank: Rank of the current process within the process group.
         """
-        logging.info(
+        logger.info(
             f"Setting distributed sampler params: "
             f"num_replicas={num_replicas}, rank={rank}"
         )

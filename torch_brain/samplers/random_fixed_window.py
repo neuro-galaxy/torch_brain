@@ -8,6 +8,8 @@ import torch
 from torch_brain.data import Interval
 from torch_brain.datasets import DatasetIndex
 
+logger = logging.getLogger(__name__)
+
 
 class RandomFixedWindowSampler(torch.utils.data.Sampler[DatasetIndex]):
     r"""Samples fixed-length windows randomly from a collection of time intervals.
@@ -106,7 +108,7 @@ class RandomFixedWindowSampler(torch.utils.data.Sampler[DatasetIndex]):
                 num_samples += math.floor(interval_length / self.window_length)
 
         if self.drop_short and total_short_dropped > 0:
-            logging.warning(
+            logger.warning(
                 f"Skipping {total_short_dropped} seconds of data due to short "
                 f"intervals. Remaining: {num_samples * self.window_length} seconds."
             )

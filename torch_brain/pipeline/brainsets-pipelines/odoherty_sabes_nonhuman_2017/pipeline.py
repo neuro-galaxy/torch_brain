@@ -28,7 +28,7 @@ from torch_brain.data import (
 from torch_brain.pipeline import BrainsetPipeline
 from torch_brain.utils import calculate_sampling_rate
 
-logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 parser = ArgumentParser()
 parser.add_argument("--redownload", action="store_true")
@@ -97,14 +97,14 @@ class Pipeline(BrainsetPipeline):
             and fpath.exists()
             and hashlib.md5(fpath.read_bytes()).hexdigest() == manifest_item.md5
         ):
-            logging.info(f"Skipping download for {fpath} because it already exists")
+            logger.info(f"Skipping download for {fpath} because it already exists")
             self.update_status("Skipped Download")
             return fpath
 
         # download file
         exit_code = os.system(f'wget -O "{fpath}" "{manifest_item.url}"')
         if exit_code != 0:
-            logging.error(
+            logger.error(
                 f"Failed to download {manifest_item.url} with exit code {exit_code}"
             )
             self.update_status("Failed Download")
@@ -113,7 +113,7 @@ class Pipeline(BrainsetPipeline):
         # verify md5sum
         md5 = hashlib.md5(fpath.read_bytes()).hexdigest()
         if md5 != manifest_item.md5:
-            logging.error(f"MD5 mismatch for {fpath}: {md5} != {manifest_item.md5}")
+            logger.error(f"MD5 mismatch for {fpath}: {md5} != {manifest_item.md5}")
             self.update_status("Failed Download Verification")
             raise ValueError(f"MD5 mismatch for {fpath}: {md5} != {manifest_item.md5}")
         return fpath
@@ -133,7 +133,7 @@ class Pipeline(BrainsetPipeline):
             "in most sessions M1 recordings were made alone (96 channels).",
         )
 
-        logging.info(f"Processing file: {fpath}")
+        logger.info(f"Processing file: {fpath}")
 
         # open file
         self.update_status("Loading mat")
@@ -144,7 +144,7 @@ class Pipeline(BrainsetPipeline):
         session_id = Path(fpath).stem  # type: ignore
         store_path = self.processed_dir / f"{session_id}.h5"
         if not self.args.reprocess and store_path.exists():
-            logging.info(
+            logger.info(
                 f"Skipping processing for {session_id} because it already exists"
             )
             self.update_status("Skipped Processing")

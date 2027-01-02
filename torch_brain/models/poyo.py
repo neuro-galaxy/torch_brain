@@ -20,6 +20,8 @@ from torch_brain.nn import (
     RotaryTimeEmbedding,
 )
 
+logger = logging.getLogger(__name__)
+
 
 class POYO(nn.Module):
     """POYO model from `Azabou et al. 2023, A Unified, Scalable Framework for Neural Population Decoding <https://arxiv.org/abs/2310.16046>`_.
@@ -346,7 +348,7 @@ class POYO(nn.Module):
 
         # check if sequence_length is a multiple of latent_step
         if abs(sequence_length % latent_step) > 1e-10:
-            logging.warning(
+            logger.warning(
                 f"sequence_length ({sequence_length}) is not a multiple of latent_step "
                 f"({latent_step}). This is a simple warning, and this behavior is allowed."
             )

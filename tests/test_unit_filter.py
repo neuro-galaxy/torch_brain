@@ -1,12 +1,8 @@
-import logging
-
 import numpy as np
 import pytest
 
 from torch_brain.data import ArrayDict, Data, IrregularTimeSeries
 from torch_brain.transforms.unit_filter import UnitFilterById
-
-logger = logging.getLogger(__name__)
 
 
 @pytest.fixture

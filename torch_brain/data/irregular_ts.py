@@ -14,6 +14,8 @@ from .interval import Interval
 from .typing import ArrayLike
 from .utils import _check_hdf5_object, _validate_select_by_mask_input
 
+logger = logging.getLogger(__name__)
+
 
 class IrregularTimeSeries(ArrayDict):
     r"""An irregular time series is defined by a set of timestamps and a set of
@@ -172,7 +174,7 @@ class IrregularTimeSeries(ArrayDict):
             assert value.ndim == 1, "timestamps must be 1D."
             assert ~np.isnan(value).any(), "timestamps cannot contain NaNs."
             if value.dtype != np.float64:
-                logging.warning(f"{name} is of type {value.dtype} not of type float64.")
+                logger.warning(f"{name} is of type {value.dtype} not of type float64.")
             self._sorted = None
 
     def is_sorted(self):
@@ -226,7 +228,7 @@ class IrregularTimeSeries(ArrayDict):
                 relative to the new start time. Defaults to :obj:`True`.
         """
         if not self.is_sorted():
-            logging.warning("Time series is not sorted, sorting before slicing.")
+            logger.warning("Time series is not sorted, sorting before slicing.")
             self.sort()
 
         idx_l = np.searchsorted(self.timestamps, start)
@@ -355,7 +357,7 @@ class IrregularTimeSeries(ArrayDict):
                 data.to_hdf5(f)
         """
         if not self.is_sorted():
-            logging.warning("Time series is not sorted, sorting before saving to h5.")
+            logger.warning("Time series is not sorted, sorting before saving to h5.")
             self.sort()
 
         _unicode_keys = []
