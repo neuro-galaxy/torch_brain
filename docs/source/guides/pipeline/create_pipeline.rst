@@ -163,7 +163,7 @@ Custom options
 ~~~~~~~~~~~~~~
 
 A pipeline can have its own command-line options. To use this, define an ``ArgumentParser``,
-and set it as the ``parser`` of your class:
+and set it as the ``parser`` of your class. For example:
 
 .. code-block:: python
 
