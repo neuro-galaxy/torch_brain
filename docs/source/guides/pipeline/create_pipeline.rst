@@ -137,9 +137,12 @@ Omit ``-s`` to run all rows. Here we use two workers, one per recording.
     brainsets prepare ./my_events --local \
         --raw-dir ./raw --processed-dir ./processed --cores 2
 
-The runner uses Ray to distribute rows across local workers (four by
-default). For each row, the same worker runs ``download`` and then
-``process``. Other rows can run at the same time and finish in any order.
+The runner distributes rows across local worker processes (four by default).
+Each worker imports ``pipeline.py`` independently, so put any information
+it needs from ``get_manifest`` in the manifest itself. For each row, the
+same worker runs ``download`` and then ``process``.
+
+Other rows can run at the same time and finish in any order.
 Give each row distinct output paths and avoid relying on a previous row
 to create a file. This example overwrites ``run_01.h5`` on the second run.
 For expensive jobs, consider reusing completed downloads and outputs.
