@@ -14,7 +14,7 @@ your own dataset.
 
 Datasets come in many formats, but preparing one usually comes down to three steps:
 
-1. **List the recordings**, with the metadata that you need to find and describe each one.
+1. **List the recordings** in the dataset, and where to find their raw files.
 2. **Download** the raw files for each recording.
 3. **Process** these files into a :obj:`Data` object, and save it.
 
