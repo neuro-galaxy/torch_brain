@@ -25,6 +25,9 @@
   <text class="note" y="36">runs once</text>
   <rect class="method manifest" x="355" y="0" width="160" height="44" rx="5"/>
   <text class="name" x="435" y="27">get_manifest()</text>
+  <!-- manifest -->
+  <text class="note" x="529" y="19">returns the <tspan class="title">manifest</tspan>, a table</text>
+  <text class="note" x="529" y="37">with one row per recording</text>
   <!-- parallel workers -->
   <path class="separator" d="M0 70H743"/>
   <text class="title" y="189">Parallel workers</text>
