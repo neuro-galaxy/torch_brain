@@ -42,91 +42,48 @@ Each pipeline has its own directory, with a ``pipeline.py`` file in it:
 ``pipeline.py`` defines a subclass of |BrainsetPipeline|, which is always named ``Pipeline``.
 Here is what one looks like, without the details of any particular dataset:
 
-.. An option such as :dedent: 0 makes Sphinx keep the indentation of the code.
+.. code-block:: python
 
-.. container:: annotated-code
+    import pandas as pd
 
-    .. code-block:: python
+    from torch_brain.data import Data
+    from torch_brain.pipeline import BrainsetPipeline
 
-        import pandas as pd
 
-        from torch_brain.data import Data
-        from torch_brain.pipeline import BrainsetPipeline
+    class Pipeline(BrainsetPipeline):
+        brainset_id = "my_brainset"  # names the output directory
 
-    .. code-block:: python
+        @classmethod
+        def get_manifest(cls, raw_dir, args):
+            # One row for each recording. The columns are up to you, and usually
+            # say where to find the raw files.
+            recordings = [
+                {"id": "recording_1", "url": "https://..."},
+                {"id": "recording_2", "url": "https://..."},
+            ]
+            # The index must hold a unique string ID for each recording.
+            return pd.DataFrame(recordings).set_index("id")
 
-        class Pipeline(BrainsetPipeline):
-            brainset_id = "my_brainset"
+        def download(self, manifest_item):
+            # manifest_item is one row of the manifest, as a named tuple.
+            recording_id = manifest_item.Index
+            url = manifest_item.url
 
-    ``brainset_id`` names the output directory.
+            path = self.raw_dir / recording_id
+            ...  # download the url to this path
 
-    .. code-block:: python
-        :dedent: 0
+            # Return anything that process() needs, usually the paths of the files.
+            return recording_id, path
 
-            @classmethod
-            def get_manifest(cls, raw_dir, args):
-                recordings = [
-                    {"id": "recording_1", "url": "https://..."},
-                    {"id": "recording_2", "url": "https://..."},
-                ]
+        def process(self, download_output):
+            # download_output is what download() returned.
+            recording_id, path = download_output
 
-    .. rst-class:: note-manifest
+            data = Data(...)  # build it from the raw files
+            data.save(self.processed_dir / f"{recording_id}.h5")
 
-    The manifest has one row for each recording. The columns are up to you, and usually
-    say where to find the raw files.
-
-    .. code-block:: python
-        :dedent: 0
-
-                return pd.DataFrame(recordings).set_index("id")
-
-    .. rst-class:: note-manifest
-
-    The index must hold a unique string ID for each recording.
-
-    .. code-block:: python
-        :dedent: 0
-
-            def download(self, manifest_item):
-                recording_id = manifest_item.Index
-                url = manifest_item.url
-
-                path = self.raw_dir / recording_id
-                ...  # download the url to this path
-
-    .. rst-class:: note-download
-
-    ``manifest_item`` is one row of the manifest, as a named tuple.
-
-    .. code-block:: python
-        :dedent: 0
-
-                return recording_id, path
-
-    .. rst-class:: note-download
-
-    Return what ``process()`` needs, usually file paths.
-
-    .. code-block:: python
-        :dedent: 0
-
-            def process(self, download_output):
-                recording_id, path = download_output
-
-    .. rst-class:: note-process
-
-    ``download_output`` is what ``download()`` returned.
-
-    .. code-block:: python
-        :dedent: 0
-
-                data = Data(...)  # build it from the raw files
-                data.save(self.processed_dir / f"{recording_id}.h5")
-
-    .. rst-class:: note-process
-
-    What goes in the :obj:`Data` object depends on the dataset. See
-    :doc:`../data/data_objects_intro`.
+What goes in the :obj:`Data` object depends on the dataset. :doc:`../data/data_objects_intro`
+explains the objects for spikes, continuous signals, trials, etc.
 
 
 Running a pipeline
