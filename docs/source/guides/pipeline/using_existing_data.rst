@@ -1,8 +1,9 @@
 Using the brainsets CLI
 =======================
 
-The ``brainsets`` command runs the brainset pipelines included with TorchBrain.
-To prepare your own dataset, see :doc:`create_pipeline`.
+The ``brainsets`` command runs brainset pipelines, which download a dataset and process it
+for use in TorchBrain. This guide shows how to run the pipelines included in TorchBrain. The
+same command also runs your own pipelines: see :doc:`create_pipeline`.
 
 Enabling tab completion
 -----------------------
