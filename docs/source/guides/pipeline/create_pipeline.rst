@@ -32,10 +32,6 @@ worker calls |download|, then passes its output to |process|. The manifest itsel
 
     How the ``brainsets`` command runs the three methods of a pipeline.
 
-Before writing a pipeline, run ``brainsets list`` to check if we already have one for your
-dataset (see :doc:`using_existing_data`). For EEG and iEEG datasets on OpenNeuro,
-:doc:`openneuro_pipeline` needs much less code.
-
 
 The shape of a pipeline
 -----------------------
