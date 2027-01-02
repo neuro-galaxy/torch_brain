@@ -1,11 +1,7 @@
 .. _brainsets_guide:
 
-Brainsets: Dataset Preprocessing
-================================
-
-Brainsets is TorchBrain's toolkit for preparing recordings for analysis
-and training. Use the ``brainsets`` command to run an existing pipeline,
-or write a pipeline for your own dataset.
+Brainsets: Dataset Pre-Processing Tools
+=======================================
 
 .. toctree::
     :maxdepth: 1
