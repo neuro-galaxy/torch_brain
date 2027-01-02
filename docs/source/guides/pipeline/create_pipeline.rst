@@ -28,7 +28,8 @@ A pipeline has three methods:
     :alt: get_manifest runs in the main process and splits into N recordings. Each recording runs download, then process, on one of K workers.
 
     ``get_manifest`` runs once, in the main process. The recordings are then split across
-    K worker processes. Each worker downloads and processes one recording at a time.
+    K worker processes (set with ``--cores``). Each worker downloads and processes one
+    recording at a time.
 
 To write one, create a directory with a ``pipeline.py`` file in it. This file defines a subclass
 of |BrainsetPipeline|, which has to be named ``Pipeline``:
