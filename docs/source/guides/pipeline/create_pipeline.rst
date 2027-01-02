@@ -134,8 +134,11 @@ See also:
 - :doc:`/cli/commands`
 
 
+Optional features
+-----------------
+
 Dependencies and isolated environments
---------------------------------------
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Different datasets need different packages to read their files. A pipeline lists the ones it
 needs in a comment block at the top of ``pipeline.py``:
@@ -154,9 +157,8 @@ never conflict with the ones you use for training. TorchBrain is always included
 With ``--use-active-env``, the pipeline runs in your current environment instead. This is
 useful while developing.
 
-
 Custom options
---------------
+~~~~~~~~~~~~~~
 
 A pipeline can add its own options to ``brainsets prepare``, with the ``parser`` attribute.
 For example, this one skips the recordings that are already processed, unless
