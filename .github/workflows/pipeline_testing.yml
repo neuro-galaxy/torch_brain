@@ -81,6 +81,11 @@ jobs:
       continue-on-error: true
       run: brainsets prepare kemp_sleep_edf_2013 -s sleep_cassette_SC4002E0-PSG
 
+    - name: Download physionet_mi_2009
+      id: physionet_mi_2009
+      continue-on-error: true
+      run: brainsets prepare physionet_mi_2009 -s S001R04
+
     # TODO: SSL cert issue with data-proxy.ebrains.eu, re-enable when fixed
     - name: Download vollan_moser_alternating_2025 (navigation)
       id: vollan_moser_alternating_2025_navigation
