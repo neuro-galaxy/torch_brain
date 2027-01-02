@@ -26,8 +26,8 @@
   <rect class="method manifest" x="355" y="0" width="160" height="44" rx="5"/>
   <text class="name" x="435" y="27">get_manifest()</text>
   <!-- manifest -->
-  <text class="note" x="529" y="19">returns the <tspan class="title">manifest</tspan>,</text>
-  <text class="note" x="529" y="37">a list of work items</text>
+  <text class="note" x="524" y="19">returns the <tspan class="title">manifest</tspan>: work items,</text>
+  <text class="note" x="524" y="37">usually one per recording</text>
   <!-- parallel workers -->
   <path class="separator" d="M0 70H743"/>
   <text class="title" y="198">Parallel workers</text>
