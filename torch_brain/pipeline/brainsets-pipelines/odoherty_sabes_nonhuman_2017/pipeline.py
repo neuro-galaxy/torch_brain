@@ -28,7 +28,6 @@ from torch_brain.data import (
 from torch_brain.pipeline import BrainsetPipeline
 from torch_brain.utils import calculate_sampling_rate
 
-logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 parser = ArgumentParser()

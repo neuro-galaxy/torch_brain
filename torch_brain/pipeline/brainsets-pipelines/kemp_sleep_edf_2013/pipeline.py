@@ -35,7 +35,6 @@ from torch_brain.utils.split import (
     generate_string_kfold_assignment,
 )
 
-logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 CHANNEL_TYPE_REMAPPING = {
