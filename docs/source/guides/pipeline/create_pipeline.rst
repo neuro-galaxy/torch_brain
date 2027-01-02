@@ -9,8 +9,8 @@ Writing a brainset pipeline
 
 In TorchBrain, each recording is one HDF5 file that holds a :obj:`Data` object. We call a
 collection of these recordings a *brainset*, and the code that creates it from a raw
-dataset a *brainset pipeline*. In this guide, you will learn how to write a pipeline for
-your own dataset.
+dataset a *brainset pipeline*. This guide explains how these pipelines are written, and how
+they run.
 
 Datasets come in many formats, but preparing one usually comes down to three steps:
 
@@ -32,9 +32,9 @@ worker calls |download|, then passes its output to |process|. The manifest itsel
 
     How the ``brainsets`` command runs the three methods of a pipeline.
 
-Here is how the diagram looks in code. Create a directory, for example ``my_pipeline``, with
-a ``pipeline.py`` file in it. In this file, define a subclass of |BrainsetPipeline| named
-``Pipeline``:
+In code, a pipeline is a subclass of |BrainsetPipeline|. The class is always named
+``Pipeline``, and it lives in a file named ``pipeline.py``, in a directory of its own. Here is
+what one looks like, without the details of any particular dataset:
 
 .. code-block:: python
 
@@ -67,28 +67,29 @@ a ``pipeline.py`` file in it. In this file, define a subclass of |BrainsetPipeli
             data = Data(...)
             data.save(self.processed_dir / f"{recording_id}.h5")
 
-- The index of the manifest holds a unique string ID for each recording. You choose the
-  columns: they hold what you need to find the raw files, and any metadata that |process|
-  needs, such as the subject. If a recording has several files, put them all in the same
-  row.
+- The index of the manifest holds a unique string ID for each recording. The columns are up
+  to you. They usually hold the location of the raw files, and any metadata that |process|
+  needs, such as the subject. A recording with several files still has one row.
 - |download| receives one row of the manifest as a named tuple, and |process| receives
-  whatever |download| returns. If your files are already on your computer, put their paths
-  in the manifest and return them from |download|.
-- To build the :obj:`Data` object, see :doc:`../data/data_objects_intro`. It shows which
-  objects to use for spikes, continuous signals, trials, etc.
+  whatever |download| returns. For files that are already on your computer, the manifest can
+  hold their paths, and |download| only returns them.
+- The contents of the :obj:`Data` object depend on the dataset.
+  :doc:`../data/data_objects_intro` explains the objects for spikes, continuous signals,
+  trials, etc.
 
 .. important::
 
-    In |process|, all times must be in seconds and on the same clock. If an object has
-    additional columns that hold times (e.g. the go cue of each trial), list them in its
-    ``timekeys``. Otherwise, their values will be wrong after slicing, and there is no
-    error.
+    All times in a :obj:`Data` object must be in seconds and on the same clock. Additional
+    columns that hold times (e.g. the go cue of each trial) must be listed in the
+    ``timekeys`` of their object. Otherwise, their values will be wrong after slicing, and
+    there is no error.
 
 
-Running it
-----------
+Running a pipeline
+------------------
 
-Start with one recording, and run the others once it looks right:
+``brainsets prepare`` runs a pipeline on all the recordings. While developing, it is useful to
+list them first, or to run a single one:
 
 .. code-block:: shell
 
@@ -101,16 +102,16 @@ Start with one recording, and run the others once it looks right:
     # Run all recordings, 8 at a time
     brainsets prepare ./my_pipeline --local --cores 8
 
-``--local`` runs a pipeline from a directory, instead of one included in TorchBrain. The
-files are saved in the directories that you set with ``brainsets config set``, or pass
-with ``--raw-dir`` and ``--processed-dir``.
+``--local`` means that ``./my_pipeline`` is a directory with a ``pipeline.py`` file, and not
+the name of a pipeline included in TorchBrain. The files are saved in the directories set with
+``brainsets config set``, or passed with ``--raw-dir`` and ``--processed-dir``.
 
 
 Dependencies and isolated environments
 --------------------------------------
 
-If your pipeline needs other packages, list them in a comment block at the top of
-``pipeline.py``:
+Different datasets need different packages to read their files. A pipeline lists the ones it
+needs in a comment block at the top of ``pipeline.py``:
 
 .. code-block:: python
 
@@ -123,15 +124,16 @@ If your pipeline needs other packages, list them in a comment block at the top o
 never conflict with the ones you use for training. TorchBrain is always included.
 ``python-version`` must be a single version, not a range.
 
-While developing, you can pass ``--use-active-env`` to run in your current environment
-instead.
+With ``--use-active-env``, the pipeline runs in your current environment instead. This is
+useful while developing.
 
 
-Adding your own options
------------------------
+Custom options
+--------------
 
-To add options to ``brainsets prepare``, set ``parser`` on your class. For example, this
-pipeline skips the recordings that are already processed, unless you pass ``--reprocess``:
+A pipeline can add its own options to ``brainsets prepare``, with the ``parser`` attribute.
+For example, this one skips the recordings that are already processed, unless
+``--reprocess`` is passed:
 
 .. code-block:: python
 
@@ -159,17 +161,18 @@ The values are in ``args`` in |get_manifest|, and in ``self.args`` in |download|
 Parallel runs
 -------------
 
-By default, there are 4 workers. Use ``--cores`` to change this. Since each one is a
-separate process, there are two things to keep in mind:
+The number of workers is set with ``--cores``, and is 4 by default. Each worker is a separate
+process, which has two consequences:
 
-- Recordings can finish in any order, so one should not depend on the output of another.
-- Each worker imports ``pipeline.py`` again. If |get_manifest| computes something that
-  |download| or |process| needs, put it in the manifest. Setting a global variable or a
-  class attribute will not work.
+- Recordings can finish in any order, so one cannot depend on the output of another.
+- Each worker imports ``pipeline.py`` again. Anything that |download| and |process| need from
+  |get_manifest| has to be in the manifest. Global variables and class attributes that are
+  set in |get_manifest| do not reach the workers.
 
-Call ``self.update_status("Loading")`` to show what each recording is doing. If one fails,
-the others keep going, and its error is saved in ``pipeline_logs/<recording_id>.err`` in the
-output directory. Run it alone with ``-s`` to debug it.
+While a pipeline runs, the terminal shows the status of each recording. A pipeline can set
+this status with ``self.update_status("Loading")``. If a recording fails, the others keep
+going, and its error is saved in ``pipeline_logs/<recording_id>.err`` in the output
+directory.
 
 
 Examples to start from
@@ -187,5 +190,5 @@ Here are two complete pipelines, which are simplified versions of ones that we i
 
 All the pipelines included in TorchBrain are in
 `brainsets-pipelines <https://github.com/neuro-galaxy/torch_brain/tree/main/torch_brain/pipeline/brainsets-pipelines>`__.
-Copy the one that is closest to your dataset and use it as a base for yours. If your
-dataset is public, consider opening a pull request to add your pipeline there!
+The one that is closest to your dataset is a good base for your own pipeline. If your dataset
+is public, we welcome a pull request that adds its pipeline there!
