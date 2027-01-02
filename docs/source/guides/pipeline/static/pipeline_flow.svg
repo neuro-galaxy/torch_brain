@@ -34,7 +34,7 @@
   <text class="note" y="207">split the N</text>
   <text class="note" y="225">recordings</text>
   <!-- recording_1 -->
-  <path class="line" d="M435 86Q435 100 421 100H229Q215 100 215 114V143" marker-end="url(#arrow)"/>
+  <path class="line" d="M435 100H229Q215 100 215 114V143" marker-end="url(#arrow)"/>
   <text class="id" x="223" y="131">recording_1</text>
   <rect class="method download" x="140" y="144" width="150" height="44" rx="5"/>
   <text class="name" x="215" y="171">download()</text>
@@ -50,7 +50,7 @@
   <rect class="method process" x="360" y="216" width="150" height="44" rx="5"/>
   <text class="name" x="435" y="243">process()</text>
   <!-- recording_N -->
-  <path class="line" d="M435 86Q435 100 449 100H641Q655 100 655 114V143" marker-end="url(#arrow)"/>
+  <path class="line" d="M435 100H641Q655 100 655 114V143" marker-end="url(#arrow)"/>
   <text class="id" x="663" y="131">recording_N</text>
   <rect class="method download" x="580" y="144" width="150" height="44" rx="5"/>
   <text class="name" x="655" y="171">download()</text>
