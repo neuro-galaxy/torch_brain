@@ -54,7 +54,7 @@ Decoders and foundation models.
         | `MOJO <https://mojo-brain.github.io>`__ :tb-venue:`NeurIPS` `code <https://github.com/mojo-brain/MOJO>`__
         | Self-supervised training on unlabelled neural data :tb-by:`Mao*, Krishna* et al. · Spikes`
 
-        | `iCLR <https://openreview.net/forum?id=SbI1QXoDoK>`__ :tb-venue:`ML4H`
+        | `iCLR <https://openreview.net/forum?id=SbI1QXoDoK>`__ :tb-venue:`ML4H` `code <https://github.com/nerdslab/iCLR>`__
         | Population-aware channel embeddings across patients :tb-by:`Balaji*, Mahato* et al. · iEEG`
 
 Benchmarks
