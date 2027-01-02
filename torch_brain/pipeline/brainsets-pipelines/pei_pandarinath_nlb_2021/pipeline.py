@@ -65,7 +65,7 @@ class Pipeline(BrainsetPipeline):
         brainset_description = BrainsetDescription(
             id=self.brainset_id,
             origin_version="dandi/000140/0.220113.0408",
-            derived_version="2.0.0",
+            derived_version="3.0.0",
             source="https://dandiarchive.org/dandiset/000140",
             description="This dataset contains sorted unit spiking times and behavioral"
             " data from a macaque performing a delayed reaching task. The experimental task"
@@ -181,7 +181,10 @@ def extract_trials(nwbfile):
             "split": "split_indicator",
         }
     )
-    trials = Interval.from_dataframe(trial_table)
+    # the test file only has move_onset_time
+    event_times = ["target_on_time", "go_cue_time", "move_onset_time"]
+    timekeys = ["start", "end"] + [c for c in event_times if c in trial_table.columns]
+    trials = Interval.from_dataframe(trial_table, timekeys=timekeys)
 
     # the dataset has pre-defined train/valid splits, we will use the valid split
     # as our test
