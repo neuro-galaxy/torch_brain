@@ -24,6 +24,8 @@ from torch_brain.data import (
 )
 from torch_brain.pipeline import BrainsetPipeline
 
+logger = logging.getLogger(__name__)
+
 parser = ArgumentParser()
 parser.add_argument("--redownload", action="store_true")
 parser.add_argument("--reprocess", action="store_true")
@@ -162,26 +164,23 @@ class Pipeline(BrainsetPipeline):
             url = f"{BUCKET_URL}/{BUCKET_VERSION}/{manifest_item.fname}"
 
             self.update_status("DOWNLOADING")
-            logging.info(f"Downloading {manifest_item.fname}")
+            logger.info(f"Downloading {manifest_item.fname}")
             with requests.get(url, stream=True) as response:
                 response.raise_for_status()
                 total = int(response.headers.get("content-length", 0))
                 downloaded = 0
+                next_pct = 10  # log the progress every 10%
                 with open(fpath, "wb") as f:
                     for chunk in response.iter_content(chunk_size=8192):
                         f.write(chunk)
                         downloaded += len(chunk)
-                        if total:
-                            pct = downloaded * 100 // total
-                            print(
-                                f"\r  {manifest_item.fname}: "
+                        if total and (pct := downloaded * 100 // total) >= next_pct:
+                            logger.info(
+                                f"{manifest_item.fname}: "
                                 f"{downloaded / 1e6:.0f} / {total / 1e6:.0f} MB"
-                                f" ({pct}%)",
-                                end="",
-                                flush=True,
+                                f" ({pct}%)"
                             )
-                if total:
-                    print()
+                            next_pct = pct // 10 * 10 + 10
 
         # Pass session metadata through to process() so it doesn't have to
         # re-derive session_id and session_type from the file path.

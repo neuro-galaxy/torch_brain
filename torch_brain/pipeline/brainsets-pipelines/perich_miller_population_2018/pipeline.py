@@ -7,6 +7,7 @@
 # ///
 
 import datetime
+import logging
 from argparse import ArgumentParser
 
 import numpy as np
@@ -30,6 +31,8 @@ from torch_brain.utils.dandi import (
     extract_subject_from_nwb,
     get_nwb_asset_list,
 )
+
+logger = logging.getLogger(__name__)
 
 parser = ArgumentParser()
 parser.add_argument("--redownload", action="store_true")
@@ -100,7 +103,7 @@ class Pipeline(BrainsetPipeline):
             "per session, cursor position and velocity, and other task related metadata.",
         )
 
-        print(f"Processing file: {fpath}")
+        logger.info(f"Processing file: {fpath}")
 
         # open file
         self.update_status("Loading NWB")
