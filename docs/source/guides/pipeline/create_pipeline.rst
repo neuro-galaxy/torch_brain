@@ -12,14 +12,6 @@ collection of these recordings a *brainset*, and the code that turns a raw datas
 one a *pipeline*. In this guide, you will learn how to write a pipeline for your own
 dataset.
 
-Before writing one, run ``brainsets list`` to check if we already have a pipeline for your
-dataset (see :doc:`using_existing_data`). For EEG and iEEG datasets on OpenNeuro,
-:doc:`openneuro_pipeline` needs much less code.
-
-
-What is involved in preprocessing a dataset?
---------------------------------------------
-
 Datasets come in many formats, but preparing one usually comes down to three steps:
 
 1. **List the recordings**, with the metadata that you need to find and describe each one.
@@ -36,6 +28,10 @@ processes many of them in parallel:
     :alt: get_manifest runs in the main process and splits into N recordings. Each recording runs download, then process, on one of the parallel workers.
 
     Each worker downloads and processes one recording at a time.
+
+Before writing a pipeline, run ``brainsets list`` to check if we already have one for your
+dataset (see :doc:`using_existing_data`). For EEG and iEEG datasets on OpenNeuro,
+:doc:`openneuro_pipeline` needs much less code.
 
 
 The shape of a pipeline
