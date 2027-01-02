@@ -1,5 +1,5 @@
-/* "Built with TorchBrain" banner on the landing page */
-.tb-banner {
+/* "Built with TorchBrain" timeline on the landing page */
+.tb-built-with {
     margin: 1.75rem 0;
 
     p {
@@ -7,7 +7,7 @@
     }
 }
 
-.tb-banner-head {
+.tb-built-with-head {
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;

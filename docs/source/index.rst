@@ -17,9 +17,9 @@ arbitrary time-slices.
 Finally, TorchBrain also provides :ref:`a collection of tools <brainsets_guide>`
 to pre-process existing datasets into this data format.
 
-.. div:: tb-banner
+.. div:: tb-built-with
 
-    .. div:: tb-banner-head
+    .. div:: tb-built-with-head
 
         **Built with TorchBrain**
 
