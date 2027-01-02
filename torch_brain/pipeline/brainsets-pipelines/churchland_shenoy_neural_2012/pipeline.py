@@ -7,6 +7,7 @@
 # ///
 
 import datetime
+import logging
 from argparse import ArgumentParser, Namespace
 from pathlib import Path
 
@@ -30,6 +31,8 @@ from torch_brain.utils.dandi import (
     extract_subject_from_nwb,
     get_nwb_asset_list,
 )
+
+logger = logging.getLogger(__name__)
 
 parser = ArgumentParser()
 parser.add_argument("--redownload", action="store_true")
@@ -211,7 +214,6 @@ def extract_trials(nwbfile, session_id):
     )[0]
     artifact_dict = {}
     if len(artifact_index) > 0:
-        # logging.info(f"Found {len(artifact_index)} artifacts in the trial table.")
         if session_id in [
             "nitschke_20090910_maze",
             "nitschke_20090920_maze",
@@ -219,7 +221,9 @@ def extract_trials(nwbfile, session_id):
             # the first artifact corresponds to two overlapping trials
             # we will skip those two trials
             skip_trials = [artifact_index[0], artifact_index[0] + 1]
-            # logging.info(f"Dropping trials {skip_trials} due to artifacts.")
+            logger.info(
+                f"Dropping trials {skip_trials[0]} and {skip_trials[1]}, which overlap."
+            )
             artifact_dict["skip_start"] = trial_table.start.to_numpy()[skip_trials][0]
             artifact_dict["skip_end"] = trial_table.end.to_numpy()[skip_trials][1]
             trial_table = trial_table.drop(index=skip_trials).reset_index(drop=True)
@@ -502,11 +506,7 @@ def extract_spikes(nwbfile, trials, artifact_dict):
                 artifact_index = np.where(spikes_times[1:] < spikes_times[:-1])[0]
 
             if len(artifact_dict["original_start_times"]) < len(artifact_index) + 1:
-                # logging.warning(
-                #     f"Unit {i} has {len(artifact_index) + 1} non-contiguous blocks, but "
-                #     f"found {len(artifact_dict['original_start_times'])} in the "
-                #     f"trials. Skipping this unit."
-                # )
+                # more non-contiguous blocks than in the trials, skip this unit
                 num_skipped_units += 1
                 continue
             block_index = np.concatenate(
@@ -529,9 +529,7 @@ def extract_spikes(nwbfile, trials, artifact_dict):
                         spikes_times_blocks[j] <= artifact_dict["original_end_times"][j]
                     )
                 ):
-                    # logging.warning(
-                    #     f"Unit {i} has a spike time block that is not contiguous. Skipping this block."
-                    # )
+                    # a block doesn't match the one in the trials, skip this unit
                     num_skipped_units += 1
                     flag = False
                     break
@@ -557,10 +555,7 @@ def extract_spikes(nwbfile, trials, artifact_dict):
 
         else:
             if len(artifact_index) != 0:
-                # logging.warning(
-                #     f"Unit {i} has {len(artifact_index)} non-contiguous blocks, but no "
-                #     f"artifact_dict. Skipping this unit."
-                # )
+                # non-contiguous blocks, but none in the trials, skip this unit
                 num_skipped_units += 1
                 continue
 
@@ -587,11 +582,10 @@ def extract_spikes(nwbfile, trials, artifact_dict):
         unit_ctr += 1
 
     if num_skipped_units > 0:
-        # logging.warning(
-        #     f"Unable to resolve {num_skipped_units} out of {len(nwbfile.units)} units. "
-        #     f"These units were excluded."
-        # )
-        pass
+        logger.info(
+            f"Excluded {num_skipped_units} out of {len(nwbfile.units)} units, whose "
+            f"non-contiguous spike times could not be realigned with the trials."
+        )
 
     # convert unit metadata to a Data object
     unit_meta_df = pd.DataFrame(unit_meta)  # list of dicts to dataframe
