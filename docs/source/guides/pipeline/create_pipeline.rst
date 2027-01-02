@@ -57,13 +57,14 @@ Here is what one looks like, without the details of any particular dataset:
 
         @classmethod
         def get_manifest(cls, raw_dir, args):
-            # Return a table of work items, usually one per recording.
+            # Return the manifest: a DataFrame with one row for each work item.
+            # A work item is usually one recording.
             recordings = [
                 {"id": "recording_1", "url": "https://..."},
                 {"id": "recording_2", "url": "https://..."},
             ]
 
-            # The index holds a unique ID for each recording.
+            # The index must be a unique ID for each row.
             return pd.DataFrame(recordings).set_index("id")
 
         def download(self, manifest_item):
