@@ -17,24 +17,24 @@
   <rect class="manifest" x="215" y="2" width="170" height="44" rx="4"/>
   <text x="300" y="29">get_manifest()</text>
   <!-- recording_1 -->
-  <path class="line" d="M260 46Q160 86 100 153" marker-end="url(#arrow)"/>
-  <text class="small" x="106" y="94" style="text-anchor: middle">recording_1</text>
+  <path class="line" d="M300 64Q300 82 282 82H118Q100 82 100 100V153" marker-end="url(#arrow)"/>
+  <text class="small" x="165" y="74" style="text-anchor: middle">recording_1</text>
   <rect class="download" x="30" y="154" width="140" height="44" rx="4"/>
   <text x="100" y="181">download()</text>
   <path class="line" d="M100 198V227" marker-end="url(#arrow)"/>
   <rect class="process" x="30" y="228" width="140" height="44" rx="4"/>
   <text x="100" y="255">process()</text>
   <!-- recording_2 -->
-  <path class="line" d="M300 46Q300 86 300 153" marker-end="url(#arrow)"/>
-  <text class="small" x="308" y="128" style="text-anchor: start">recording_2</text>
+  <path class="line" d="M300 46V153" marker-end="url(#arrow)"/>
+  <text class="small" x="308" y="122" style="text-anchor: start">recording_2</text>
   <rect class="download" x="230" y="154" width="140" height="44" rx="4"/>
   <text x="300" y="181">download()</text>
   <path class="line" d="M300 198V227" marker-end="url(#arrow)"/>
   <rect class="process" x="230" y="228" width="140" height="44" rx="4"/>
   <text x="300" y="255">process()</text>
   <!-- recording_N -->
-  <path class="line" d="M354 46Q489 86 570 153" marker-end="url(#arrow)"/>
-  <text class="small" x="548" y="94" style="text-anchor: middle">recording_N</text>
+  <path class="line" d="M300 64Q300 82 318 82H552Q570 82 570 100V153" marker-end="url(#arrow)"/>
+  <text class="small" x="470" y="74" style="text-anchor: middle">recording_N</text>
   <rect class="download" x="500" y="154" width="140" height="44" rx="4"/>
   <text x="570" y="181">download()</text>
   <path class="line" d="M570 198V227" marker-end="url(#arrow)"/>
