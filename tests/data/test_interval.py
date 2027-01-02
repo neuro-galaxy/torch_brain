@@ -613,8 +613,6 @@ def test_split():
 
     # shuffle
     result = interval.split([0.5, 0.5], shuffle=True, random_seed=42)
-    print(result[0].start, result[1].start)
-    print(result[0].end, result[1].end)
     expected = [
         Interval(
             start=np.array([0.0, 0.3, 0.5, 0.6, 0.7]),

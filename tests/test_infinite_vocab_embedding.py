@@ -32,9 +32,6 @@ def test_embedding():
     # subset vocabulary
     subset_emb = emb.subset_vocab(["word1", "word3"], inplace=False)
 
-    print(emb.vocab)
-    print(subset_emb.vocab)
-
     assert subset_emb.weight.shape == (3, 128)
     assert subset_emb.vocab == {
         "NA": 0,
