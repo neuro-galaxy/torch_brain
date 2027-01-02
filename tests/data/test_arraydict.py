@@ -1,5 +1,6 @@
 import os
 import tempfile
+from enum import Enum
 
 import h5py
 import numpy as np
@@ -241,6 +242,42 @@ def test_array_dict_from_dataframe():
 
     assert hasattr(a_with_non_ascii_col, "col2")
     assert not hasattr(a_with_non_ascii_col, "col1")
+
+
+def test_array_dict_from_dataframe_strings_roundtrip(test_filepath):
+    a = ArrayDict.from_dataframe(pd.DataFrame({"unit_id": ["unit01", "unit02"]}))
+    assert a.unit_id.dtype.kind == "U"
+
+    with h5py.File(test_filepath, "w") as f:
+        a.to_hdf5(f)
+
+    with h5py.File(test_filepath, "r") as f:
+        for cls in (ArrayDict, LazyArrayDict):
+            unit_id = cls.from_hdf5(f).unit_id
+            assert unit_id.dtype.kind == "U"
+            np.testing.assert_array_equal(unit_id, np.array(["unit01", "unit02"]))
+
+
+def test_array_dict_from_dataframe_strings_non_ascii_name(test_filepath):
+    a = ArrayDict.from_dataframe(pd.DataFrame({"région": ["M1", "S1"]}))
+    assert a.région.tolist() == ["M1", "S1"]
+
+    with h5py.File(test_filepath, "w") as f:
+        a.to_hdf5(f)
+
+
+class Region(str, Enum):
+    MOTOR = "M1"
+    VISUAL = "V1"
+
+
+@pytest.mark.parametrize("values", [["M1", None], [Region.MOTOR, Region.VISUAL]])
+def test_array_dict_from_dataframe_strings_not_corrupted(values):
+    df = pd.DataFrame({"region": values}, dtype=object)
+    a = ArrayDict.from_dataframe(df)
+
+    assert a.region.dtype == object
+    assert a.region.tolist() == values
 
 
 class TestArrayDictCoercion:

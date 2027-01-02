@@ -205,14 +205,21 @@ class ArrayDict:
                         f"The ndarrays in column '{column}' do not all have the same shape. Skipping."
                     )
             elif isinstance(df[column].iloc[0], str):
+                values = df[column].to_numpy()
                 try:  # try to see if unicode strings can be converted to fixed length ASCII bytes
-                    df[column].to_numpy(dtype="S")
+                    values.astype("S")
                 except UnicodeEncodeError:
                     logging.warning(
                         f"Unable to convert column '{column}' to a numpy array. Skipping."
                     )
                 else:
-                    data[column] = df[column].to_numpy()
+                    # to_hdf5 can't save "U" arrays if their name is not ASCII
+                    if column.isascii() and all(isinstance(v, str) for v in values):
+                        strings = values.astype("U")
+                        # some str subclasses (e.g. enums) don't convert to their value
+                        if np.array_equal(strings, values):
+                            values = strings
+                    data[column] = values
 
             else:
                 logging.warning(
