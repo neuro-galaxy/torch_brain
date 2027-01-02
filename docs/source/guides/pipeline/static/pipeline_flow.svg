@@ -10,7 +10,7 @@
     .manifest { fill: #fcf3de; }
     .download { fill: #dae8f6; }
     .process { fill: #f7dddd; }
-    .group { fill: #f7f7f7; stroke: #b3b3b3; stroke-width: 1; }
+    .group { fill: #f0f0f0; stroke: none; }
     .bracket { fill: none; stroke: #8c8c8c; }
   </style>
   <defs>
