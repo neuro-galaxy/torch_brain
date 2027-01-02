@@ -70,7 +70,7 @@ def main(processed_dir: str) -> int:
             "are not timekeys. Register them with `timekeys` when creating the Interval."
         )
         return 1
-    print(f"Checked {len(paths)} files, no missing timekeys.")
+    print(f"Checked {len(paths)} files, no missing timekeys detected.")
     return 0
 
 
