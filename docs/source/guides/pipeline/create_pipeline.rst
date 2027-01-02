@@ -20,7 +20,17 @@ dataset (see :doc:`using_existing_data`). For EEG and iEEG datasets on OpenNeuro
 The shape of a pipeline
 -----------------------
 
-A pipeline is a directory with a ``pipeline.py`` file in it. This file defines a subclass
+A pipeline has three methods:
+
+.. figure:: static/pipeline_flow.svg
+    :width: 90%
+    :align: center
+    :alt: get_manifest splits into one branch per recording. Each branch runs download, then process.
+
+    ``get_manifest`` runs once. Then each recording is downloaded and processed on its
+    own, in parallel with the others.
+
+To write one, create a directory with a ``pipeline.py`` file in it. This file defines a subclass
 of |BrainsetPipeline|, which has to be named ``Pipeline``:
 
 .. code-block:: python
