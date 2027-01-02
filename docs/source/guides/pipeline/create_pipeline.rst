@@ -82,8 +82,18 @@ Here is what one looks like, without the details of any particular dataset:
             data = Data(...)  # build it from the raw files
             data.save(self.processed_dir / f"{recording_id}.h5")
 
-What goes in the :obj:`Data` object depends on the dataset. :doc:`../data/data_objects_intro`
-explains the objects for spikes, continuous signals, trials, etc.
+Each method receives what the previous one returned:
+
+- ``get_manifest()`` returns a ``pandas.DataFrame`` with one row for each recording. Its index
+  must hold a unique string ID for each one. The columns are up to you, and usually say where
+  to find the raw files.
+- ``download()`` receives one row of the manifest as a named tuple, with the ID in
+  ``manifest_item.Index``. It can return anything that ``process()`` needs, usually the paths
+  of the downloaded files.
+- ``process()`` receives what ``download()`` returned. It builds the :obj:`Data` object, and
+  saves it in ``self.processed_dir``. What goes in this object depends on the dataset.
+  :doc:`../data/data_objects_intro` explains the objects for spikes, continuous signals,
+  trials, etc.
 
 
 Running a pipeline
