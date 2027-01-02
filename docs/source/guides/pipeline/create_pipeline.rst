@@ -32,10 +32,6 @@ worker calls |download|, then passes its output to |process|. The manifest itsel
 
     How the ``brainsets`` command runs the three methods of a pipeline.
 
-
-The pipeline in code
---------------------
-
 Here is how the diagram looks in code. Create a directory, for example ``my_pipeline``, with
 a ``pipeline.py`` file in it. In this file, define a subclass of |BrainsetPipeline| named
 ``Pipeline``:
